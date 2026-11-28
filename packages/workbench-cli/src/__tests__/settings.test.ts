@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { load } from "js-yaml"
-import { PM_BACKENDS, serializeSettings } from "../utils/config.ts"
+import {
+  isProjectManagement,
+  PM_BACKENDS,
+  serializeSettings,
+  type ProjectManagement,
+} from "../utils/config.ts"
 
 const REPO_ROOT = join(import.meta.dir, "../../../..")
 const TEMPLATE_SETTINGS = join(REPO_ROOT, ".workbench/settings.yml")
@@ -26,6 +31,15 @@ function toDocument(yaml: string): SettingsDocument {
 async function readTemplate(): Promise<{ yaml: string; document: SettingsDocument }> {
   const yaml = await Bun.file(TEMPLATE_SETTINGS).text()
   return { yaml, document: toDocument(yaml) }
+}
+
+/** The backend the committed template currently selects, narrowed to a supported value. */
+function templateBackend(document: SettingsDocument): ProjectManagement {
+  const pm = document.project_management
+  if (!isProjectManagement(pm)) {
+    throw new Error(`settings template backend is not a supported value: ${pm}`)
+  }
+  return pm
 }
 
 async function readSchema(): Promise<SettingsSchema> {
@@ -118,6 +132,14 @@ describe("settings template fixture", () => {
     expect(updated.orchestrator).toEqual(original.orchestrator)
     expect(updated.sync).toEqual(original.sync)
     expect(Object.keys(updated)).toEqual(Object.keys(original))
+  })
+})
+
+describe("settings template canonical formatting", () => {
+  test("committed bytes equal their own serialisation with the current backend", async () => {
+    const { yaml, document } = await readTemplate()
+
+    expect(serializeSettings(yaml, templateBackend(document))).toBe(yaml)
   })
 })
 

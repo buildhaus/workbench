@@ -3,19 +3,19 @@ orchestrator:
   strategy:
     name: minimum-changes-expandability
     principles:
-    - minimum changes
-    - maximum expandability
-    - do not deliver what is not needed
+      - minimum changes
+      - maximum expandability
+      - do not deliver what is not needed
   escalation:
     escalate_on_blocking: true
     escalate_on_critical: true
     max_auto_answers_per_step: 50
 sync:
   paths:
-  - .opencode
-  - .claude
-  - CLAUDE.md
-  - AGENTS.md
-  - .workbench/schemas
-  - README.md
-  - .workbench/workflow
+    - .opencode
+    - .claude
+    - CLAUDE.md
+    - AGENTS.md
+    - .workbench/schemas
+    - README.md
+    - .workbench/workflow
