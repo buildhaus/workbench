@@ -5,6 +5,7 @@ import { showBranchConfig } from "../screens/branchConfig.ts"
 import { showPmSelect } from "../screens/pmSelect.ts"
 import { showExecutingScreen } from "../screens/executing.ts"
 import { runCommand } from "../utils/spawn.ts"
+import { commitPaths } from "../utils/git.ts"
 import {
   DEFAULT_PM,
   writeConfig,
@@ -31,6 +32,8 @@ export interface InitResult {
   success: boolean
   error?: Error
 }
+
+const CONFIG_COMMIT_MESSAGE = "(chore) configure workbench"
 
 export async function executeInit(
   state: InitState,
@@ -128,6 +131,23 @@ export async function executeInit(
     onLine("--- Writing .workbench/settings.yml ---", true, false)
     writeSettings(state.pm)
     onLine("Settings written successfully.", false, false)
+
+    onLine("--- Committing workbench configuration ---", true, false)
+    const ownedPaths = [
+      ".workbench",
+      ".gitmodules",
+      ...state.codeRepos.map((repo) => `projects/${repo.name}`),
+      ...state.resourceRepos.map((repo) => `resources/${repo.name}`),
+    ]
+    const commitResult = await commitPaths(ownedPaths, CONFIG_COMMIT_MESSAGE)
+
+    if (commitResult.outcome === "committed") {
+      onLine("Configuration committed.", false, false)
+    } else if (commitResult.outcome === "nothing-to-commit") {
+      onLine("No configuration changes to commit.", false, false)
+    } else {
+      onLine(`Warning: could not commit workbench configuration: ${commitResult.warning}`, false, false)
+    }
 
     return { success: true }
   } catch (error) {

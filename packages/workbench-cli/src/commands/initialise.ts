@@ -140,13 +140,13 @@ export async function executeInitialise(
 
   await executeCleanup(progress)
 
+  // Persist source info so --sync knows where to fetch from
+  writeSourceConfig(state.source, "main")
+
   const reinitResult = await executeReinit(progress)
   if (!reinitResult.success) {
     return reinitResult
   }
-
-  // Persist source info so --sync knows where to fetch from
-  writeSourceConfig(state.source, "main")
 
   return result
 }

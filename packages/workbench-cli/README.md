@@ -131,8 +131,9 @@ Running init walks through:
 3. Select resource repositories — added as submodules under `resources/`.
 4. Configure the target branch per repository.
 5. Choose the project management backend (`github-issues` or `linear`).
+6. Commit the configuration as `(chore) configure workbench`.
 
-Afterwards, `.workbench/config.yaml` is written with the selected configuration and `.workbench/settings.yml` records the chosen project management backend.
+Afterwards, `.workbench/config.yaml` is written with the selected configuration and `.workbench/settings.yml` records the chosen project management backend. That commit contains both files, `.gitmodules` and the added submodules, leaving the working tree clean.
 
 ## Error scenarios
 
