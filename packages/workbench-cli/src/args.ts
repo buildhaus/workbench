@@ -1,8 +1,12 @@
 import { parseArgs } from "node:util"
 import { DEFAULT_PM, PM_BACKENDS, isProjectManagement, type ProjectManagement } from "./utils/config.ts"
 
+const PARSE_ARGS_ERROR_PREFIX = "ERR_PARSE_ARGS_"
+const ARGUMENT_ERROR_HINT = "Run `workbench --help` for usage."
+
 export interface CliArgs {
   help: boolean
+  version: boolean
   tui: boolean
   org?: string
   codeRepositories: string[]
@@ -18,28 +22,19 @@ export interface CliArgs {
   pm: ProjectManagement
 }
 
+export class CliArgsError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "CliArgsError"
+  }
+}
+
+export function formatArgumentError(message: string): string {
+  return `error: ${message}\n${ARGUMENT_ERROR_HINT}`
+}
+
 export function parseCliArgs(argv: string[] = process.argv.slice(2)): CliArgs {
-  const { values } = parseArgs({
-    options: {
-      help: { type: "boolean", default: false },
-      tui: { type: "boolean", default: false },
-      org: { type: "string" },
-      "code-repository": { type: "string", multiple: true, default: [] },
-      "resource-repository": { type: "string", multiple: true, default: [] },
-      "code-branch": { type: "string", default: "main" },
-      "resource-branch": { type: "string", default: "main" },
-      init: { type: "boolean", default: false },
-      source: { type: "string", default: "buildhaus/workbench" },
-      remote: { type: "boolean", default: false },
-      name: { type: "string", default: "workbench" },
-      "no-tui": { type: "boolean", default: false },
-      sync: { type: "boolean", default: false },
-      pm: { type: "string", default: DEFAULT_PM },
-    },
-    args: argv,
-    strict: true,
-    allowPositionals: false,
-  })
+  const values = parseArgv(argv)
 
   const pm = values.pm as string
   if (!isProjectManagement(pm)) {
@@ -49,6 +44,7 @@ export function parseCliArgs(argv: string[] = process.argv.slice(2)): CliArgs {
 
   return {
     help: values.help,
+    version: values.version,
     tui: values.tui,
     org: values.org,
     codeRepositories: values["code-repository"] as string[],
@@ -65,6 +61,46 @@ export function parseCliArgs(argv: string[] = process.argv.slice(2)): CliArgs {
   }
 }
 
+function parseArgv(argv: string[]) {
+  try {
+    return parseArgs({
+      options: {
+        help: { type: "boolean", default: false, short: "h" },
+        version: { type: "boolean", default: false, short: "v" },
+        tui: { type: "boolean", default: false },
+        org: { type: "string" },
+        "code-repository": { type: "string", multiple: true, default: [] },
+        "resource-repository": { type: "string", multiple: true, default: [] },
+        "code-branch": { type: "string", default: "main" },
+        "resource-branch": { type: "string", default: "main" },
+        init: { type: "boolean", default: false },
+        source: { type: "string", default: "buildhaus/workbench" },
+        remote: { type: "boolean", default: false },
+        name: { type: "string", default: "workbench" },
+        "no-tui": { type: "boolean", default: false },
+        sync: { type: "boolean", default: false },
+        pm: { type: "string", default: DEFAULT_PM },
+      },
+      args: argv,
+      strict: true,
+      allowPositionals: false,
+    }).values
+  } catch (error) {
+    if (isParseArgsError(error)) {
+      throw new CliArgsError(error.message)
+    }
+    throw error
+  }
+}
+
+function isParseArgsError(error: unknown): error is Error & { code: string } {
+  if (!(error instanceof Error)) {
+    return false
+  }
+  const { code } = error as { code?: unknown }
+  return typeof code === "string" && code.startsWith(PARSE_ARGS_ERROR_PREFIX)
+}
+
 export function printHelp(): void {
   console.log(`workbench - Initialize a development workbench
 
@@ -74,6 +110,7 @@ USAGE:
   workbench --org <name> --code-repository <url> [options]
   workbench --tui
   workbench --sync
+  workbench --version
   workbench --help
 
 OPTIONS:
@@ -90,6 +127,7 @@ OPTIONS:
   --pm <github-issues|linear>     Project management backend (default: github-issues)
   --sync                          Sync workbench files from the source repository
   --tui                           Launch interactive TUI mode
+  --version                       Display the version
   --help                          Display this help message
 
 EXAMPLES:

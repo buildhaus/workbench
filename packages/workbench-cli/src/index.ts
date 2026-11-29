@@ -1,21 +1,25 @@
 import { createCliRenderer, TextRenderable, type CliRenderer } from "@opentui/core"
-import { existsSync, readFileSync } from "node:fs"
-import { fileURLToPath } from "node:url"
-import { dirname, join } from "node:path"
+import { existsSync } from "node:fs"
 import { checkAuth, checkRepoRoot, getCurrentUserLogin } from "./utils/gh.ts"
 import { showMainMenu } from "./screens/mainMenu.ts"
 import { runInitFlow, executeInit, type InitState, type InitProgress } from "./commands/init.ts"
 import { executeInitialise, executeCreateRemote, validateInitialiseState, runInitialiseFlow, type InitialiseState } from "./commands/initialise.ts"
 import { executeSync } from "./commands/sync.ts"
-import { parseCliArgs, printHelp, type CliArgs } from "./args.ts"
+import { CliArgsError, formatArgumentError, parseCliArgs, printHelp, type CliArgs } from "./args.ts"
+import { readPackageVersion } from "./version.ts"
 import { buildRepoFromUrl } from "./utils/repo.ts"
 import type { Repo } from "./screens/repoSelect.ts"
 import { theme, detectMode } from "./theme"
 
-const args = parseCliArgs()
+const args = loadCliArgs()
 
 if (args.help || process.argv.length === 2) {
   printHelp()
+  process.exit(0)
+}
+
+if (args.version) {
+  console.log(readPackageVersion())
   process.exit(0)
 }
 
@@ -31,6 +35,18 @@ if (args.sync) {
   void runTuiMode(args)
 } else {
   void runNonInteractiveInit(args)
+}
+
+function loadCliArgs(): CliArgs {
+  try {
+    return parseCliArgs()
+  } catch (error) {
+    if (!(error instanceof CliArgsError)) {
+      throw error
+    }
+    console.error(formatArgumentError(error.message))
+    process.exit(1)
+  }
 }
 
 async function runSync(args: CliArgs): Promise<void> {
@@ -57,10 +73,7 @@ async function runTuiMode(args: CliArgs): Promise<void> {
     targetFps: 30,
   })
 
-  const __dirname = dirname(fileURLToPath(import.meta.url))
-  const { version } = JSON.parse(
-    readFileSync(join(__dirname, "..", "package.json"), "utf-8")
-  )
+  const version = readPackageVersion()
 
   const versionBadge = new TextRenderable(renderer, {
     id: "version-badge",
@@ -277,10 +290,7 @@ async function runTuiInitMode(args: CliArgs): Promise<void> {
     targetFps: 30,
   })
 
-  const __dirname = dirname(fileURLToPath(import.meta.url))
-  const { version } = JSON.parse(
-    readFileSync(join(__dirname, "..", "package.json"), "utf-8")
-  )
+  const version = readPackageVersion()
 
   const versionBadge = new TextRenderable(renderer, {
     id: "version-badge",

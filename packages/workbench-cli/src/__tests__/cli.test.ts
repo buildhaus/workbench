@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
 const INDEX_TS = join(import.meta.dir, "..", "index.ts")
+const PACKAGE_VERSION: string = JSON.parse(
+  readFileSync(join(import.meta.dir, "..", "..", "package.json"), "utf-8")
+).version
 const SPAWN_TIMEOUT_MS = 20_000
 
 interface CliRun {
@@ -99,6 +102,114 @@ describe("invalid --pm value", () => {
         expect(result.stderr).toContain("github-issues")
         expect(result.stderr).toContain("linear")
         expect(readdirSync(cwd)).toEqual([])
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
+describe("argument errors", () => {
+  test(
+    "exits 1 with the two-line diagnostic for an unknown option",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["--nope"])
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toBe("error: Unknown option '--nope'\nRun `workbench --help` for usage.\n")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "writes nothing to stdout for an unknown option",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["--nope"])
+        expect(result.stdout).toBe("")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "reports a missing option value in the same shape",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["--name"])
+        expect(result.stderr).toBe("error: Option '--name <value>' argument missing\nRun `workbench --help` for usage.\n")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "reports an unexpected positional in the same shape",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["foo"])
+        expect(result.stderr).toBe("error: Unexpected argument 'foo'. This command does not take positional arguments\nRun `workbench --help` for usage.\n")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
+describe("--version", () => {
+  test(
+    "prints the package version and exits 0",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["--version"])
+        expect(result.stdout).toBe(`${PACKAGE_VERSION}\n`)
+        expect(result.exitCode).toBe(0)
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "supports the -v alias with identical output",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["-v"])
+        expect(result.stdout).toBe(`${PACKAGE_VERSION}\n`)
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "takes precedence over --init and writes nothing",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["--version", "--init"])
+        expect(result.stdout).toBe(`${PACKAGE_VERSION}\n`)
+        expect(readdirSync(cwd)).toEqual([])
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "yields to --help",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["--help", "--version"])
+        expect(result.stdout).toContain("USAGE:")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
+describe("--help", () => {
+  test(
+    "documents --version",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["--help"])
+        expect(result.stdout).toContain("--version")
       })
     },
     SPAWN_TIMEOUT_MS
