@@ -95,6 +95,12 @@ Fetches managed workbench files from the source repository and merges them into 
 
 Sync requires an initialized workbench and a clean working tree. Run `workbench --sync` from your workbench root.
 
+## Version
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--version` | Print the package version and exit | — |
+
 ## Examples
 
 ```bash
