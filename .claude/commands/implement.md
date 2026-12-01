@@ -52,7 +52,7 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
      - Announce: step name, position in workflow, selected agent, and current `status-ticket` label state.
      - Spawn the agent via the Agent tool:
        - `subagent_type`: `"claude"`
-       - `prompt`: Include the pathway context block, PM tool, skill-loading convention, tool equivalence note, and instruction to read and follow `.workbench/workflow/agents/{agent}.body.md` for issue `{issue_id}`, where `{agent}` is the current step's `agent` (or the review agent for a review gate). For any agent, also include the sub-agent dispatch instructions (use Agent tool with `subagent_type: "Explore"` for locator/analyzer agents).
+       - `prompt`: Include the pathway context block, PM tool, skill-loading convention, tool equivalence note, and instruction to read and follow `.workbench/workflow/agents/{agent}.body.md` for issue `{issue_id}`, where `{agent}` is the current step's `agent` (or the review agent for a review gate). For any agent, also include the sub-agent dispatch instructions (use Agent tool with `subagent_type: "Explore"` for locator/analyzer agents), plus any inputs the implement skill specifies for this spawn (for a review gate: step, rubric, round and whether to post the review document).
      - Wait for the agent to return.
      - Read the agent's freeform text output.
      - If the output contains questions, handle them per the question handling policy and resume the same agent via SendMessage with the agent ID plus the response.

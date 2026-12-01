@@ -54,7 +54,7 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
      - Spawn the agent via the `subagent` tool:
        - `agent`: the current step's `agent` (or the review agent for a review gate) when `.opencode/agent/{agent}.md` exists; otherwise the built-in general-purpose subagent
        - `description`: `Run the {step} workflow for issue {issue_id}.`
-       - `prompt`: `Execute the {step} workflow for issue {issue_id}.` For the general-purpose subagent, use instead: `Load the workbench-context skill, then read and follow .workbench/workflow/agents/{agent}.body.md for issue {issue_id}.`
+       - `prompt`: `Execute the {step} workflow for issue {issue_id}.` For the general-purpose subagent, use instead: `Load the workbench-context skill, then read and follow .workbench/workflow/agents/{agent}.body.md for issue {issue_id}.` In either case, append any inputs the implement skill specifies for this spawn (for a review gate: step, rubric, round and whether to post the review document).
      - Wait for the agent to return.
      - Read the agent's freeform text output.
      - If the output contains questions, handle them per the question handling policy and resume the same agent with `sessionID` plus the response.
