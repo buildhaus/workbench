@@ -300,7 +300,8 @@ USAGE:
   workbench judge --rubric <name> --state <file> [--state <file>...] [--json]
 
 OPTIONS:
-  --rubric <name>   Rubric in ${RUBRICS_DIR}/<name>.yml (must define a jev block)
+  --rubric <name>   Rubric in ${RUBRICS_DIR}/<name>.yml (must define a jev block).
+                    The path is relative to the current directory, so run from the repo root.
   --state <file>    File sent to Jev as state (can be repeated)
   --json            Print the result as JSON
   --help            Display this help message

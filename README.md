@@ -236,7 +236,7 @@ With `judge: jev`, each review gate whose rubric has a `jev` block runs:
 workbench judge --rubric <name> --state <file> [--state <file>...] [--json]
 ```
 
-The state files are the review report (for code, the report rather than the raw diff) plus, for document rubrics, the reviewed document. The command exits `0` for pass, `10` for revise, `20` for escalate and `1` for an error, and the orchestrator uses that verdict.
+Run it from the repository root: rubrics are read from `.workbench/workflow/rubrics/` relative to the current directory. The state files are the review report (for code, the report rather than the raw diff) plus, for document rubrics, the reviewed document. The command exits `0` for pass, `10` for revise, `20` for escalate and `1` for an error, and the orchestrator uses that verdict.
 
 Scoring: each answer is normalised to 0..1 (a `score` answer divided by its highest level, a `noul` answer as its probability), then combined as a weighted mean using the rubric's question weights. The result is `pass` at or above `thresholds.pass`, `revise` at or above `thresholds.revise`, and `escalate` below. Confidence is the weighted mean of each answer's confidence (`|2p - 1|` for `noul`).
 
