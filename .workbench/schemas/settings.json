@@ -130,6 +130,17 @@
       "description": "Ordered workflow steps run by /implement. When absent, the built-in default flow in .workbench/workflow/skills/implement/SKILL.md applies. Every enabled step except the last must declare `status` (or `review.status`).",
       "type": "object",
       "properties": {
+        "max_review_rounds": {
+          "description": "Maximum number of revisions after a `revise` review verdict before the orchestrator escalates.",
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        },
+        "log_review_documents": {
+          "description": "When true, each review round is saved as a `Review:` PM document.",
+          "type": "boolean",
+          "default": true
+        },
         "steps": {
           "type": "array",
           "minItems": 1,
@@ -167,6 +178,11 @@
                   },
                   "status": {
                     "description": "Status set when the review passes.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "rubric": {
+                    "description": "Rubric name: .workbench/workflow/rubrics/{rubric}.yml",
                     "type": "string",
                     "pattern": "^[a-z][a-z0-9-]*$"
                   }

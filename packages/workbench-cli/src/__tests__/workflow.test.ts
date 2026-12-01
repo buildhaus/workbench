@@ -17,7 +17,7 @@ interface WorkflowStep {
   agent: string
   enabled?: boolean
   status?: string
-  review?: { agent?: string; status?: string; [key: string]: unknown }
+  review?: { agent?: string; status?: string; rubric?: string }
 }
 
 interface Workflow {
@@ -73,15 +73,17 @@ function flowInvariantErrors(workflow: Workflow): string[] {
 }
 
 const FULL_SAMPLE: Workflow = {
+  max_review_rounds: 2,
+  log_review_documents: true,
   steps: [
-    { name: "ticket", agent: "ticketer", status: "open" },
+    { name: "ticket", agent: "ticketer", status: "open", review: { rubric: "ticket" } },
     { name: "research", agent: "researcher", status: "researched", enabled: false },
     { name: "plan", agent: "my-planner", status: "planned" },
     {
       name: "execute",
       agent: "executer",
       status: "implemented",
-      review: { agent: "reviewer", status: "reviewed" },
+      review: { agent: "reviewer", rubric: "code", status: "reviewed" },
     },
     { name: "commit", agent: "committer" },
   ],
@@ -113,6 +115,9 @@ describe("settings schema: workflow", () => {
     ["empty steps", { steps: [] }],
     ["a bad status pattern", sampleWithStep({ name: "x", agent: "x", status: "Needs Work" })],
     ["an unknown workflow key", { ...FULL_SAMPLE, colour: "red" }],
+    ["a negative max_review_rounds", { ...FULL_SAMPLE, max_review_rounds: -1 }],
+    ["a non-boolean log_review_documents", { ...FULL_SAMPLE, log_review_documents: "yes" }],
+    ["a bad rubric name", sampleWithStep({ name: "x", agent: "x", review: { rubric: "Plan.yml" } })],
   ]
 
   for (const [label, workflow] of invalidSamples) {
@@ -148,6 +153,7 @@ describe("implement skill default flow", () => {
       "committer",
     ])
     expect(execute?.review?.agent).toBe("reviewer")
+    expect(execute?.review?.rubric).toBe("code")
     expect(execute?.status).toBe("implemented")
     expect(flow.steps.map(completionStatus).filter(Boolean)).toEqual([
       "open",

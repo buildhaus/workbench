@@ -119,4 +119,8 @@ Present a concise summary of findings with key file references and ask if follow
 
 If follow-up research is needed, conduct it and produce a new local file and PM document with `(part N)` in the title. Never update existing documents. Do not use prior local research files as input; fetch context from the issue and documents.
 
+### Handling Feedback
+
+If the prompt or a follow-up message contains feedback on existing research, address each item, then publish a new `(part N)` research document as described in Step 8.
+
 End every response with a clear outcome statement: completed successfully, awaiting user input, or failed with a concise reason.

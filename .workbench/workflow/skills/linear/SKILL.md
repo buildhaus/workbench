@@ -40,10 +40,11 @@ The status lifecycle follows this order:
 
 `open → researched → planned → implemented → reviewed`
 `decomposed` (terminal — epic has been split; workflow does not continue on this issue)
+`needs-revision` (set by the orchestrator when a review requests changes; valid at any point in the flow)
 
 These values correspond to the `status-ticket` label group in Linear. They are always written in lowercase.
 
-These are the default workflow statuses. When the orchestrator resolves a custom `workflow`, the allowed set is the flow's statuses plus `decomposed`, and the guard and preservation protocols validate against that set.
+These are the default workflow statuses. When the orchestrator resolves a custom `workflow`, the allowed set is the flow's statuses plus `needs-revision` and `decomposed`, and the guard and preservation protocols validate against that set.
 
 ### Status Guard
 
@@ -52,7 +53,7 @@ Before performing a workflow operation, verify the issue has the expected status
 1. Retrieve the issue using the issue ID
 2. Inspect the `labels[]` array for the `status-ticket` group value and validate state:
    - no `status-ticket` value (`none`) is valid start state
-   - exactly one canonical value is valid: `open`, `researched`, `planned`, `implemented`, `reviewed`, `decomposed`
+   - exactly one canonical value is valid: `open`, `researched`, `planned`, `implemented`, `reviewed`, `needs-revision`, `decomposed`
    - multiple `status-ticket` values are invalid and must stop immediately
    - any non-canonical `status-ticket` value is invalid and must stop immediately
 3. If validation fails, stop immediately with:
@@ -60,7 +61,7 @@ Before performing a workflow operation, verify the issue has the expected status
 ```text
 Status-ticket validation failed
 - Found: <values>
-- Allowed: open, researched, planned, implemented, reviewed, decomposed
+- Allowed: open, researched, planned, implemented, reviewed, needs-revision, decomposed
 - Reason: multiple values | invalid value
 - Remediation: keep exactly one allowed value, or remove all to reset to start state
 ```
@@ -83,12 +84,12 @@ When updating the issue status:
 ```text
 Status-ticket validation failed
 - Found: <values>
-- Allowed: open, researched, planned, implemented, reviewed, decomposed
+- Allowed: open, researched, planned, implemented, reviewed, needs-revision, decomposed
 - Reason: multiple values | invalid value
 - Remediation: keep exactly one allowed value, or remove all to reset to start state
 ```
 
-4. On valid pre-state, remove any existing `status-ticket` group value (`open`, `researched`, `planned`, `implemented`, `reviewed`, `decomposed`)
+4. On valid pre-state, remove any existing `status-ticket` group value (`open`, `researched`, `planned`, `implemented`, `reviewed`, `needs-revision`, `decomposed`)
 5. Append the new status value to the labels array
 6. Update the issue: `linear_save_issue({ id: "{issue_id}", labels: ["{preserved_label_1}", "{preserved_label_2}", "{new_status}"] })`
 

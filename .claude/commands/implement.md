@@ -59,7 +59,7 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
      - Repeat question handling until the agent signals completion or an unresolved blocker/failure.
      - Infer outcome as `success`, `blocked`, or `failed` using the workflow skill run contract.
      - On `success`, set status per the implement skill's Setting Status (re-read labels first; never overwrite `decomposed`).
-     - When the step declares `review`, run its review gate per the implement skill before moving to the next step.
+     - When the current step has a review gate, run it per the implement skill's Review Gate before moving to the next step. Spawn the review agent like any other agent. To return findings, resume the producing agent via SendMessage with the agent ID, or spawn it fresh.
      - Record step outcome, artifacts mentioned, questions asked, answers provided, and active runtime where available.
 
 6. **Handle agent questions**
@@ -77,6 +77,7 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
 7. **Enforce graceful failure**
    - On `failed` result: stop immediately, show the failing step, concise reason, and safe diagnostic summary.
    - On unresolved `blocked` result: stop immediately and report pending decision.
+   - On review escalation, stop as for `blocked`.
    - Never run subsequent agents after a stop condition.
 
 8. **Compute reporting aggregates**

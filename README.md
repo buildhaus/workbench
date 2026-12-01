@@ -170,6 +170,7 @@ workflow:
       status: implemented
       review:
         agent: reviewer
+        rubric: code
         status: reviewed
     - name: commit
       agent: committer
@@ -178,7 +179,38 @@ workflow:
 - `name` and `agent` are required. `agent` names a body file in `.workbench/workflow/agents/`.
 - `enabled` defaults to `true`. Disabled steps are skipped, but their statuses stay valid.
 - `status` is set when the step succeeds; `review.status` is set when its review gate succeeds. Every enabled step except the last needs one of them.
-- Statuses must be unique and must not be `decomposed`.
+- Statuses must be unique and must not be `needs-revision` or `decomposed`.
+
+#### Review feedback loops
+
+A step with `review` gets a review gate. The review agent checks the step's output against the step's `rubric` and returns a verdict: `pass`, `revise` (with findings) or `escalate`. On `revise`, `/implement` sets `status:needs-revision`, sends the findings back to the agent that produced the output, and reviews again. After `max_review_rounds` revisions, or on `escalate`, it stops and asks you, leaving `status:needs-revision` in place. Rerunning `/implement` resumes from the latest `Review:` document.
+
+```yaml
+workflow:
+  max_review_rounds: 2          # default 2; revisions allowed per /implement run
+  log_review_documents: true    # default true; saves each round as a `Review:` PM document
+  steps:
+    - name: ticket
+      agent: ticketer
+      status: open
+      review: { rubric: ticket }
+    - name: research
+      agent: researcher
+      status: researched
+      review: { rubric: research }   # light check: exists, answers the ticket, file references resolve
+    - name: plan
+      agent: planner
+      status: planned
+      review: { rubric: plan }
+    - name: execute
+      agent: executer
+      status: implemented
+      review: { agent: reviewer, rubric: code, status: reviewed }
+    - name: commit
+      agent: committer
+```
+
+When a review has no `status`, the step's own `status` is set only after the review passes. By default only code is reviewed.
 
 The commands are defined in [`.opencode/command/`](.opencode/command/) and can be customised for your own workflow.
 

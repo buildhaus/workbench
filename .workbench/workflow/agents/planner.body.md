@@ -55,7 +55,7 @@ Get feedback before writing detailed plan content.
 
 After structure approval:
 - Write the plan to `thoughts/plans/{issue_id}_{descriptive_name}.md`.
-- Create a PM document titled `Plan: {issue_id} - {descriptive_name}` with the full markdown content.
+- Create a PM document titled `Plan: {issue_id} - {descriptive_name}` with the full markdown content. If a `Plan:` document already exists, create a new one titled `Plan: {issue_id} - {descriptive_name} (part N)`. Never update an earlier document.
 - Treat the local file as a convenience copy only; downstream commands must not read it as input.
 
 Use this template structure:
@@ -106,6 +106,10 @@ Include additional phases, testing strategy, performance considerations, migrati
 ### Step 5: Review
 
 Present the draft plan location and ask for feedback on phase scope, success criteria, technical details, and missing edge cases. Iterate until the user is satisfied.
+
+## Handling Feedback
+
+If the prompt or a follow-up message contains feedback on an existing plan, address each item, then publish a new plan document as described in Step 4.
 
 ## Important Guidelines
 

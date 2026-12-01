@@ -139,6 +139,10 @@ Before finalizing:
 3. Confirm research hooks will be useful for research.
 4. Ensure the ticket is atomic and well-scoped.
 
+## Handling Feedback
+
+If the prompt or a follow-up message contains feedback on an existing ticket, address each item, then publish a new `(part N)` ticket document as described in Step 5.
+
 ## Important Guidelines
 
 - Be thorough: ask follow-up questions to clarify vague points.

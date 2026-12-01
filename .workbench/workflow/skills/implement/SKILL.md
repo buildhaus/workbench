@@ -18,7 +18,7 @@ The optional stop-step input is case-insensitive at input, normalized to lowerca
 
 1. Read the `workflow` key from `.workbench/settings.yml`.
 2. If it is absent, use the Default Flow below.
-3. Apply field defaults to every step: `enabled: true`, and `review.agent: reviewer` when `review` is present.
+3. Apply field defaults: `max_review_rounds: 2`, `log_review_documents: true`, and for every step `enabled: true`, and `review.agent: reviewer` when `review` is present.
 
 The result is the **resolved flow**: the ordered list of steps. Each workflow step runs in a dedicated subagent.
 
@@ -43,6 +43,7 @@ steps:
     status: implemented
     review:
       agent: reviewer
+      rubric: code
       status: reviewed
   - name: commit
     agent: committer
@@ -75,9 +76,10 @@ Workflow validation failed
 ## Status Model
 
 - A step's **completion status** is `review.status` when present, otherwise `status`.
-- `status` is set when the step's agent succeeds.
-- `review.status` (optional) is set when the step's review gate succeeds.
-- **Allowed status values** are every `status` and `review.status` in the configured steps (including disabled steps), plus `decomposed`.
+- `status` is set when the step's agent succeeds, unless the step has a review gate without `review.status`. In that case `status` is deferred and set only when the review passes.
+- `review.status` (optional) is set when the review passes.
+- `needs-revision` is set by the orchestrator when a review requests changes. It is valid at any point in the flow.
+- **Allowed status values** are every `status` and `review.status` in the configured steps (including disabled steps), plus `needs-revision` and `decomposed`.
 - The `status-ticket` state must be validated before dispatch:
   - `none` (no `status-ticket`) is valid and maps to the first enabled step
   - exactly one allowed value is valid
@@ -101,6 +103,7 @@ Use the issue's `status-ticket` label to decide where to start:
 |---|---|
 | none (no status label) | first enabled step |
 | `decomposed` | none. Hard-stop: the issue has been split into sub-issues. Run `/implement` on individual sub-issues instead. |
+| `needs-revision` | the step named in the latest `Review:` document (see "Resuming From needs-revision") |
 | `status` of a step that also declares `review.status` | that step's review gate |
 | completion status of step X | the next enabled step after X |
 
@@ -138,18 +141,41 @@ For each step, the orchestrator must:
    - `success` - agent completed without unresolved blockers
    - `blocked` - agent needs a blocking/critical decision that cannot be resolved automatically
    - `failed` - agent errored or could not complete
-6. On `success`, set status per "Setting Status".
+6. On `success`, set status per "Setting Status", and run the step's review gate when it declares `review`.
 7. Never expose raw agent output that contains internal tool calls or debugging.
 8. Record artifacts mentioned by the agent, questions asked, answers given, and runtime where available.
 9. Announce step completion state.
 
-### Review Gate
+## Review Gate
 
-When a step declares `review`, after the step succeeds (and its `status` is set), spawn `review.agent` for the issue. Infer `success|blocked|failed` as for any step. On `success`, set `review.status` when present.
+When a step declares `review`, run its review gate after the step's agent succeeds. The producing agent is the step's `agent`.
+
+1. Round `N` starts at 1, or at the latest round + 1 when resuming from `needs-revision`.
+2. Spawn `review.agent` with a prompt containing the issue ID and:
+   - `Step: {step.name}`
+   - `Rubric: {review.rubric}` (omit when no rubric is configured)
+   - `Round: {N}`
+   - `Post review document: yes|no` (from `log_review_documents`)
+3. Parse the reviewer's header block (`Verdict`, `Step`, `Round`). A missing or invalid header means the review step `failed`.
+4. On `pass`: set the completion status, then continue to the next step.
+5. On `revise` with revisions used in this run `< max_review_rounds`:
+   - set `status:needs-revision`
+   - send the findings to the producing agent: resume its session if it is still available in this run; otherwise spawn it fresh with the findings and the instruction "revise your previous {document type} document" (for code: "fix the findings in your previous implementation")
+   - after the producing agent succeeds, set the step's `status` again when the step has `review.status` (two-stage step), then run round `N+1`
+6. On `revise` at the cap, or on `escalate`: stop and leave `status:needs-revision`. Escalate to the user with the findings, the options (rerun `/implement` after addressing them / adjust manually), and a `Recommended default:`. Report Partial with `Final Stop Reason: review escalated at {step} round {N}`.
+
+For a two-stage step (`review.status` present), the step's `status` is set when its agent first succeeds, before the first review round.
+
+## Resuming From needs-revision
+
+- Fetch the latest `Review:` document. Read `Step`, `Round` and the findings from its header and body.
+- Send the findings to that step's producing agent (fresh spawn), then continue the step's review gate at round `Round + 1`.
+- The revision budget (`max_review_rounds`) resets for each `/implement` run. Round numbering continues from the existing `Review:` documents.
+- If there is no `Review:` document (for example, `log_review_documents: false`), escalate asking which reviewed step to revise. The options are the enabled steps with `review`; the recommended default is the first of them after the furthest completed status.
 
 ## Setting Status
 
-- Stage agents never set status. The orchestrator sets it after each successful step and review gate, as defined in the Status Model.
+- Stage agents never set status. The orchestrator sets it after each successful step, review verdict and revision, as defined in the Status Model and the Review Gate.
 - Use the PM skill's Label Preservation Protocol. For GitHub, apply its Ensure-Label-Exists Protocol first (custom statuses may not exist yet).
 - Before setting status after any step, re-read the issue labels. If the status is now `decomposed` (for example, the ticket step decomposed the issue), stop with the decomposed message and set nothing.
 - Stage agents called directly (`/ticket`, `/research`, `/plan`, `/execute`, `/review`) do not change status.
@@ -167,7 +193,7 @@ When a workflow agent asks a question:
 - Include an explicit `Recommended default:` label with every escalation.
 - Accept freeform overrides only when unambiguous and safe.
 - If freeform is ambiguous or unsafe, re-prompt with one targeted question plus concise options and recommended default.
-- Freeform overrides must never change workflow order or status-transition semantics.
+- Freeform overrides must never change workflow order, status-transition semantics, or review-loop semantics.
 - Bound auto-answers by `max_auto_answers_per_step` from settings.
 
 Critical/high-impact examples:
@@ -187,6 +213,8 @@ Stop immediately when any of the following occurs:
 - `status-ticket` is `decomposed` (terminal — issue has been split into sub-issues; run `/implement` on individual sub-issues instead)
 - `status-ticket` validation fails (multiple values or invalid value)
 - Stop-step validation fails (unknown step, or requested step is earlier than current progression)
+- A review verdict is `escalate`
+- A review requests revision after `max_review_rounds` revisions in this run
 
 Do not continue to subsequent steps after a stop condition.
 
@@ -199,7 +227,7 @@ A successful orchestrator run includes:
 - Final summary includes `Report Version: v1`
 - Final summary includes `Report Status: Complete|Partial`
 - Partial runs include `Final Stop Reason: <reason>`
-- Final summary includes per-step outcomes and summaries
+- Final summary includes per-step outcomes and summaries, including review rounds and verdicts for reviewed steps
 - Final summary includes notable artifacts created by agents
 - A new PM document is created on every run with title `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ`
 - Document content is the full human-readable markdown implementation report
