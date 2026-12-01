@@ -9,7 +9,7 @@ All project management operations use Linear MCP tools. This skill maps generic 
 
 ## Critical Rules
 
-1. **The issue description on Linear is the sole source of truth.** Do not read local `thoughts/` files as inputs — they are convenience copies only.
+1. **The PM tool is the sole source of truth.** The issue description and its documents on Linear are the inputs. Do not read local `thoughts/` files as inputs — they are convenience copies only.
 2. **Never update existing documents.** Always create new ones for follow-ups.
 3. **Preserve non-status labels** when updating issue status. Never remove labels that are not part of the status-ticket group.
 4. **Content is literal Markdown.** When creating documents or updating descriptions, use literal newlines and special characters — do not escape them.
@@ -128,6 +128,7 @@ Rules:
 2. For each document, call `linear_get_document` with the document `id` to retrieve full content
 
 Document identification by title prefix:
+- `"Ticket:"` — ticket documents
 - `"Research:"` — research documents
 - `"Plan:"` — implementation plans
 - `"Execution Notes:"` — execution notes
