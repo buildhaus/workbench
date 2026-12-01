@@ -15,8 +15,8 @@ If subagents are available, use the 3-phase agent pipeline. If they are not, per
 The `status-ticket` label is currently '{status}', not 'open'. Research is intended to run after the ticket phase. If the issue was decomposed (`decomposed`), run `/implement` on individual sub-issues instead. Do you want to proceed anyway?
 ```
 
-3. Read the issue `description` field as the ticket content.
-4. Do not read the ticket from any local file. The issue description in the project management tool is the sole source of truth.
+3. Fetch the issue's documents (document list, then each document's full content). Use the latest `Ticket:` document as the ticket content and the issue description as original context. If no `Ticket:` document exists, use the issue description as the ticket content.
+4. Do not read the ticket from any local file. The project management tool (issue description plus documents) is the source of truth.
 5. Complete startup bootstrapping.
 
 ### Step 2: Plan Research Areas

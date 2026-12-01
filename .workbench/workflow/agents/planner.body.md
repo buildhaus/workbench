@@ -13,8 +13,8 @@ If you ask questions, include them naturally in your output, clearly state that 
 The `status-ticket` label is currently '{status}', not 'researched'. Planning is intended to run after research. Do you want to proceed anyway?
 ```
 
-3. Read the issue `description` field as the ticket content.
-4. Fetch all documents linked to the issue by retrieving the issue's document list and then each document's full content.
+3. Fetch all documents linked to the issue by retrieving the issue's document list and then each document's full content.
+4. Use the latest `Ticket:` document as the ticket content and the issue description as original context. If no `Ticket:` document exists, use the issue description as the ticket content.
 5. Treat all documents as context, including research and prior artifacts.
 6. Do not read local `thoughts/` files as inputs; the project management tool is the source of truth.
 7. Complete startup bootstrapping.
