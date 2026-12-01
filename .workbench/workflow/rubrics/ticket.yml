@@ -1,0 +1,49 @@
+# Workbench review rubric. See plan.yml for the field reference.
+name: ticket
+target: Ticket
+description: Checks that the ticket states the problem, testable requirements and clear scope.
+checklist:
+  - id: problem-stated
+    check: The problem and its context are stated clearly.
+  - id: testable-requirements
+    check: Functional requirements are specific and testable.
+  - id: explicit-scope
+    check: In-scope and out-of-scope items are explicit.
+  - id: research-hooks
+    check: Keywords, patterns to investigate and key decisions are present for research.
+  - id: no-conflicts
+    check: Requirements do not conflict with each other or with the issue description.
+jev:
+  thresholds:
+    pass: 0.75
+    revise: 0.45
+  questions:
+    - id: requirements_testable
+      type: score
+      weight: 2
+      instructions: How specific and testable are the ticket's requirements?
+      criteria:
+        - There are no requirements.
+        - Requirements are vague wishes.
+        - Few requirements are concrete.
+        - Some requirements are concrete, most are vague.
+        - About half of the requirements are testable.
+        - Most requirements are testable, with notable gaps.
+        - Most requirements are testable, with minor gaps.
+        - Nearly all requirements are testable.
+        - All requirements are testable, with minor ambiguity.
+        - All requirements are specific and testable.
+    - id: scope_explicit
+      type: noul
+      weight: 1
+      instructions: Does the ticket state both what is in scope and what is out of scope?
+      criteria:
+        "true": In-scope and out-of-scope items are both explicit.
+        "false": Scope boundaries are missing or implicit.
+    - id: free_of_conflicts
+      type: noul
+      weight: 1
+      instructions: Are the ticket's requirements free of internal conflicts?
+      criteria:
+        "true": No requirements conflict.
+        "false": At least two requirements conflict.

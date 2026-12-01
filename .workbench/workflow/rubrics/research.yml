@@ -1,0 +1,24 @@
+# Workbench review rubric. See plan.yml for the field reference.
+# This review is deliberately light: it does not redo the research.
+name: research
+target: Research
+description: Light check that the research exists, answers the ticket and cites real files.
+checklist:
+  - id: exists
+    check: A Research document exists for the issue.
+  - id: answers-ticket
+    check: The latest Research document addresses the ticket's questions and research hooks.
+  - id: references-resolve
+    check: Every file path cited in the research exists in the repository.
+jev:
+  thresholds:
+    pass: 0.75
+    revise: 0.45
+  questions:
+    - id: answers_ticket
+      type: noul
+      weight: 1
+      instructions: Does the research address the ticket's questions and research hooks?
+      criteria:
+        "true": The research addresses the ticket's questions and hooks.
+        "false": The research ignores some of the ticket's questions or hooks.

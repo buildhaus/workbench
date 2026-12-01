@@ -19,13 +19,13 @@ If the rubric file is missing and the rubric is `code`, use the built-in code re
 
 ## Review Target
 
-Select what to review by rubric name:
+Select what to review by the rubric's `target`:
 
 - `code`: the implementation. Follow Steps 1 and 2 below (plan conformance and automated verification).
-- `ticket`: the latest `Ticket:` document, checked against the issue description.
-- `plan`: the latest `Plan:` document, checked against the latest `Ticket:` and `Research:` documents.
-- `research` (light): check that a `Research:` document exists, that the latest one addresses the ticket's questions and research hooks, and that the file paths it cites exist (`test -e`). Do not redo the research.
-- Any other rubric name: stop and report `failed: unsupported rubric`.
+- `Ticket`: the latest `Ticket:` document, checked against the issue description.
+- `Plan`: the latest `Plan:` document, checked against the latest `Ticket:` and `Research:` documents.
+- `Research` (light): check that a `Research:` document exists, that the latest one addresses the ticket's questions and research hooks, and that the file paths it cites exist (`test -e`). Do not redo the research.
+- Any other document type: the latest document with that title prefix, checked against the latest `Ticket:` document.
 
 For every target:
 

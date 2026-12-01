@@ -212,6 +212,10 @@ workflow:
 
 When a review has no `status`, the step's own `status` is set only after the review passes. By default only code is reviewed.
 
+#### Rubrics
+
+Reviews apply a rubric from [`.workbench/workflow/rubrics/`](.workbench/workflow/rubrics/): `ticket`, `research`, `plan` and `code`. Each rubric names its review `target`, lists the reviewer's `checklist`, and can define optional Jev questions with weights and thresholds. Rubrics are workbench-owned and arrive with `workbench --sync`; per-project overrides are not supported yet.
+
 The commands are defined in [`.opencode/command/`](.opencode/command/) and can be customised for your own workflow.
 
 ## Project Management
