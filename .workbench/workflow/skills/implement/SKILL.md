@@ -116,7 +116,7 @@ Use the issue's `status-ticket` label to decide where to start:
 - A valid `stop_step` is the name of an enabled step, or the alias `review`.
 - The alias `review` resolves to the first enabled step that declares `review.status`, provided no step is literally named `review`.
 - The run stops at the point where the named step's `status` is set (or, for the last step without a status, after it completes). For the alias, the run stops where that step's `review.status` is set.
-- Progression is the ordered list of status points in the resolved flow (each step's `status`, then its `review.status` when present). If the requested stop point is at or before the current status point, it is earlier than current progression and must fail fast with:
+- Progression is the ordered list of status points in the resolved flow (each step's `status`, then its `review.status` when present). When the current status is `needs-revision`, the current status point is the one just before the revised step's stop point: the step's `status` when the latest `Review:` document's `Step` declares `review.status`, otherwise the status point before that step. Stopping at the revised step itself is therefore allowed. Without a `Review:` document, use the step chosen in the "Resuming From needs-revision" escalation. If the requested stop point is at or before the current status point, it is earlier than current progression and must fail fast with:
 
 ```text
 Stop-step validation failed
