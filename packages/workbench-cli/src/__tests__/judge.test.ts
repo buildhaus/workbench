@@ -185,6 +185,19 @@ describe("scoreAnswers", () => {
   test("fails when an answer is missing", () => {
     expect(() => scoreAnswers(sampleJev(), {})).toThrow(JudgeError)
   })
+
+  test("fails instead of escalating when an answer is not numeric", () => {
+    const bad = (quality: unknown, confidence: unknown, complete: unknown) => () =>
+      scoreAnswers(sampleJev(), {
+        quality: { type: "score", score: quality, confidence },
+        complete: { type: "noul", noul: complete },
+      } as never)
+
+    expect(bad(undefined, 0.6, 0.5)).toThrow(JudgeError)
+    expect(bad(5, "high", 0.5)).toThrow(JudgeError)
+    expect(bad(5, 0.6, null)).toThrow(JudgeError)
+    expect(bad(Number.NaN, 0.6, 0.5)).toThrow(JudgeError)
+  })
 })
 
 describe("runJudgeCommand", () => {

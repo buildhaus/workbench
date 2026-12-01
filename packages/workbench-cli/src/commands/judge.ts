@@ -173,6 +173,8 @@ function scoreAnswer(question: JevQuestion, answer: JevAnswer | undefined): Scor
     throw new JudgeError(`Jev returned no ${question.type} answer for question "${question.id}"`)
   }
   if (answer.type === "score") {
+    requireFinite(answer.score, question.id, "score")
+    requireFinite(answer.confidence, question.id, "confidence")
     const highestLevel = (question.criteria as string[]).length - 1
     return {
       type: "score",
@@ -182,12 +184,19 @@ function scoreAnswer(question: JevQuestion, answer: JevAnswer | undefined): Scor
       confidence: answer.confidence,
     }
   }
+  requireFinite(answer.noul, question.id, "noul")
   return {
     type: "noul",
     value: answer.noul,
     normalised: clampUnit(answer.noul),
     weight: question.weight,
     confidence: Math.abs(2 * answer.noul - 1),
+  }
+}
+
+function requireFinite(value: unknown, questionId: string, field: string): void {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new JudgeError(`Jev returned a non-numeric ${field} for question "${questionId}"`)
   }
 }
 
