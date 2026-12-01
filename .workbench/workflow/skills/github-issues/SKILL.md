@@ -9,7 +9,7 @@ All project management operations use the `gh` CLI exclusively. This skill maps 
 
 ## Critical Rules
 
-1. **The issue body on GitHub is the sole source of truth.** Do not read local `thoughts/` files as inputs — they are convenience copies only.
+1. **The PM tool is the sole source of truth.** The issue body and its document comments on GitHub are the inputs. Do not read local `thoughts/` files as inputs — they are convenience copies only.
 2. **Never update existing document comments.** Always create new ones for follow-ups. The `<!-- workbench:document:{Type} -->` marker ensures append-only semantics.
 3. **Preserve non-status labels** when updating issue status. Never remove labels outside the `status:` prefix group.
 4. **Content is literal Markdown.** When creating issue bodies, comments, or document markers, use literal newlines and special characters — do not escape them.
@@ -152,6 +152,7 @@ Document types and their prefixes:
 
 | Type | Prefix in title | Marker |
 |---|---|---|
+| Ticket | `Ticket:` | `<!-- workbench:document:Ticket -->` |
 | Research | `Research:` | `<!-- workbench:document:Research -->` |
 | Plan | `Plan:` | `<!-- workbench:document:Plan -->` |
 | Execution Notes | `Execution Notes:` | `<!-- workbench:document:ExecutionNotes -->` |

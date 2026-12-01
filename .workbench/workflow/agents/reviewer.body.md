@@ -11,9 +11,9 @@ Pathway context is loaded. PM tool is configured.
 The `status-ticket` label is currently '{status}', not 'implemented'. Review is intended to run after execution. Do you want to proceed anyway?
 ```
 
-3. Read the issue description as ticket content.
-4. Fetch all linked documents by retrieving the issue's document list and each document's full content.
-5. Identify documents by title prefix: `Plan:`, `Execution Notes:`, and `Research:`.
+3. Fetch all linked documents by retrieving the issue's document list and each document's full content.
+4. Use the latest `Ticket:` document as the ticket content and the issue description as original context. If no `Ticket:` document exists, use the issue description as the ticket content.
+5. Identify documents by title prefix: `Ticket:`, `Plan:`, `Execution Notes:`, and `Research:`.
 6. Use plan and execution notes as primary review context. Research is supplementary.
 7. Do not read local `thoughts/` files as inputs.
 8. Complete startup bootstrapping.

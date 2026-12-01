@@ -52,8 +52,8 @@ If the plan or execution notes show completed work, trust completed phases and p
 1. Check status and fetch all context:
    - Retrieve the issue using the provided issue ID.
    - If the `status-ticket` label is not `planned`, surface this to the user and await explicit confirmation before continuing.
-   - Read the issue description as ticket content.
    - Fetch all documents linked to the issue by retrieving the issue's document list and each document's full content.
+   - Use the latest `Ticket:` document as the ticket content and the issue description as original context. If no `Ticket:` document exists, use the issue description as the ticket content.
    - Identify the plan document by title prefix `Plan:`. If none exists, stop and report that `/plan` must run first.
    - Treat other documents as context.
    - Do not read local `thoughts/` files as inputs.
