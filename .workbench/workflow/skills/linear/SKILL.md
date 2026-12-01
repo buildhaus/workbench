@@ -89,9 +89,10 @@ Status-ticket validation failed
 - Remediation: keep exactly one allowed value, or remove all to reset to start state
 ```
 
-4. On valid pre-state, remove any existing `status-ticket` group value (`open`, `researched`, `planned`, `implemented`, `reviewed`, `needs-revision`, `decomposed`)
-5. Append the new status value to the labels array
-6. Update the issue: `linear_save_issue({ id: "{issue_id}", labels: ["{preserved_label_1}", "{preserved_label_2}", "{new_status}"] })`
+4. On valid pre-state, remove any existing `status-ticket` group value that is in the allowed set. With the default flow that set is `open`, `researched`, `planned`, `implemented`, `reviewed`, `needs-revision` and `decomposed`; with a custom `workflow` it is the flow's statuses plus `needs-revision` and `decomposed`.
+5. Make sure the new status label exists in the workspace: check with `linear_list_issue_labels({ name: "{new_status}" })` and, if absent, create it with `linear_create_issue_label({ name: "{new_status}" })`. Custom flow statuses and `needs-revision` may not exist yet.
+6. Append the new status value to the labels array
+7. Update the issue: `linear_save_issue({ id: "{issue_id}", labels: ["{preserved_label_1}", "{preserved_label_2}", "{new_status}"] })`
 
 **Example**: Issue has labels `["researched", "Improvement"]`. Setting status to `"planned"`:
 - Remove `"researched"` (current status)

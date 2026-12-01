@@ -184,7 +184,7 @@ For a two-stage step (`review.status` present), the step's `status` is set when 
 ## Setting Status
 
 - Stage agents never set status. The orchestrator sets it after each successful step, review verdict and revision, as defined in the Status Model and the Review Gate.
-- Use the PM skill's Label Preservation Protocol. For GitHub, apply its Ensure-Label-Exists Protocol first (custom statuses may not exist yet).
+- Use the PM skill's Label Preservation Protocol, and make sure the new status label exists first, because custom statuses and `needs-revision` may not exist yet. For GitHub, apply its Ensure-Label-Exists Protocol; for Linear, the protocol includes the check.
 - Before setting status after any step, re-read the issue labels. If the status is now `decomposed` (for example, the ticket step decomposed the issue), stop with the decomposed message and set nothing.
 - Stage agents called directly (`/ticket`, `/research`, `/plan`, `/execute`, `/review`) do not change status.
 
