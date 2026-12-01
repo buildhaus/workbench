@@ -112,6 +112,23 @@ function sampleArgs(...extra: string[]): string[] {
   return ["--rubric", "sample", "--state", statePath, ...extra]
 }
 
+describe("loadRubric validation", () => {
+  const base = "name: broken\ntarget: Plan\nchecklist:\n  - id: a\n    check: A check.\n"
+  const invalid = {
+    "null jev": `${base}jev: null\n`,
+    "null question": `${base}jev:\n  thresholds: { pass: 0.75, revise: 0.45 }\n  questions: [null]\n`,
+    "missing instructions": `${base}jev:\n  thresholds: { pass: 0.75, revise: 0.45 }\n  questions:\n    - { id: q, type: noul, weight: 1, criteria: { "true": y, "false": n } }\n`,
+    "null noul criteria": `${base}jev:\n  thresholds: { pass: 0.75, revise: 0.45 }\n  questions:\n    - { id: q, type: noul, weight: 1, instructions: OK?, criteria: null }\n`,
+  }
+
+  for (const [label, yaml] of Object.entries(invalid)) {
+    test(`reports a JudgeError for ${label}`, () => {
+      writeFileSync(join(rubricsDir, "broken.yml"), yaml)
+      expect(() => loadRubric("broken", rubricsDir)).toThrow(JudgeError)
+    })
+  }
+})
+
 describe("parseJudgeArgs", () => {
   test("requires --rubric", () => {
     expect(() => parseJudgeArgs(["--state", "a.md"])).toThrow(CliArgsError)

@@ -79,6 +79,9 @@ function rubricProblems(name: string, rubric: Rubric): string[] {
 }
 
 function jevProblems(jev: JevConfig): string[] {
+  if (!isObject(jev)) {
+    return ["jev must be a mapping"]
+  }
   const problems: string[] = []
   const { pass, revise } = jev.thresholds ?? {}
   if (!(typeof pass === "number" && typeof revise === "number" && 0 <= revise && revise <= pass && pass <= 1)) {
@@ -89,11 +92,15 @@ function jevProblems(jev: JevConfig): string[] {
   if (questions.length === 0) {
     problems.push("jev.questions must not be empty")
   }
-  const ids = questions.map((question) => question.id)
+  const mappings = questions.filter(isObject) as JevQuestion[]
+  if (mappings.length !== questions.length) {
+    problems.push("every jev question must be a mapping")
+  }
+  const ids = mappings.map((question) => question.id)
   if (new Set(ids).size !== ids.length) {
     problems.push("jev.questions ids must be unique")
   }
-  for (const question of questions) {
+  for (const question of mappings) {
     problems.push(...questionProblems(question))
   }
   return problems
@@ -102,6 +109,12 @@ function jevProblems(jev: JevConfig): string[] {
 function questionProblems(question: JevQuestion): string[] {
   const label = `jev question "${question.id}"`
   const problems: string[] = []
+  if (typeof question.id !== "string" || question.id === "") {
+    problems.push(`${label}: id must be a non-empty string`)
+  }
+  if (typeof question.instructions !== "string" || question.instructions.trim() === "") {
+    problems.push(`${label}: instructions must be a non-empty string`)
+  }
   if (!(typeof question.weight === "number" && question.weight > 0)) {
     problems.push(`${label}: weight must be > 0`)
   }
@@ -112,11 +125,15 @@ function questionProblems(question: JevQuestion): string[] {
     }
   } else if (question.type === "noul") {
     const criteria = question.criteria as Partial<NoulCriteria> | undefined
-    if (!criteria || criteria.true === undefined || criteria.false === undefined) {
+    if (!isObject(criteria) || criteria.true === undefined || criteria.false === undefined) {
       problems.push(`${label}: noul criteria must define true and false`)
     }
   } else {
     problems.push(`${label}: type must be one of ${QUESTION_TYPES.join(", ")}`)
   }
   return problems
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
