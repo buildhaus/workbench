@@ -108,6 +108,12 @@ describe("settings schema: workflow", () => {
     expect(flowInvariantErrors(FULL_SAMPLE)).toEqual([])
   })
 
+  test("accepts judge: jev", async () => {
+    const schema = await readSchema()
+
+    expect(schemaErrors(settingsWith({ ...FULL_SAMPLE, judge: "jev" }), schema)).toEqual([])
+  })
+
   const invalidSamples: Array<[string, unknown]> = [
     ["an unknown step key", sampleWithStep({ name: "x", agent: "x", colour: "red" })],
     ["a missing agent", sampleWithStep({ name: "x" })],
@@ -117,6 +123,7 @@ describe("settings schema: workflow", () => {
     ["an unknown workflow key", { ...FULL_SAMPLE, colour: "red" }],
     ["a negative max_review_rounds", { ...FULL_SAMPLE, max_review_rounds: -1 }],
     ["a non-boolean log_review_documents", { ...FULL_SAMPLE, log_review_documents: "yes" }],
+    ["an unknown judge", { ...FULL_SAMPLE, judge: "maybe" }],
     ["a bad rubric name", sampleWithStep({ name: "x", agent: "x", review: { rubric: "Plan.yml" } })],
   ]
 

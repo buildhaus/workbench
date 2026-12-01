@@ -18,7 +18,7 @@ The optional stop-step input is case-insensitive at input, normalized to lowerca
 
 1. Read the `workflow` key from `.workbench/settings.yml`.
 2. If it is absent, use the Default Flow below.
-3. Apply field defaults: `max_review_rounds: 2`, `log_review_documents: true`, and for every step `enabled: true`, and `review.agent: reviewer` when `review` is present.
+3. Apply field defaults: `max_review_rounds: 2`, `log_review_documents: true`, `judge: none`, and for every step `enabled: true`, and `review.agent: reviewer` when `review` is present.
 
 The result is the **resolved flow**: the ordered list of steps. Each workflow step runs in a dedicated subagent.
 
@@ -157,6 +157,14 @@ When a step declares `review`, run its review gate after the step's agent succee
    - `Round: {N}`
    - `Post review document: yes|no` (from `log_review_documents`)
 3. Parse the reviewer's header block (`Verdict`, `Step`, `Round`). A missing or invalid header means the review step `failed`.
+   - 3a. **Jev judge** — only when `workflow.judge` is `jev` **and** the rubric (`.workbench/workflow/rubrics/{rubric}.yml`) has a `jev` block:
+     - write the reviewer's report to a temp file; for rubrics whose `target` is not `code`, also write the reviewed document to a temp file
+     - run `workbench judge --rubric {rubric} --state {files…} --json`
+     - map the exit code: `0` → `pass`, `10` → `revise`, `20` → `escalate`, `1` → the review step `failed` with the stderr message
+     - the judge verdict replaces the reviewer's verdict
+     - if the judge says `revise` but the reviewer listed no findings, use the low-scoring question answers as the findings
+     - record the judge score and confidence in the run report
+   - When `judge` is `none` or absent, never call the CLI; use the reviewer's verdict.
 4. On `pass`: set the completion status, then continue to the next step.
 5. On `revise` with revisions used in this run `< max_review_rounds`:
    - set `status:needs-revision`

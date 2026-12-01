@@ -136,6 +136,15 @@
           "minimum": 0,
           "default": 2
         },
+        "judge": {
+          "description": "Quality gate used to decide review verdicts. jev requires TYPESAFE_API_KEY in the environment and the workbench CLI on PATH.",
+          "type": "string",
+          "enum": [
+            "none",
+            "jev"
+          ],
+          "default": "none"
+        },
         "log_review_documents": {
           "description": "When true, each review round is saved as a `Review:` PM document.",
           "type": "boolean",

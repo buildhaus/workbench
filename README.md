@@ -216,6 +216,30 @@ When a review has no `status`, the step's own `status` is set only after the rev
 
 Reviews apply a rubric from [`.workbench/workflow/rubrics/`](.workbench/workflow/rubrics/): `ticket`, `research`, `plan` and `code`. Each rubric names its review `target`, lists the reviewer's `checklist`, and can define optional Jev questions with weights and thresholds. Rubrics are workbench-owned and arrive with `workbench --sync`; per-project overrides are not supported yet.
 
+#### Jev quality gate (optional)
+
+Review verdicts can optionally be gated by [Jev](https://docs.typesafe.ai/introduction), TypeSafe's "System One" model. It is off by default (`judge: none`) and needs nothing extra. To switch it on:
+
+```yaml
+workflow:
+  judge: jev   # none (default) | jev
+  steps: ...
+```
+
+```bash
+export TYPESAFE_API_KEY=...   # never put the key in settings.yml
+```
+
+With `judge: jev`, each review gate whose rubric has a `jev` block runs:
+
+```bash
+workbench judge --rubric <name> --state <file> [--state <file>...] [--json]
+```
+
+The state files are the review report (for code, the report rather than the raw diff) plus, for document rubrics, the reviewed document. The command exits `0` for pass, `10` for revise, `20` for escalate and `1` for an error, and the orchestrator uses that verdict.
+
+Scoring: each answer is normalised to 0..1 (a `score` answer divided by its highest level, a `noul` answer as its probability), then combined as a weighted mean using the rubric's question weights. The result is `pass` at or above `thresholds.pass`, `revise` at or above `thresholds.revise`, and `escalate` below. Confidence is the weighted mean of each answer's confidence (`|2p - 1|` for `noul`).
+
 The commands are defined in [`.opencode/command/`](.opencode/command/) and can be customised for your own workflow.
 
 ## Project Management
