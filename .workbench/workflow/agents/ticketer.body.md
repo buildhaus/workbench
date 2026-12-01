@@ -139,10 +139,6 @@ Before finalizing:
 3. Confirm research hooks will be useful for research.
 4. Ensure the ticket is atomic and well-scoped.
 
-### Step 7: Set Status To Open
-
-Update the status to `open` following the label preservation protocol.
-
 ## Important Guidelines
 
 - Be thorough: ask follow-up questions to clarify vague points.

@@ -8,6 +8,8 @@ A structured Agentic SDLC environment. Slash commands guide every issue through 
 
 Use `/implement <issue-id>` to orchestrate all remaining steps automatically.
 
+This is the default flow; projects can change it via `workflow` in `.workbench/settings.yml`.
+
 ---
 
 ## Workbench Context

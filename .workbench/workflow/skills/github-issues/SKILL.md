@@ -45,6 +45,8 @@ status:open → status:researched → status:planned → status:implemented → 
 status:decomposed (terminal — epic has been split; workflow does not continue on this issue)
 ```
 
+These are the default workflow statuses. When the orchestrator resolves a custom `workflow`, the allowed set is the flow's statuses plus `decomposed`, and the guard and preservation protocols validate against that set.
+
 All status labels use the `status:` prefix to avoid namespace collisions in GitHub's flat label system. Type labels (`Epic`, `Feature`, `Improvement`) and metadata labels (`priority:{level}`, `estimate:{n}`) do NOT use the `status:` prefix.
 
 ### Status Guard

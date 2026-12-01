@@ -5,21 +5,15 @@ Pathway context is loaded. PM tool is configured.
 ### Step 1: Context Discovery
 
 1. Retrieve the issue using the provided issue ID.
-2. If the `status-ticket` label is not `implemented`, surface this to the user and await explicit confirmation before continuing:
-
-```text
-The `status-ticket` label is currently '{status}', not 'implemented'. Review is intended to run after execution. Do you want to proceed anyway?
-```
-
-3. Fetch all linked documents by retrieving the issue's document list and each document's full content.
-4. Use the latest `Ticket:` document as the ticket content and the issue description as original context. If no `Ticket:` document exists, use the issue description as the ticket content.
-5. Identify documents by title prefix: `Ticket:`, `Plan:`, `Execution Notes:`, and `Research:`.
-6. Use plan and execution notes as primary review context. Research is supplementary.
-7. Do not read local `thoughts/` files as inputs.
-8. Complete startup bootstrapping.
-9. Identify all files that should have changed according to the plan.
-10. Note all automated and manual success criteria.
-11. Identify actual changes by examining the codebase.
+2. Fetch all linked documents by retrieving the issue's document list and each document's full content.
+3. Use the latest `Ticket:` document as the ticket content and the issue description as original context. If no `Ticket:` document exists, use the issue description as the ticket content.
+4. Identify documents by title prefix: `Ticket:`, `Plan:`, `Execution Notes:`, and `Research:`.
+5. Use plan and execution notes as primary review context. Research is supplementary.
+6. Do not read local `thoughts/` files as inputs.
+7. Complete startup bootstrapping.
+8. Identify all files that should have changed according to the plan.
+9. Note all automated and manual success criteria.
+10. Identify actual changes by examining the codebase.
 
 The reviewer agent may spawn codebase-locator and codebase-analyzer for discovery with pathway context, but all review judgment and validation must remain in the main reviewer context to avoid fragmented findings.
 
@@ -68,10 +62,6 @@ Use this report structure:
 ### Recommendations
 - [Recommendation]
 ```
-
-### Step 4: Set Status To Reviewed
-
-Update the status to `reviewed` following the label preservation protocol.
 
 ## Important Guidelines
 

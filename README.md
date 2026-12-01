@@ -105,7 +105,7 @@ Each command takes an issue ID as its argument and is best run in a fresh OpenCo
 | `/plan {issue-id}` | Creates a detailed implementation plan |
 | `/execute {issue-id}` | Implements the plan |
 | `/review {issue-id}` | Reviews the execution against the plan |
-| `/implement {issue-id} [ticket\|research\|plan\|execute\|review\|commit]` | Orchestrates all remaining workflow steps, optionally bounded to a stop-step |
+| `/implement {issue-id} [stop-step]` | Orchestrates all remaining workflow steps, optionally bounded to a stop-step |
 | `/commit` | Commits the changes in atomic commits, ready for review |
 
 ### How it works
@@ -119,7 +119,7 @@ Under the hood, each slash command is powered by a dedicated sub-agent:
 - **reviewer** — powered by `/review`. Validates the implementation against plan specifications and writes review reports.
 - **committer** — powered by `/commit`. Creates atomic git commits with conventional messages and issue trailers.
 
-`/implement` orchestrates these sub-agents automatically, advancing through the workflow based on the issue's current status label.
+`/implement` orchestrates these sub-agents automatically, advancing through the workflow based on the issue's current status label. The orchestrator sets the status labels; stage commands run on their own (for example `/plan`) do not change status.
 
 ### Example
 
@@ -145,8 +145,40 @@ Under the hood, each slash command is powered by a dedicated sub-agent:
 /implement PAP-1234 research
 ```
 
-`/implement` accepts an optional stop-step (`ticket|research|plan|execute|review|commit`).
+`/implement` accepts an optional stop-step: an enabled step name from the workflow, or `review`.
 Input is case-insensitive, normalized to lowercase, and must not be earlier than the issue's current status progression.
+
+### Configuring the workflow
+
+The step sequence, the agent that runs each step, and the status each step sets come from an optional `workflow` section in [`.workbench/settings.yml`](.workbench/settings.yml). When it is absent, the default flow defined in the [implement skill](.workbench/workflow/skills/implement/SKILL.md) applies (`ticket → research → plan → execute → review → commit`).
+
+```yaml
+workflow:
+  steps:
+    - name: ticket
+      agent: ticketer
+      status: open
+    - name: research
+      agent: researcher
+      status: researched
+      enabled: false            # skip research: an `open` issue goes straight to plan
+    - name: plan
+      agent: my-planner         # custom agent: .workbench/workflow/agents/my-planner.body.md
+      status: planned
+    - name: execute
+      agent: executer
+      status: implemented
+      review:
+        agent: reviewer
+        status: reviewed
+    - name: commit
+      agent: committer
+```
+
+- `name` and `agent` are required. `agent` names a body file in `.workbench/workflow/agents/`.
+- `enabled` defaults to `true`. Disabled steps are skipped, but their statuses stay valid.
+- `status` is set when the step succeeds; `review.status` is set when its review gate succeeds. Every enabled step except the last needs one of them.
+- Statuses must be unique and must not be `decomposed`.
 
 The commands are defined in [`.opencode/command/`](.opencode/command/) and can be customised for your own workflow.
 

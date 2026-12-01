@@ -43,6 +43,8 @@ The status lifecycle follows this order:
 
 These values correspond to the `status-ticket` label group in Linear. They are always written in lowercase.
 
+These are the default workflow statuses. When the orchestrator resolves a custom `workflow`, the allowed set is the flow's statuses plus `decomposed`, and the guard and preservation protocols validate against that set.
+
 ### Status Guard
 
 Before performing a workflow operation, verify the issue has the expected status:
