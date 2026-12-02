@@ -139,9 +139,9 @@ Before finalizing:
 3. Confirm research hooks will be useful for research.
 4. Ensure the ticket is atomic and well-scoped.
 
-### Step 7: Set Status To Open
+## Handling Feedback
 
-Update the status to `open` following the label preservation protocol.
+If the prompt or a follow-up message contains feedback on an existing ticket, address each item, then publish a new `(part N)` ticket document as described in Step 5.
 
 ## Important Guidelines
 

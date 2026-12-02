@@ -49,25 +49,27 @@ If the plan or execution notes show completed work, trust completed phases and p
 
 ## Steps
 
-1. Check status and fetch all context:
+1. Fetch all context:
    - Retrieve the issue using the provided issue ID.
-   - If the `status-ticket` label is not `planned`, surface this to the user and await explicit confirmation before continuing.
    - Fetch all documents linked to the issue by retrieving the issue's document list and each document's full content.
    - Use the latest `Ticket:` document as the ticket content and the issue description as original context. If no `Ticket:` document exists, use the issue description as the ticket content.
-   - Identify the plan document by title prefix `Plan:`. If none exists, stop and report that `/plan` must run first.
+   - Identify the plan document by title prefix `Plan:`. If none exists, stop and report that `/plan` must run first. Use the latest `Plan:` document.
    - Treat other documents as context.
    - Do not read local `thoughts/` files as inputs.
    - Complete startup bootstrapping.
-2. Read the plan completely from the plan document content. Check for an execution notes document with title prefix `Execution Notes:`; if present, use it to understand completed phases.
+2. Read the plan completely from the plan document content. Check for an execution notes document with title prefix `Execution Notes:`; if present, use the latest one to understand completed phases.
 3. Think through the plan and derive a detailed todo list from phases and requirements.
 4. Implement each phase sequentially while following plan intent and pathway context.
 5. Verify each phase with the success criteria checks and fix issues before proceeding.
 6. Maintain execution notes throughout the run, including phases completed, deviations, discoveries, and decisions.
 7. Handle mismatches by presenting the issue clearly and asking for guidance.
-8. At the end, create a PM document titled `Execution Notes: {issue_id}` with the full markdown content.
-9. Update the issue status to `implemented` following the label preservation protocol.
+8. At the end, create a PM document titled `Execution Notes: {issue_id}` with the full markdown content. If an `Execution Notes:` document already exists, title the new one `Execution Notes: {issue_id} (part N)`. Never update an earlier document.
 
 End every response with a clear outcome statement: completed successfully, awaiting user input, or failed with a concise reason.
+
+## Handling Feedback
+
+If the prompt or a follow-up message contains feedback on your implementation, fix each item, re-run the success criteria checks, and record the fixes in new execution notes as described in step 8.
 
 ## Important Guidelines
 

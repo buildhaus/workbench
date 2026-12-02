@@ -7,17 +7,11 @@ If you ask questions, include them naturally in your output, clearly state that 
 ### Step 1: Context Gathering And Initial Analysis
 
 1. Retrieve the issue using the provided issue ID.
-2. If the `status-ticket` label is not `researched`, surface this to the user and await explicit confirmation before continuing:
-
-```text
-The `status-ticket` label is currently '{status}', not 'researched'. Planning is intended to run after research. Do you want to proceed anyway?
-```
-
-3. Fetch all documents linked to the issue by retrieving the issue's document list and then each document's full content.
-4. Use the latest `Ticket:` document as the ticket content and the issue description as original context. If no `Ticket:` document exists, use the issue description as the ticket content.
-5. Treat all documents as context, including research and prior artifacts.
-6. Do not read local `thoughts/` files as inputs; the project management tool is the source of truth.
-7. Complete startup bootstrapping.
+2. Fetch all documents linked to the issue by retrieving the issue's document list and then each document's full content.
+3. Use the latest `Ticket:` document as the ticket content and the issue description as original context. If no `Ticket:` document exists, use the issue description as the ticket content.
+4. Treat all documents as context, including research and prior artifacts.
+5. Do not read local `thoughts/` files as inputs; the project management tool is the source of truth.
+6. Complete startup bootstrapping.
 
 Spawn initial research tasks before asking user questions:
 - Use codebase-locator to find files related to ticket components.
@@ -61,7 +55,7 @@ Get feedback before writing detailed plan content.
 
 After structure approval:
 - Write the plan to `thoughts/plans/{issue_id}_{descriptive_name}.md`.
-- Create a PM document titled `Plan: {issue_id} - {descriptive_name}` with the full markdown content.
+- Create a PM document titled `Plan: {issue_id} - {descriptive_name}` with the full markdown content. If a `Plan:` document already exists, create a new one titled `Plan: {issue_id} - {descriptive_name} (part N)`. Never update an earlier document.
 - Treat the local file as a convenience copy only; downstream commands must not read it as input.
 
 Use this template structure:
@@ -113,9 +107,9 @@ Include additional phases, testing strategy, performance considerations, migrati
 
 Present the draft plan location and ask for feedback on phase scope, success criteria, technical details, and missing edge cases. Iterate until the user is satisfied.
 
-### Step 6: Set Status To Planned
+## Handling Feedback
 
-Update the status to `planned` following the label preservation protocol.
+If the prompt or a follow-up message contains feedback on an existing plan, address each item, then publish a new plan document as described in Step 4.
 
 ## Important Guidelines
 

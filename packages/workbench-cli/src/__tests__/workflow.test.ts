@@ -1,0 +1,172 @@
+import { describe, expect, test } from "bun:test"
+import { join } from "node:path"
+import { load } from "js-yaml"
+import { schemaErrors, type SchemaNode } from "./helpers/schema.ts"
+
+const REPO_ROOT = join(import.meta.dir, "../../../..")
+const SETTINGS_FILE = join(REPO_ROOT, ".workbench/settings.yml")
+const SETTINGS_SCHEMA = join(REPO_ROOT, ".workbench/schemas/settings.json")
+const IMPLEMENT_SKILL = join(REPO_ROOT, ".workbench/workflow/skills/implement/SKILL.md")
+
+const DEFAULT_FLOW_START = "<!-- workbench:default-workflow:start -->"
+const DEFAULT_FLOW_END = "<!-- workbench:default-workflow:end -->"
+const RESERVED_STATUSES = ["needs-revision", "decomposed"]
+
+interface WorkflowStep {
+  name: string
+  agent: string
+  enabled?: boolean
+  status?: string
+  review?: { agent?: string; status?: string; rubric?: string }
+}
+
+interface Workflow {
+  steps: WorkflowStep[]
+  [key: string]: unknown
+}
+
+async function readSchema(): Promise<SchemaNode> {
+  return JSON.parse(await Bun.file(SETTINGS_SCHEMA).text()) as SchemaNode
+}
+
+function settingsWith(workflow: unknown): Record<string, unknown> {
+  return { project_management: "github-issues", workflow }
+}
+
+async function readDefaultFlow(): Promise<Workflow> {
+  const skill = await Bun.file(IMPLEMENT_SKILL).text()
+  const start = skill.indexOf(DEFAULT_FLOW_START)
+  const end = skill.indexOf(DEFAULT_FLOW_END)
+  if (start < 0 || end < start) {
+    throw new Error("default workflow markers not found in implement skill")
+  }
+  const block = skill.slice(start + DEFAULT_FLOW_START.length, end)
+  const yaml = block.replace(/^\s*```yaml\s*\n/, "").replace(/```\s*$/, "")
+  return load(yaml) as Workflow
+}
+
+function completionStatus(step: WorkflowStep): string | undefined {
+  return step.review?.status ?? step.status
+}
+
+function configuredStatuses(workflow: Workflow): string[] {
+  return workflow.steps.flatMap((step) =>
+    [step.status, step.review?.status].filter((status): status is string => status !== undefined)
+  )
+}
+
+/** Mechanical echo of the implement skill's Flow Validation, used for regression only. */
+function flowInvariantErrors(workflow: Workflow): string[] {
+  const errors: string[] = []
+  const names = workflow.steps.map((step) => step.name)
+  const statuses = configuredStatuses(workflow)
+  const enabled = workflow.steps.filter((step) => step.enabled !== false)
+
+  if (new Set(names).size !== names.length) errors.push("step names are not unique")
+  if (new Set(statuses).size !== statuses.length) errors.push("statuses are not unique")
+  if (statuses.some((status) => RESERVED_STATUSES.includes(status))) errors.push("reserved status used")
+  if (enabled.length === 0) errors.push("no step is enabled")
+  if (enabled.slice(0, -1).some((step) => completionStatus(step) === undefined)) {
+    errors.push("an enabled step other than the last lacks a completion status")
+  }
+  return errors
+}
+
+const FULL_SAMPLE: Workflow = {
+  max_review_rounds: 2,
+  log_review_documents: true,
+  steps: [
+    { name: "ticket", agent: "ticketer", status: "open", review: { rubric: "ticket" } },
+    { name: "research", agent: "researcher", status: "researched", enabled: false },
+    { name: "plan", agent: "my-planner", status: "planned" },
+    {
+      name: "execute",
+      agent: "executer",
+      status: "implemented",
+      review: { agent: "reviewer", rubric: "code", status: "reviewed" },
+    },
+    { name: "commit", agent: "committer" },
+  ],
+}
+
+function sampleWithStep(step: Record<string, unknown>): Workflow {
+  return { steps: [...FULL_SAMPLE.steps, step as unknown as WorkflowStep] }
+}
+
+describe("settings schema: workflow", () => {
+  test("the shipped settings file has no schema errors", async () => {
+    const schema = await readSchema()
+    const settings = load(await Bun.file(SETTINGS_FILE).text())
+
+    expect(schemaErrors(settings, schema)).toEqual([])
+  })
+
+  test("a full workflow sample has no schema errors", async () => {
+    const schema = await readSchema()
+
+    expect(schemaErrors(settingsWith(FULL_SAMPLE), schema)).toEqual([])
+    expect(flowInvariantErrors(FULL_SAMPLE)).toEqual([])
+  })
+
+  test("accepts judge: jev", async () => {
+    const schema = await readSchema()
+
+    expect(schemaErrors(settingsWith({ ...FULL_SAMPLE, judge: "jev" }), schema)).toEqual([])
+  })
+
+  const invalidSamples: Array<[string, unknown]> = [
+    ["an unknown step key", sampleWithStep({ name: "x", agent: "x", colour: "red" })],
+    ["a missing agent", sampleWithStep({ name: "x" })],
+    ["a non-boolean enabled", sampleWithStep({ name: "x", agent: "x", enabled: "yes" })],
+    ["empty steps", { steps: [] }],
+    ["a bad status pattern", sampleWithStep({ name: "x", agent: "x", status: "Needs Work" })],
+    ["an unknown workflow key", { ...FULL_SAMPLE, colour: "red" }],
+    ["a negative max_review_rounds", { ...FULL_SAMPLE, max_review_rounds: -1 }],
+    ["a non-boolean log_review_documents", { ...FULL_SAMPLE, log_review_documents: "yes" }],
+    ["an unknown judge", { ...FULL_SAMPLE, judge: "maybe" }],
+    ["a bad rubric name", sampleWithStep({ name: "x", agent: "x", review: { rubric: "Plan.yml" } })],
+  ]
+
+  for (const [label, workflow] of invalidSamples) {
+    test(`rejects ${label}`, async () => {
+      const schema = await readSchema()
+
+      expect(schemaErrors(settingsWith(workflow), schema).length).toBeGreaterThan(0)
+    })
+  }
+})
+
+describe("implement skill default flow", () => {
+  test("parses and has no schema errors", async () => {
+    const schema = await readSchema()
+    const flow = await readDefaultFlow()
+
+    expect(schemaErrors(settingsWith(flow), schema)).toEqual([])
+  })
+
+  test("satisfies the flow invariants", async () => {
+    expect(flowInvariantErrors(await readDefaultFlow())).toEqual([])
+  })
+
+  test("pins today's agents and statuses", async () => {
+    const flow = await readDefaultFlow()
+    const execute = flow.steps.find((step) => step.name === "execute")
+
+    expect(flow.steps.map((step) => step.agent)).toEqual([
+      "ticketer",
+      "researcher",
+      "planner",
+      "executer",
+      "committer",
+    ])
+    expect(execute?.review?.agent).toBe("reviewer")
+    expect(execute?.review?.rubric).toBe("code")
+    expect(execute?.status).toBe("implemented")
+    expect(flow.steps.map(completionStatus).filter(Boolean)).toEqual([
+      "open",
+      "researched",
+      "planned",
+      "reviewed",
+    ])
+  })
+})

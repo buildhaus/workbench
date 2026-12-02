@@ -105,7 +105,7 @@ Each command takes an issue ID as its argument and is best run in a fresh OpenCo
 | `/plan {issue-id}` | Creates a detailed implementation plan |
 | `/execute {issue-id}` | Implements the plan |
 | `/review {issue-id}` | Reviews the execution against the plan |
-| `/implement {issue-id} [ticket\|research\|plan\|execute\|review\|commit]` | Orchestrates all remaining workflow steps, optionally bounded to a stop-step |
+| `/implement {issue-id} [stop-step]` | Orchestrates all remaining workflow steps, optionally bounded to a stop-step |
 | `/commit` | Commits the changes in atomic commits, ready for review |
 
 ### How it works
@@ -119,7 +119,7 @@ Under the hood, each slash command is powered by a dedicated sub-agent:
 - **reviewer** — powered by `/review`. Validates the implementation against plan specifications and writes review reports.
 - **committer** — powered by `/commit`. Creates atomic git commits with conventional messages and issue trailers.
 
-`/implement` orchestrates these sub-agents automatically, advancing through the workflow based on the issue's current status label.
+`/implement` orchestrates these sub-agents automatically, advancing through the workflow based on the issue's current status label. The orchestrator sets the status labels; stage commands run on their own (for example `/plan`) do not change status.
 
 ### Example
 
@@ -145,8 +145,100 @@ Under the hood, each slash command is powered by a dedicated sub-agent:
 /implement PAP-1234 research
 ```
 
-`/implement` accepts an optional stop-step (`ticket|research|plan|execute|review|commit`).
+`/implement` accepts an optional stop-step: an enabled step name from the workflow, or `review`.
 Input is case-insensitive, normalized to lowercase, and must not be earlier than the issue's current status progression.
+
+### Configuring the workflow
+
+The step sequence, the agent that runs each step, and the status each step sets come from an optional `workflow` section in [`.workbench/settings.yml`](.workbench/settings.yml). When it is absent, the default flow defined in the [implement skill](.workbench/workflow/skills/implement/SKILL.md) applies (`ticket → research → plan → execute → review → commit`).
+
+```yaml
+workflow:
+  steps:
+    - name: ticket
+      agent: ticketer
+      status: open
+    - name: research
+      agent: researcher
+      status: researched
+      enabled: false            # skip research: an `open` issue goes straight to plan
+    - name: plan
+      agent: my-planner         # custom agent: .workbench/workflow/agents/my-planner.body.md
+      status: planned
+    - name: execute
+      agent: executer
+      status: implemented
+      review:
+        agent: reviewer
+        rubric: code
+        status: reviewed
+    - name: commit
+      agent: committer
+```
+
+- `name` and `agent` are required. `agent` names a body file in `.workbench/workflow/agents/`.
+- `enabled` defaults to `true`. Disabled steps are skipped, but their statuses stay valid.
+- `status` is set when the step succeeds; `review.status` is set when its review gate succeeds. Every enabled step except the last needs one of them.
+- Statuses must be unique and must not be `needs-revision` or `decomposed`.
+
+#### Review feedback loops
+
+A step with `review` gets a review gate. The review agent checks the step's output against the step's `rubric` and returns a verdict: `pass`, `revise` (with findings) or `escalate`. On `revise`, `/implement` sets `status:needs-revision`, sends the findings back to the agent that produced the output, and reviews again. After `max_review_rounds` revisions, or on `escalate`, it stops and asks you, leaving `status:needs-revision` in place. Rerunning `/implement` resumes from the latest `Review:` document.
+
+```yaml
+workflow:
+  max_review_rounds: 2          # default 2; revisions allowed per /implement run
+  log_review_documents: true    # default true; saves each round as a `Review:` PM document
+  steps:
+    - name: ticket
+      agent: ticketer
+      status: open
+      review: { rubric: ticket }
+    - name: research
+      agent: researcher
+      status: researched
+      review: { rubric: research }   # light check: exists, answers the ticket, file references resolve
+    - name: plan
+      agent: planner
+      status: planned
+      review: { rubric: plan }
+    - name: execute
+      agent: executer
+      status: implemented
+      review: { agent: reviewer, rubric: code, status: reviewed }
+    - name: commit
+      agent: committer
+```
+
+When a review has no `status`, the step's own `status` is set only after the review passes. By default only code is reviewed.
+
+#### Rubrics
+
+Reviews apply a rubric from [`.workbench/workflow/rubrics/`](.workbench/workflow/rubrics/): `ticket`, `research`, `plan` and `code`. Each rubric names its review `target`, lists the reviewer's `checklist`, and can define optional Jev questions with weights and thresholds. Rubrics are workbench-owned and arrive with `workbench --sync`; per-project overrides are not supported yet.
+
+#### Jev quality gate (optional)
+
+Review verdicts can optionally be gated by [Jev](https://docs.typesafe.ai/introduction), TypeSafe's "System One" model. It is off by default (`judge: none`) and needs nothing extra. To switch it on:
+
+```yaml
+workflow:
+  judge: jev   # none (default) | jev
+  steps: ...
+```
+
+```bash
+export TYPESAFE_API_KEY=...   # never put the key in settings.yml
+```
+
+With `judge: jev`, each review gate whose rubric has a `jev` block runs:
+
+```bash
+workbench judge --rubric <name> --state <file> [--state <file>...] [--json]
+```
+
+Run it from the repository root: rubrics are read from `.workbench/workflow/rubrics/` relative to the current directory. The state files are the review report (for code, the report rather than the raw diff) plus, for document rubrics, the reviewed document. The command exits `0` for pass, `10` for revise, `20` for escalate and `1` for an error, and the orchestrator uses that verdict.
+
+Scoring: each answer is normalised to 0..1 (a `score` answer divided by its highest level, a `noul` answer as its probability), then combined as a weighted mean using the rubric's question weights. The result is `pass` at or above `thresholds.pass`, `revise` at or above `thresholds.revise`, and `escalate` below. Confidence is the weighted mean of each answer's confidence (`|2p - 1|` for `noul`).
 
 The commands are defined in [`.opencode/command/`](.opencode/command/) and can be customised for your own workflow.
 

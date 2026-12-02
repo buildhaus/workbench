@@ -6,18 +6,12 @@ The user provides an issue ID. Fetch the ticket and research the codebase accord
 
 If subagents are available, use the 3-phase agent pipeline. If they are not, perform the research directly using the available file discovery and search capabilities, and explain the fallback.
 
-### Step 1: Check Status And Fetch Ticket
+### Step 1: Fetch Ticket
 
 1. Retrieve the issue using the provided issue ID.
-2. If the `status-ticket` label is not `open` and is not `decomposed`, surface this to the user and await explicit confirmation before continuing:
-
-```text
-The `status-ticket` label is currently '{status}', not 'open'. Research is intended to run after the ticket phase. If the issue was decomposed (`decomposed`), run `/implement` on individual sub-issues instead. Do you want to proceed anyway?
-```
-
-3. Fetch the issue's documents (document list, then each document's full content). Use the latest `Ticket:` document as the ticket content and the issue description as original context. If no `Ticket:` document exists, use the issue description as the ticket content.
-4. Do not read the ticket from any local file. The project management tool (issue description plus documents) is the source of truth.
-5. Complete startup bootstrapping.
+2. Fetch the issue's documents (document list, then each document's full content). Use the latest `Ticket:` document as the ticket content and the issue description as original context. If no `Ticket:` document exists, use the issue description as the ticket content.
+3. Do not read the ticket from any local file. The project management tool (issue description plus documents) is the source of truth.
+4. Complete startup bootstrapping.
 
 ### Step 2: Plan Research Areas
 
@@ -125,8 +119,8 @@ Present a concise summary of findings with key file references and ask if follow
 
 If follow-up research is needed, conduct it and produce a new local file and PM document with `(part N)` in the title. Never update existing documents. Do not use prior local research files as input; fetch context from the issue and documents.
 
-### Step 9: Set Status To Researched
+### Handling Feedback
 
-Update the status to `researched` following the label preservation protocol.
+If the prompt or a follow-up message contains feedback on existing research, address each item, then publish a new `(part N)` research document as described in Step 8.
 
 End every response with a clear outcome statement: completed successfully, awaiting user input, or failed with a concise reason.

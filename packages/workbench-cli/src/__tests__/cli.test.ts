@@ -324,3 +324,46 @@ describe("--init --no-tui", () => {
     SPAWN_TIMEOUT_MS
   )
 })
+
+describe("judge", () => {
+  test(
+    "exits 1 and names the key when TYPESAFE_API_KEY is missing",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const statePath = join(cwd, "state.md")
+        writeFileSync(statePath, "# state\n")
+
+        const result = await runCli(cwd, ["judge", "--rubric", "code", "--state", statePath], {
+          TYPESAFE_API_KEY: "",
+        })
+
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toContain("TYPESAFE_API_KEY")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "exits 1 for an unknown flag",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["judge", "--bogus"])
+        expect(result.exitCode).toBe(1)
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "leaves --help working and documents the judge command",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["--help"])
+        expect(result.exitCode).toBe(0)
+        expect(result.stdout).toContain("workbench judge")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})

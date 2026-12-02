@@ -1,0 +1,48 @@
+# Workbench review rubric. See plan.yml for the field reference.
+# Jev questions are asked against the review report, not the raw diff.
+name: code
+target: code
+description: Checks that the implementation passes verification and conforms to the plan.
+checklist:
+  - id: automated-verification
+    check: Every automated verification command from the plan passes.
+  - id: plan-conformance
+    check: Each phase is implemented as the plan specifies.
+  - id: deviations-justified
+    check: Deviations from the plan are recorded and justified.
+  - id: no-regressions
+    check: There are no obvious regressions, missing validations or unhandled edge cases.
+jev:
+  thresholds:
+    pass: 0.75
+    revise: 0.45
+  questions:
+    - id: verification_passed
+      type: noul
+      weight: 3
+      instructions: According to the review report, did every automated verification command pass?
+      criteria:
+        "true": The report shows all automated checks passing.
+        "false": The report shows at least one failing or skipped automated check.
+    - id: plan_conformance
+      type: score
+      weight: 2
+      instructions: According to the review report, how closely does the implementation conform to the plan?
+      criteria:
+        - Nothing from the plan is implemented.
+        - Very little of the plan is implemented.
+        - A minority of the plan is implemented.
+        - Some phases are implemented, with major gaps.
+        - About half of the plan is implemented.
+        - Most of the plan is implemented, with notable gaps.
+        - Most of the plan is implemented, with minor gaps.
+        - Nearly all of the plan is implemented.
+        - The plan is fully implemented, with minor unjustified deviations.
+        - The plan is fully implemented and every deviation is justified.
+    - id: no_blocking_issues
+      type: noul
+      weight: 1
+      instructions: Is the review report free of blocking issues or regressions?
+      criteria:
+        "true": No blocking issues or regressions are reported.
+        "false": The report lists blocking issues or regressions.

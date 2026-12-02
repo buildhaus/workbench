@@ -1,5 +1,5 @@
 ---
-description: Orchestrate the full workflow for an issue. Usage: /implement <issue-id> [ticket|research|plan|execute|review|commit].
+description: Orchestrate the full workflow for an issue. Usage: /implement <issue-id> [stop-step].
 ---
 
 # Implement Workflow
@@ -19,12 +19,11 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
 ## Steps
 
 1. **Parse arguments and validate stop-step input**
-   - Accept invocation format: `/implement <issue-id> [ticket|research|plan|execute|review|commit]`.
+   - Accept invocation format: `/implement <issue-id> [stop-step]`.
    - Treat the first argument as `issue_id`.
    - Treat the second argument as optional `stop_step`.
    - Normalize `stop_step` case-insensitively to canonical lowercase.
-   - Validate `stop_step` against the exact allowed set before any agent dispatch attempt.
-   - If invalid, fail immediately as a validation error and stop.
+   - Defer `stop_step` validation to step 4: it is validated against the resolved flow per the implement skill, before any dispatch.
 
 2. **Load context and guards**
    - Retrieve the issue by the provided issue ID.
@@ -37,52 +36,32 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
    - Read `.workbench/settings.yml`.
    - Use `orchestrator.strategy` and `orchestrator.escalation` values.
    - If `orchestrator` is absent, use schema defaults as behavioral defaults.
+   - Resolve the workflow per the implement skill's Workflow Resolution, then apply its Flow Validation. On failure, stop with the skill's error format.
    - Default strategy intent: minimum changes, maximum expandability, do not deliver what is not needed.
 
 4. **Compute start point from current status and apply stop-step boundary checks**
    - Determine the current `status-ticket` label value.
-   - Use the implement skill mapping to determine the next workflow step and agent.
-   - Validate `status-ticket` state before dispatch:
-     - no `status-ticket` value (`none`) is valid start state
-     - exactly one canonical value is valid: `open`, `researched`, `planned`, `implemented`, `reviewed`, `decomposed`
-     - multiple or invalid values are malformed and must hard-stop before dispatch
-   - If malformed, fail immediately with:
-
-```text
-Status-ticket validation failed
-- Found: <values>
-- Allowed: open, researched, planned, implemented, reviewed, decomposed
-- Reason: multiple values | invalid value
-- Remediation: keep exactly one allowed value, or remove all to reset to start state
-```
-
+   - Validate the `status-ticket` state against the allowed set computed by the implement skill's Status Model, before dispatch. If malformed, fail immediately using the skill's error format.
+   - Use the implement skill's Dispatch rules to determine the next workflow step and agent.
    - If status is `decomposed`, stop immediately with a helpful message listing sub-issues and directing the user to run `/implement` on individual sub-issues.
    - If status already implies terminal completion and no work is needed, report and stop.
-   - If `stop_step` is provided, compare it to current progression before running any agent.
-   - If requested `stop_step` is earlier than current progression, fail fast with:
-
-```text
-Stop-step validation failed
-- Current status: <status-ticket>
-- Requested step: <normalized_stop_step>
-- Reason: requested step is earlier than current progression
-- Next valid step: <computed_next_step>
-```
-
-   - If `stop_step` is valid and not earlier than current progression, execute only through that step.
+   - If `stop_step` is provided, validate it per the implement skill's Stop-Step rules before running any agent. On failure, fail fast using the skill's error format.
+   - If `stop_step` is valid and not earlier than current progression, execute only through that step's stop point.
 
 5. **Execute remaining workflow sequentially**
    - For each remaining workflow step from the computed start point, bounded by optional `stop_step`:
      - Announce: step name, position in workflow, selected agent, and current `status-ticket` label state.
      - Spawn the agent via the `subagent` tool:
-       - `agent`: the agent name from the implement skill dispatch table
+       - `agent`: the current step's `agent` (or the review agent for a review gate) when `.opencode/agent/{agent}.md` exists; otherwise the built-in general-purpose subagent
        - `description`: `Run the {step} workflow for issue {issue_id}.`
-       - `prompt`: `Execute the {step} workflow for issue {issue_id}.`
+       - `prompt`: `Execute the {step} workflow for issue {issue_id}.` For the general-purpose subagent, use instead: `Load the workbench-context skill, then read and follow .workbench/workflow/agents/{agent}.body.md for issue {issue_id}.` In either case, append any inputs the implement skill specifies for this spawn (for a review gate: step, rubric, round and whether to post the review document).
      - Wait for the agent to return.
      - Read the agent's freeform text output.
      - If the output contains questions, handle them per the question handling policy and resume the same agent with `sessionID` plus the response.
      - Repeat question handling until the agent signals completion or an unresolved blocker/failure.
      - Infer outcome as `success`, `blocked`, or `failed` using the workflow skill run contract.
+     - On `success`, set status per the implement skill's Setting Status (re-read labels first; never overwrite `decomposed`).
+     - When the current step has a review gate, run it per the implement skill's Review Gate before moving to the next step. Spawn the review agent like any other agent. To return findings, resume the producing agent via `sessionID`, or spawn it fresh.
      - Record step outcome, artifacts mentioned, questions asked, answers provided, and active runtime where available.
 
 6. **Handle agent questions**
@@ -100,6 +79,7 @@ Stop-step validation failed
 7. **Enforce graceful failure**
    - On `failed` result: stop immediately, show the failing step, concise reason, and safe diagnostic summary.
    - On unresolved `blocked` result: stop immediately and report pending decision.
+   - On review escalation, stop as for `blocked`.
    - Never run subsequent agents after a stop condition.
 
 8. **Compute reporting aggregates**
