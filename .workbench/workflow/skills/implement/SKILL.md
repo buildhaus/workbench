@@ -179,7 +179,7 @@ For a two-stage step (`review.status` present), the step's `status` is set when 
 ## Resuming From needs-revision
 
 - Fetch the latest `Review:` document. Read `Step`, `Round` and the findings from its header and body.
-- Send the findings to that step's producing agent (fresh spawn), then continue the step's review gate at round `Round + 1`.
+- Re-review first: run that step's review gate at round `Round + 1` against the current output, because the user may have addressed the findings manually after the escalation. Only when that round returns `revise` are findings sent to the producing agent (fresh spawn, with the new round's findings), following the normal Review Gate loop.
 - The revision budget (`max_review_rounds`) resets for each `/implement` run. Round numbering continues from the existing `Review:` documents.
 - If there is no `Review:` document (for example, `log_review_documents: false`), escalate asking which reviewed step to revise. The options are the enabled steps with `review`; the recommended default is the first of them after the furthest completed status.
 
