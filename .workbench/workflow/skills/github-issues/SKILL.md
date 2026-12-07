@@ -43,7 +43,10 @@ The status lifecycle follows this order:
 ```
 status:open → status:researched → status:planned → status:implemented → status:reviewed
 status:decomposed (terminal — epic has been split; workflow does not continue on this issue)
+status:needs-revision (set by the orchestrator when a review requests changes; valid at any point in the flow)
 ```
+
+These are the default workflow statuses. When the orchestrator resolves a custom `workflow`, the allowed set is the flow's statuses plus `needs-revision` and `decomposed`, and the guard and preservation protocols validate against that set.
 
 All status labels use the `status:` prefix to avoid namespace collisions in GitHub's flat label system. Type labels (`Epic`, `Feature`, `Improvement`) and metadata labels (`priority:{level}`, `estimate:{n}`) do NOT use the `status:` prefix.
 
@@ -55,7 +58,7 @@ Before performing a workflow operation, verify the issue has the expected status
 2. Filter `labels[]` for entries matching `/^status:/` — extract the portion after `status:`
 3. Validate:
    - Zero `status:` labels (`none`) → valid start state
-   - Exactly one canonical value (`open`, `researched`, `planned`, `implemented`, `reviewed`, `decomposed`) → valid
+   - Exactly one canonical value (`open`, `researched`, `planned`, `implemented`, `reviewed`, `needs-revision`, `decomposed`) → valid
    - Multiple `status:` labels → **invalid — hard stop**
    - Non-canonical value (e.g., `status:in-progress`) → **invalid — hard stop**
 4. On validation failure, stop immediately with:
@@ -63,7 +66,7 @@ Before performing a workflow operation, verify the issue has the expected status
 ```text
 Status-ticket validation failed
 - Found: <values from status: labels>
-- Allowed: open, researched, planned, implemented, reviewed, decomposed
+- Allowed: open, researched, planned, implemented, reviewed, needs-revision, decomposed
 - Reason: multiple values | invalid value
 - Remediation: keep exactly one status: label with an allowed value, or remove all status: labels to reset to start state
 ```
@@ -87,7 +90,7 @@ When updating the issue status:
 ```text
 Status-ticket validation failed
 - Found: <values from status: labels>
-- Allowed: open, researched, planned, implemented, reviewed, decomposed
+- Allowed: open, researched, planned, implemented, reviewed, needs-revision, decomposed
 - Reason: multiple values | invalid value
 - Remediation: keep exactly one status: label with an allowed value, or remove all status: labels to reset to start state
 ```
@@ -122,6 +125,7 @@ Standard label colors:
 | Estimate | Grey | `#6b7280` | `estimate:3` |
 | Epic (type) | Purple | `#8250df` | `Epic` |
 | Decomposed (status) | Dark grey | `#4a4a4a` | `status:decomposed` |
+| Needs revision (status) | Blue | `#3172d9` | `status:needs-revision` |
 | Feature/Improvement | Green | `#0e8a16` | `Feature`, `Improvement` |
 
 ### Epic Label and Decomposed Status
@@ -220,7 +224,7 @@ fi
 
 | Category | Pattern | Color | Description |
 |---|---|---|---|
-| Status | `status:{state}` | `#3172d9` (blue) | Workflow state: open, researched, planned, implemented, reviewed, decomposed |
+| Status | `status:{state}` | `#3172d9` (blue) | Workflow state: open, researched, planned, implemented, reviewed, needs-revision, decomposed |
 | Priority | `priority:{level}` | `#d9730d` (orange) | Urgency: urgent, high, medium, low |
 | Estimate | `estimate:{n}` | `#6b7280` (grey) | Point estimate: any integer |
 | Type (Epic) | `Epic` | `#8250df` (purple) | Permanent type marker for epic issues |
@@ -469,7 +473,7 @@ Delivers #42
 
 ```
 
-`Delivers` intentionally avoids GitHub's auto-close keywords (`Closes`, `Fixes`, `Resolves`) to preserve the review workflow step — the reviewer agent explicitly closes the issue after verification.
+`Delivers` intentionally avoids GitHub's auto-close keywords (`Closes`, `Fixes`, `Resolves`) to keep issue closing a deliberate, manual step after review.
 
 Include this trailer on the first commit only when an issue ID is associated with the changes.
 

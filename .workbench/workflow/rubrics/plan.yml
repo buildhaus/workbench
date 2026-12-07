@@ -1,0 +1,63 @@
+# Workbench review rubric.
+#
+# Fields:
+#   name         rubric name; must equal the file name
+#   target       what is reviewed: Ticket | Research | Plan (latest document of that type) or code
+#   description  one-line purpose
+#   checklist    reviewer checks; findings reference the check `id`
+#   jev          optional; used only when `workflow.judge` is `jev`
+#     thresholds   combined score >= pass -> pass; >= revise -> revise; below -> escalate
+#     questions    keyed answers combined by weight
+#       type       score (criteria: 2-10 level descriptions, lowest first) | noul (criteria: true/false)
+#
+# Rubrics are workbench-owned and synced; per-project overrides are not supported yet.
+name: plan
+target: Plan
+description: Checks that the plan is complete, verifiable and consistent with the ticket.
+checklist:
+  - id: covers-requirements
+    check: Every functional requirement in the latest Ticket maps to at least one phase.
+  - id: incremental-phases
+    check: Phases are ordered, incremental and each leaves the codebase in a working state.
+  - id: success-criteria
+    check: Every phase has separate automated and manual success criteria, and automated checks are runnable commands.
+  - id: concrete-references
+    check: Changes name concrete files (with line references where existing code is touched).
+  - id: scope-respected
+    check: The plan stays within the ticket's scope and lists what it is not doing.
+  - id: no-open-questions
+    check: The plan has no unresolved open questions or contradictions with the ticket or research.
+jev:
+  thresholds:
+    pass: 0.75
+    revise: 0.45
+  questions:
+    - id: requirements_covered
+      type: score
+      weight: 3
+      instructions: How completely does the plan cover the ticket's functional and non-functional requirements?
+      criteria:
+        - No requirement is addressed.
+        - Very few requirements are addressed.
+        - A minority of requirements are addressed.
+        - Some requirements are addressed, with major gaps.
+        - About half of the requirements are addressed.
+        - Most requirements are addressed, with notable gaps.
+        - Most requirements are addressed, with minor gaps.
+        - Nearly all requirements are addressed.
+        - All requirements are addressed, with minor vagueness.
+        - All requirements are addressed concretely.
+    - id: has_verification
+      type: noul
+      weight: 1
+      instructions: Does every phase have both automated and manual success criteria?
+      criteria:
+        "true": Every phase lists automated and manual success criteria.
+        "false": At least one phase lacks automated or manual success criteria.
+    - id: no_open_questions
+      type: noul
+      weight: 1
+      instructions: Is the plan free of unresolved open questions and internal contradictions?
+      criteria:
+        "true": No open questions or contradictions remain.
+        "false": The plan leaves open questions or contradicts itself or the ticket.

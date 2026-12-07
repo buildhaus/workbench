@@ -93,7 +93,7 @@ function parseArgv(argv: string[]) {
   }
 }
 
-function isParseArgsError(error: unknown): error is Error & { code: string } {
+export function isParseArgsError(error: unknown): error is Error & { code: string } {
   if (!(error instanceof Error)) {
     return false
   }
@@ -110,6 +110,7 @@ USAGE:
   workbench --org <name> --code-repository <url> [options]
   workbench --tui
   workbench --sync
+  workbench judge --rubric <name> --state <file> [--state <file>...] [--json]
   workbench --version
   workbench --help
 
@@ -140,5 +141,6 @@ EXAMPLES:
   workbench --org myorg --code-repository https://github.com/myorg/backend
   workbench --tui
   workbench --sync
+  workbench judge --rubric plan --state plan.md --json
 `)
 }

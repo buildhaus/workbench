@@ -126,6 +126,95 @@
         ]
       }
     },
+    "workflow": {
+      "description": "Ordered workflow steps run by /implement. When absent, the built-in default flow in .workbench/workflow/skills/implement/SKILL.md applies. Every enabled step except the last must declare `status` (or `review.status`).",
+      "type": "object",
+      "properties": {
+        "max_review_rounds": {
+          "description": "Maximum number of revisions after a `revise` review verdict before the orchestrator escalates.",
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        },
+        "judge": {
+          "description": "Quality gate used to decide review verdicts. jev requires TYPESAFE_API_KEY in the environment and the workbench CLI on PATH.",
+          "type": "string",
+          "enum": [
+            "none",
+            "jev"
+          ],
+          "default": "none"
+        },
+        "log_review_documents": {
+          "description": "When true, each review round is saved as a `Review:` PM document.",
+          "type": "boolean",
+          "default": true
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "Unique step name. Also accepted as the /implement stop-step.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "agent": {
+                "description": "Agent body file name: .workbench/workflow/agents/{agent}.body.md",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "enabled": {
+                "type": "boolean",
+                "default": true
+              },
+              "status": {
+                "description": "Status set on success. Must not be needs-revision or decomposed.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "review": {
+                "description": "Review gate run after the step succeeds.",
+                "type": "object",
+                "properties": {
+                  "agent": {
+                    "description": "Agent body file name of the review agent.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$",
+                    "default": "reviewer"
+                  },
+                  "status": {
+                    "description": "Status set when the review passes.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "rubric": {
+                    "description": "Rubric name: .workbench/workflow/rubrics/{rubric}.yml",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  }
+                },
+                "required": [
+                  "rubric"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "agent"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "steps"
+      ],
+      "additionalProperties": false
+    },
     "ticketer": {
       "description": "Settings for the ticketer workflow agent behavior",
       "type": "object",

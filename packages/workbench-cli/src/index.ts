@@ -7,34 +7,45 @@ import { executeInitialise, executeCreateRemote, validateInitialiseState, runIni
 import { executeSync } from "./commands/sync.ts"
 import { CliArgsError, formatArgumentError, parseCliArgs, printHelp, type CliArgs } from "./args.ts"
 import { readPackageVersion } from "./version.ts"
+import { runJudgeCommand } from "./commands/judge.ts"
 import { buildRepoFromUrl } from "./utils/repo.ts"
 import type { Repo } from "./screens/repoSelect.ts"
 import { theme, detectMode } from "./theme"
 
-const args = loadCliArgs()
+const JUDGE_COMMAND = "judge"
 
-if (args.help || process.argv.length === 2) {
-  printHelp()
-  process.exit(0)
-}
-
-if (args.version) {
-  console.log(readPackageVersion())
-  process.exit(0)
-}
-
-if (args.sync) {
-  void runSync(args)
-} else if (args.init) {
-  if (args.noTui) {
-    void runNonInteractiveInitCmd(args)
-  } else {
-    void runTuiInitMode(args)
-  }
-} else if (args.tui) {
-  void runTuiMode(args)
+if (process.argv[2] === JUDGE_COMMAND) {
+  void runJudgeCommand(process.argv.slice(3)).then((exitCode) => process.exit(exitCode))
 } else {
-  void runNonInteractiveInit(args)
+  runMainCli()
+}
+
+function runMainCli(): void {
+  const args = loadCliArgs()
+
+  if (args.help || process.argv.length === 2) {
+    printHelp()
+    process.exit(0)
+  }
+
+  if (args.version) {
+    console.log(readPackageVersion())
+    process.exit(0)
+  }
+
+  if (args.sync) {
+    void runSync(args)
+  } else if (args.init) {
+    if (args.noTui) {
+      void runNonInteractiveInitCmd(args)
+    } else {
+      void runTuiInitMode(args)
+    }
+  } else if (args.tui) {
+    void runTuiMode(args)
+  } else {
+    void runNonInteractiveInit(args)
+  }
 }
 
 function loadCliArgs(): CliArgs {
