@@ -141,7 +141,7 @@ Before finalizing:
 
 ## Handling Feedback
 
-If the prompt or a follow-up message contains feedback on an existing ticket, address each item, then publish a new `(part N)` ticket document as described in Step 5.
+If the prompt or a follow-up message contains feedback on an existing ticket, address each item, then publish a new `(part N)` ticket document as described in Step 5. The new document must be complete on its own: carry over everything from the previous one that still holds, not only the changes, because later steps read only the latest document.
 
 ## Important Guidelines
 

@@ -109,7 +109,7 @@ Present the draft plan location and ask for feedback on phase scope, success cri
 
 ## Handling Feedback
 
-If the prompt or a follow-up message contains feedback on an existing plan, address each item, then publish a new plan document as described in Step 4.
+If the prompt or a follow-up message contains feedback on an existing plan, address each item, then publish a new plan document as described in Step 4. The new document must be complete on its own: carry over everything from the previous one that still holds, not only the changes, because later steps read only the latest document.
 
 ## Important Guidelines
 

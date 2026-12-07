@@ -63,13 +63,13 @@ If the plan or execution notes show completed work, trust completed phases and p
 5. Verify each phase with the success criteria checks and fix issues before proceeding.
 6. Maintain execution notes throughout the run, including phases completed, deviations, discoveries, and decisions.
 7. Handle mismatches by presenting the issue clearly and asking for guidance.
-8. At the end, create a PM document titled `Execution Notes: {issue_id}` with the full markdown content. If an `Execution Notes:` document already exists, title the new one `Execution Notes: {issue_id} (part N)`. Never update an earlier document.
+8. At the end, create a PM document titled `Execution Notes: {issue_id}` with the full markdown content. If an `Execution Notes:` document already exists, title the new one `Execution Notes: {issue_id} (part N)`. Never update an earlier document. Each new part must be complete on its own: it lists every completed phase, deviation and decision so far, not only this run's, because later steps read only the latest `Execution Notes:` document.
 
 End every response with a clear outcome statement: completed successfully, awaiting user input, or failed with a concise reason.
 
 ## Handling Feedback
 
-If the prompt or a follow-up message contains feedback on your implementation, fix each item, re-run the success criteria checks, and record the fixes in new execution notes as described in step 8.
+If the prompt or a follow-up message contains feedback on your implementation, fix each item, re-run the success criteria checks, and record the fixes in new execution notes as described in step 8 (complete, with the fixes added).
 
 ## Important Guidelines
 
