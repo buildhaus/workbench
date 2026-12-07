@@ -170,7 +170,7 @@ When a step declares `review`, run its review gate after the step's agent succee
    - set `status:needs-revision`
    - send the findings to the producing agent: resume its session if it is still available in this run; otherwise spawn it fresh with the findings and the instruction "revise your previous {document type} document" (for code: "fix the findings in your previous implementation")
    - after the producing agent succeeds, set the step's `status` again when the step has `review.status` (two-stage step), then run round `N+1`
-6. On `revise` at the cap, or on `escalate`: stop and leave `status:needs-revision`. Escalate to the user with the findings, the options (rerun `/implement` after addressing them / adjust manually), and a `Recommended default:`. Report Partial with `Final Stop Reason: review escalated at {step} round {N}`.
+6. On `revise` at the cap, or on `escalate`: set `status:needs-revision` (it is not yet set when the first round escalates), then stop. Escalate to the user with the findings, the options (rerun `/implement` after addressing them / adjust manually), and a `Recommended default:`. Report Partial with `Final Stop Reason: review escalated at {step} round {N}`.
 
 For a two-stage step (`review.status` present), the step's `status` is set when its agent first succeeds, before the first review round.
 
