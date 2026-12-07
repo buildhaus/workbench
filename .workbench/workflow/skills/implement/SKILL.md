@@ -160,6 +160,7 @@ When a step declares `review`, run its review gate after the step's agent succee
 3. Parse the reviewer's header block (`Verdict`, `Step`, `Round`). A missing or invalid header means the review step `failed`.
    - 3a. **Jev judge** — only when `workflow.judge` is `jev` **and** the rubric (`.workbench/workflow/rubrics/{rubric}.yml`) has a `jev` block:
      - write the reviewer's report to a temp file; for rubrics whose `target` is not `code`, also write the reviewed document to a temp file
+     - for rubrics whose `target` is not `code`, also write what the document is checked against, so Jev can judge coverage: the latest `Ticket:` document (or the issue description when none exists); for target `Ticket`, the issue description
      - run `workbench judge --rubric {rubric} --state {files…} --json`
      - map the exit code: `0` → `pass`, `10` → `revise`, `20` → `escalate`, `1` → the review step `failed` with the stderr message
      - the judge verdict replaces the reviewer's verdict
