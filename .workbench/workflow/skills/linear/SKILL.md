@@ -90,7 +90,7 @@ Status-ticket validation failed
 ```
 
 4. On valid pre-state, remove any existing `status-ticket` group value that is in the allowed set. With the default flow that set is `open`, `researched`, `planned`, `implemented`, `reviewed`, `needs-revision` and `decomposed`; with a custom `workflow` it is the flow's statuses plus `needs-revision` and `decomposed`.
-5. Make sure the new status label exists in the workspace: check with `linear_list_issue_labels({ name: "{new_status}" })` and, if absent, create it with `linear_create_issue_label({ name: "{new_status}" })`. Custom flow statuses and `needs-revision` may not exist yet.
+5. Make sure the new status label exists in the workspace: check with `linear_list_issue_labels({ name: "{new_status}" })` and, if absent, create it in the status group with `linear_create_issue_label({ name: "{new_status}", parent: "status-ticket" })`. Custom flow statuses and `needs-revision` may not exist yet, and a status label outside the `status-ticket` group would not be recognised as a status.
 6. Append the new status value to the labels array
 7. Update the issue: `linear_save_issue({ id: "{issue_id}", labels: ["{preserved_label_1}", "{preserved_label_2}", "{new_status}"] })`
 
@@ -108,7 +108,7 @@ The `decomposed` label is a **status-ticket label** — it is the terminal state
 
 **Label preservation interaction**: The label preservation protocol naturally protects `Epic` because it only removes `status-ticket` group values. `Epic` is a type label and is never part of the removal set. Do not add `Epic` to the removal list.
 
-**Creating labels if absent**: Before applying `decomposed` or `Epic`, verify the label exists in the workspace. Use `linear_list_issue_labels` with `name` to check. If absent, create via `linear_create_issue_label({ name: "{label_name}" })`.
+**Creating labels if absent**: Before applying `decomposed` or `Epic`, verify the label exists in the workspace. Use `linear_list_issue_labels` with `name` to check. If absent, create via `linear_create_issue_label({ name: "{label_name}" })`, adding `parent: "status-ticket"` for `decomposed` so it belongs to the status group.
 
 **Sub-issue creation pattern**: When creating sub-issues, never include a `status-ticket` label. Sub-issues start with no workflow status — the user begins the workflow on each individually via `/implement`. The `parentId` field links the sub-issue to its epic parent.
 
