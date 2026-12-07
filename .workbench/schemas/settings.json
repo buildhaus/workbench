@@ -196,6 +196,9 @@
                     "pattern": "^[a-z][a-z0-9-]*$"
                   }
                 },
+                "required": [
+                  "rubric"
+                ],
                 "additionalProperties": false
               }
             },

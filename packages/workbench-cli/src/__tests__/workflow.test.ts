@@ -125,6 +125,7 @@ describe("settings schema: workflow", () => {
     ["a non-boolean log_review_documents", { ...FULL_SAMPLE, log_review_documents: "yes" }],
     ["an unknown judge", { ...FULL_SAMPLE, judge: "maybe" }],
     ["a bad rubric name", sampleWithStep({ name: "x", agent: "x", review: { rubric: "Plan.yml" } })],
+    ["a review without a rubric", sampleWithStep({ name: "x", agent: "x", review: { agent: "reviewer" } })],
   ]
 
   for (const [label, workflow] of invalidSamples) {

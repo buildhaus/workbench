@@ -63,6 +63,7 @@ Validate the resolved flow before any dispatch. Hard-stop when any of the follow
 - any status equals `needs-revision` or `decomposed`
 - any enabled step other than the last lacks a completion status
 - no step is enabled
+- a step declares `review` without `review.rubric`
 - a referenced agent body file does not exist
 
 On failure, stop with:
@@ -153,7 +154,7 @@ When a step declares `review`, run its review gate after the step's agent succee
 1. Round `N` starts at 1, or at the latest round + 1 when resuming from `needs-revision`.
 2. Spawn `review.agent` with a prompt containing the issue ID and:
    - `Step: {step.name}`
-   - `Rubric: {review.rubric}` (omit when no rubric is configured)
+   - `Rubric: {review.rubric}` (always required, so the reviewer never falls back to its `code` default)
    - `Round: {N}`
    - `Post review document: yes|no` (from `log_review_documents`)
 3. Parse the reviewer's header block (`Verdict`, `Step`, `Round`). A missing or invalid header means the review step `failed`.
