@@ -8,7 +8,7 @@
 #   jev          optional; used only when `workflow.judge` is `jev`
 #     thresholds   combined score >= pass -> pass; >= revise -> revise; below -> escalate
 #     questions    keyed answers combined by weight
-#       type       score (criteria: 10 level descriptions, lowest first) | noul (criteria: true/false)
+#       type       score (criteria: 2-10 level descriptions, lowest first) | noul (criteria: true/false)
 #
 # Rubrics are workbench-owned and synced; per-project overrides are not supported yet.
 name: plan
