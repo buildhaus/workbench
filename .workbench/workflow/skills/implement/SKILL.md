@@ -14,6 +14,10 @@ Invocation contract:
 
 The optional stop-step input is case-insensitive at input, normalized to lowercase, then validated against the resolved flow (see "Stop-Step").
 
+## Issue Load
+
+Before resolving the flow, retrieve the issue by the provided issue ID and read its description and labels.
+
 ## Workflow Resolution
 
 1. Read the `workflow` key from `.workbench/settings.yml`. The shipped settings file contains the default flow, which can be edited in place.
@@ -66,6 +70,12 @@ steps:
 ### Custom Agents
 
 Any `agent` (or `review.agent`) value resolves to `.workbench/workflow/agents/{agent}.body.md`. A custom agent can replace a shipped one without editing the shipped body files. If a referenced body file is missing, stop with a flow validation failure before dispatch.
+
+## Orchestrator Settings
+
+Read `.workbench/settings.yml` and resolve `orchestrator.strategy` and `orchestrator.escalation`. When `orchestrator` is absent, use the schema defaults (`.workbench/schemas/settings.json`) as behavioural defaults.
+
+The default strategy intent is "minimum changes, maximum expandability, do not deliver what is not needed".
 
 ## Flow Validation
 
@@ -122,7 +132,7 @@ Use the issue's `status-ticket` label to decide where to start:
 | Current status-ticket value | Next action |
 |---|---|
 | none (no status label) | first enabled step whose condition is not clearly false |
-| `decomposed` | none. Hard-stop: the issue has been split into sub-issues. Run `/implement` on individual sub-issues instead. |
+| `decomposed` | none. Hard-stop and give a helpful message that lists the sub-issues and directs the user to run `/implement` on individual sub-issues instead. |
 | `needs-revision` | the step named in the latest `Review:` document, agent review or manual gate (see "Resuming From needs-revision") |
 | `status` of a step that also declares `review.status` | that step's review gate (after it passes, run the step's manual gate when configured) |
 | completion status of step X | the next enabled step after X whose condition is not clearly false |
@@ -147,6 +157,8 @@ A step may declare an optional `condition`: a freeform natural-language string d
 - **Terminal**: when the last remaining enabled step's condition is clearly false, or every remaining enabled step is skipped, the run finishes as Complete with nothing more to run — a no-op Complete finish, not an error.
 
 ## Stop-Step
+
+`stop_step` is validated against the resolved flow before any agent runs (before any dispatch). On failure, fail fast with the error format below.
 
 - A valid `stop_step` is the name of an enabled step, or the alias `review`.
 - The alias `review` resolves to the first enabled step that declares `review.status`, provided no step is literally named `review`.
@@ -174,10 +186,10 @@ Before points 1-9, apply the **condition gate** (forward dispatch only): when a 
 
 For each step that passes the condition gate, the orchestrator must:
 
-1. Announce step start to the user.
+1. Announce step start to the user, including the step name, position in the workflow, selected agent, and current `status-ticket` label state.
 2. Spawn the step's `agent` (or the review agent for a review gate), with a prompt containing the issue ID. Dispatch mechanics (tool, parameters, and how the spawned agent is identified) are harness-specific and live in each harness's command definition.
 3. Read the agent's freeform text output.
-4. If questions are present in the output, handle them per the question handling policy, then resume the same agent session.
+4. If questions are present in the output, handle them per the question handling policy, then resume the same agent session. Repeat question handling until the agent signals completion or an unresolved blocker/failure.
 5. Infer outcome as one of:
    - `success` - agent completed without unresolved blockers
    - `blocked` - agent needs a blocking/critical decision that cannot be resolved automatically
@@ -187,9 +199,11 @@ For each step that passes the condition gate, the orchestrator must:
    - set status per "Setting Status" (respecting the deferred rules when `manual_review: true`),
    - run the step's review gate when it declares `review`, and
    - run the step's manual gate per "Manual Review Gate" when `manual_review: true` and the step declares no review gate, or after the review gate passes when one is declared.
-7. Never expose raw agent output that contains internal tool calls or debugging.
-8. Record artifacts mentioned by the agent, questions asked, answers given, manual gate rounds and verdicts, and runtime where available.
+7. Never show raw internal agent/tool details to users; summarize outcomes and relay only relevant question text.
+8. Record the explicit step outcome, artifacts mentioned by the agent, questions asked, answers provided, manual gate rounds and verdicts where present, and active runtime where available.
 9. Announce step completion state.
+
+Provide continuous status updates: before each agent, state what is about to run and why; after each agent, state the outcome and next action. Keep updates concise and actionable.
 
 ## Review Gate
 
@@ -275,6 +289,7 @@ When a workflow agent asks a question:
 - Read the agent's freeform output for question indicators.
 - First apply orchestrator strategy from `.workbench/settings.yml`.
 - Auto-answer only when confidence is high and the question is non-critical.
+- Keep auto-answers minimal, scoped and extensible.
 - Escalate to the user when the question is blocking, critical, or high-impact.
 - Ask one targeted escalation question at a time.
 - Provide concise options with each escalation.
@@ -284,6 +299,7 @@ When a workflow agent asks a question:
 - Freeform overrides must never change workflow order, status-transition semantics, or review-loop semantics.
 - Bound auto-answers by `max_auto_answers_per_step` from settings.
 - The Manual Review Gate prompt is a blocking user interaction outside this policy: it is never auto-answered and is not counted by `max_auto_answers_per_step`.
+- Record every auto-answer and escalation in the run notes for the final summary.
 
 Critical/high-impact examples:
 
@@ -299,13 +315,20 @@ Stop immediately when any of the following occurs:
 - Workflow validation fails
 - A workflow agent returns `failed`
 - A blocking question is escalated and cannot be resolved
-- `status-ticket` is `decomposed` (terminal — issue has been split into sub-issues; run `/implement` on individual sub-issues instead)
+- `status-ticket` is `decomposed` (terminal — issue has been split into sub-issues; list the sub-issues and run `/implement` on individual sub-issues instead)
 - `status-ticket` validation fails (multiple values or invalid value)
 - Stop-step validation fails (unknown step, or requested step is earlier than current progression)
 - A review verdict is `escalate`
 - A review requests revision after `max_review_rounds` revisions in this run
 
 There is no new stop condition for manual rounds: a producing agent that returns `failed`, or a blocking question that cannot be resolved, during a manual feedback round stops per the rules above. Skipping a step whose condition is clearly false per "Step Conditions" is normal dispatch, not a stop condition.
+
+Failure reporting detail:
+
+- On `failed`: stop immediately and show the failing step, concise reason and safe diagnostic summary.
+- On unresolved `blocked`: stop immediately and report the pending decision.
+- Review escalation stops as for `blocked`.
+- Never run subsequent agents after a stop condition.
 
 Do not continue to subsequent steps after a stop condition.
 
@@ -315,13 +338,30 @@ A successful orchestrator run includes:
 
 - All required remaining steps ran or were skipped per "Step Conditions" in order from computed start point
 - Per-step status updates were shown
+- Resume behaviour is always status-driven from PM labels, not local files
 - Final summary includes `Report Version: v1`
 - Final summary includes `Report Status: Complete|Partial`
 - Partial runs include `Final Stop Reason: <reason>`
-- Final summary includes per-step outcomes and summaries, including `skipped` outcomes for condition-skipped steps, review rounds and verdicts for reviewed steps, and manual gate rounds and verdicts (approval/feedback) for manually gated steps
+- Final summary includes:
+  - Issue ID
+  - Start status and computed entry step
+  - Steps attempted or skipped in order
+  - Outcome per step (`success`/`blocked`/`failed`/`skipped`)
+  - Per-step summary of what happened, questions asked, answers provided, documents and artifacts created, manual gate rounds and verdicts where present, and runtime if known; for skipped steps, state the skip and that the condition was not satisfied
+  - `Workflow outcome: completed or first failure/blocker`
 - Final summary includes notable artifacts created by agents
 - A new PM document is created on every run with title `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ`
 - Document content is the full human-readable markdown implementation report
+
+Reporting aggregates:
+
+- Include each attempted or skipped workflow step in the report.
+- Step active runtime is best effort from orchestration timing.
+- Workflow active runtime is the sum of known step active runtimes.
+- Cost data is omitted unless agent metadata exposes it.
+- Prefer concise per-step summaries over raw agent output.
+
+PM document detail: create a new PM document on every orchestrator run using the PM skill's create-document operation without `id`, with the title above and the full markdown report as content. Never overwrite existing PM documents; create a new Implementation Report document for each `/implement` run.
 
 ## Maintenance Guidance
 

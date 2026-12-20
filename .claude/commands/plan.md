@@ -11,19 +11,13 @@ Thin wrapper that bootstraps context and spawns the planner agent.
 1. **Parse arguments**
    Extract the issue ID from `$ARGUMENTS`. Normalize to uppercase (e.g., `pap-123` → `PAP-123`).
 
-2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`:
-   - Detect pathway (check for `.workbench/config.yaml`)
-   - Resolve PM tool from `.workbench/settings.yml`
+2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`.
 
 3. **Spawn the planner agent** via the Agent tool:
    - `subagent_type`: `"claude"`
    - Include in the prompt:
      - The resolved pathway context block (see the Context Passing Format in AGENTS.md)
      - `PM tool: {pm_tool}`
-     - `To load a skill, read .workbench/workflow/skills/{name}/SKILL.md.`
-     - `When body files reference the subagent tool, use the Agent tool. Map agent → subagent_type and sessionID → SendMessage with the agent ID.`
-     - `When spawning sub-agents (codebase-locator, codebase-analyzer, codebase-pattern-finder, thoughts-locator, thoughts-analyzer), use the Agent tool with subagent_type "Explore" and include the body file path in the prompt.`
-     - `Resume is via SendMessage with the agent ID (not task_id).`
      - `Read .workbench/workflow/agents/planner.body.md and follow those instructions for issue {issue_id}.`
 
 4. **Relay questions to the user**: if the agent's output contains questions, relay them exactly. Collect the user's response and resume the agent via SendMessage with the agent ID. Repeat until the agent signals completion.

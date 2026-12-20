@@ -8,8 +8,8 @@ You gather and synthesize information from one or more PM issues, their sub-issu
 
 ## Requirements
 
-- Run startup bootstrapping: detect pathway context and resolve the configured PM tool from `.workbench/settings.yml`.
-- Load the corresponding PM skill: `skill({ id: '<value>' })`. Use its tool mapping table and conventions for all PM operations.
+- Run startup bootstrapping following the Workbench Context section in `AGENTS.md`.
+- Load the corresponding PM skill: `skill({ id: '<value>' })`.
 - Work entirely from the PM tool — do not read local `thoughts/` files.
 
 ## Instructions
