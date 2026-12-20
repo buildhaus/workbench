@@ -49,6 +49,7 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
 
 5. **Execute remaining workflow sequentially**
    - For each remaining workflow step from the computed start point, bounded by optional `stop_step`:
+     - Before dispatching a step, apply the implement skill's Step Conditions. When its condition is clearly false, announce the skip, record outcome `skipped`, and continue to the next eligible step without spawning an agent or running gates.
      - Announce: step name, position in workflow, selected agent, and current `status-ticket` label state.
      - Spawn the agent via the Agent tool:
        - `subagent_type`: `"claude"`
@@ -57,7 +58,7 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
      - Read the agent's freeform text output.
      - If the output contains questions, handle them per the question handling policy and resume the same agent via SendMessage with the agent ID plus the response.
      - Repeat question handling until the agent signals completion or an unresolved blocker/failure.
-     - Infer outcome as `success`, `blocked`, or `failed` using the workflow skill run contract.
+     - Infer outcome as `success`, `blocked`, or `failed` using the workflow skill run contract. A condition-skipped step is recorded as `skipped` per the implement skill.
      - On `success`, set status per the implement skill's Setting Status (re-read labels first; never overwrite `decomposed`).
      - When the current step has a review gate, run it per the implement skill's Review Gate before moving to the next step. Spawn the review agent like any other agent. To return findings, resume the producing agent via SendMessage with the agent ID, or spawn it fresh.
      - When the current step has a manual gate enabled, after the step's agent (and its review gate, when declared) succeeds, prompt the user synchronously per the implement skill's Manual Review Gate. The prompt is a blocking user interaction, never auto-answered; its approve-or-feedback loop (including sending feedback to the producing agent and re-running the review gate when declared) follows the implement skill.
@@ -83,7 +84,7 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
    - Never run subsequent agents after a stop condition.
 
 8. **Compute reporting aggregates**
-   - Include each attempted workflow step in the report.
+   - Include each attempted or skipped workflow step in the report.
    - Step active runtime is best effort from orchestration timing.
    - Workflow active runtime is the sum of known step active runtimes.
    - Cost data is omitted unless agent metadata exposes it.
@@ -101,9 +102,9 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
       - `Final Stop Reason: <reason>` for partial runs
       - Issue ID
       - Start status and computed entry step
-      - Steps attempted in order
-      - Outcome per step (`success`/`blocked`/`failed`)
-      - Per-step summary of what happened, questions asked, answers provided, documents and artifacts created, manual gate rounds and verdicts where present, and runtime if known
+      - Steps attempted or skipped in order
+      - Outcome per step (`success`/`blocked`/`failed`/`skipped`)
+      - Per-step summary of what happened, questions asked, answers provided, documents and artifacts created, manual gate rounds and verdicts where present, and runtime if known; for skipped steps, state the skip and that the condition was not satisfied
       - Workflow outcome: completed or first failure/blocker
     - Create a new PM document on every orchestrator run (use the PM skill's create document operation without `id`):
       - Title: `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ`
