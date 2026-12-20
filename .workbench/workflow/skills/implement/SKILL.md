@@ -18,7 +18,7 @@ The optional stop-step input is case-insensitive at input, normalized to lowerca
 
 1. Read the `workflow` key from `.workbench/settings.yml`. The shipped settings file contains the default flow, which can be edited in place.
 2. If the key is absent, use the Default Flow below. Deleting only part of the section is not merged with the Default Flow; the remaining configuration is resolved and Flow Validation applies.
-3. Apply field defaults: `max_review_rounds: 2`, `log_review_documents: true`, `judge: none`, and for every step `enabled: true`, `manual_review: false`, and `review.agent: reviewer` when `review` is present.
+3. Apply field defaults: `max_review_rounds: 2`, `log_review_documents: true`, `judge: none`, and for every step `enabled: true`, `manual_review: false`, `condition: ""` (an absent, empty or whitespace-only condition makes the step unconditional), and `review.agent: reviewer` when `review` is present.
 
 The result is the **resolved flow**: the ordered list of steps. Each workflow step runs in a dedicated subagent.
 
@@ -121,16 +121,30 @@ Use the issue's `status-ticket` label to decide where to start:
 
 | Current status-ticket value | Next action |
 |---|---|
-| none (no status label) | first enabled step |
+| none (no status label) | first enabled step whose condition is not clearly false |
 | `decomposed` | none. Hard-stop: the issue has been split into sub-issues. Run `/implement` on individual sub-issues instead. |
 | `needs-revision` | the step named in the latest `Review:` document, agent review or manual gate (see "Resuming From needs-revision") |
 | `status` of a step that also declares `review.status` | that step's review gate (after it passes, run the step's manual gate when configured) |
-| completion status of step X | the next enabled step after X |
+| completion status of step X | the next enabled step after X whose condition is not clearly false |
 
 - `needs-revision` routes to the step named in the latest `Review:` document whether it is an agent review document or a manual gate document; the "Resuming From needs-revision" section distinguishes them.
-- Disabled steps are skipped, but their statuses remain valid dispatch inputs.
-- Terminal: when no enabled step remains after the current status (the completion status of the last enabled step, or of a step after which no enabled steps remain), there is nothing to do. Report and stop.
+- Disabled steps are skipped without evaluation, and their conditions are ignored; their statuses remain valid dispatch inputs. Conditions are evaluated at forward dispatch points per "Step Conditions"; routes into a named step from `needs-revision` or into a two-stage step's review gate do not evaluate conditions.
+- Terminal: when no enabled step remains after the current status (the completion status of the last enabled step, or of a step after which no enabled steps remain), or no remaining enabled step has a condition that is not clearly false (including a false condition on the final enabled step), there is nothing to do. Report Complete and stop.
 - The last enabled step is terminal for the orchestrator flow; with the default flow that is `commit`.
+
+## Step Conditions
+
+A step may declare an optional `condition`: a freeform natural-language string describing when the step should run (for example `"only when complexity is high"`). `/implement` evaluates conditions itself at forward dispatch time; no separate evaluator agent is used.
+
+- **Configuration**: `condition` is optional on any step, including the first enabled step and the terminal/last enabled step. Absent, empty or whitespace-only means the step is unconditional. Conditions on disabled steps are ignored and never evaluated. Direct stage commands (`/ticket`, `/research`, `/plan`, `/execute`, `/review`, `/commit`) ignore conditions; only `/implement` enforces them. `/revert` and the reverter are unchanged.
+- **Evaluation**: conditions are evaluated fresh on every `/implement` dispatch, before announcing or spawning the step's agent. Skip results are not persisted beyond the normal run summary and `Implementation Report:` document.
+- **Context**: evaluation uses exactly the condition text, the issue title, the issue description, the issue labels and the latest `Ticket:` PM document where relevant. Fetch the latest `Ticket:` document lazily via the PM skill's Fetching Documents operation, once per run and only when at least one enabled step has a non-empty condition, and fall back to the issue description when no `Ticket:` document exists. Never fetch parent issues, sub-issues, `Research:` or `Plan:` documents for evaluation.
+- **Fail-open**: skip the step only when the condition is clearly not satisfied. If the condition is ambiguous, unevaluable or context is missing, run the step; do not escalate for ambiguous conditions.
+- **Skip semantics**: when a condition is clearly not satisfied, skip the entire step: do not spawn its agent, do not run its review gate, do not run its `manual_review` gate, and never set its `status` or completion status. Announce the skip naming the step and stating that its condition was not satisfied (`Skipping {step}: condition not satisfied.`), record the step's per-step outcome as `skipped`, and post no skip comment or skip document on the issue.
+- **Forward dispatch**: after a skip, step completion, review-gate pass or manual-gate approval, continue to the next enabled step after X whose condition is not clearly false, evaluating candidates in flow order. Apply this uniformly at every forward dispatch point: from no status (`none`), from a step's completion status, after a review-gate pass and after a manual-gate approval.
+- **Resume**: on a later run from a status, previously skipped steps are not revisited; conditions are evaluated fresh only for the remaining forward dispatch. Resuming from `needs-revision` does not evaluate conditions and routes to the step named in the latest `Review:` document; once that step completes and its gates pass, forward dispatch resumes condition evaluation for subsequent steps.
+- **Stop-step**: stop-step validation, progression and the `review` alias are unchanged and ignore conditions. A skipped step remains a valid named stop point, and `review` resolves to the first enabled step declaring `review.status` regardless of its condition. When progression reaches a stop point whose step is skipped, the run ends after the prior executed step.
+- **Terminal**: when the last remaining enabled step's condition is clearly false, or every remaining enabled step is skipped, the run finishes as Complete with nothing more to run — a no-op Complete finish, not an error.
 
 ## Stop-Step
 
@@ -152,9 +166,13 @@ Latest `Review:` documents include manual gate documents; they expose `Step` (an
 
 With the default flow, `/implement N execute` stops after `implemented` (before review), and `/implement N review` stops after `reviewed`.
 
+Stop-step validation, progression and the `review` alias are unchanged and ignore conditions (see "Step Conditions"). A skipped step remains a valid stop point, and when progression reaches a skipped stop step the run ends after the prior executed step.
+
 ## Run Contract Per Step
 
-For each step, the orchestrator must:
+Before points 1-9, apply the **condition gate** (forward dispatch only): when a step reached by forward dispatch is enabled and its non-empty condition is clearly false per "Step Conditions", announce the skip, record outcome `skipped`, do not run points 1-9 (no step-start announcement, no agent spawn, no status, no gates), and continue to the next candidate.
+
+For each step that passes the condition gate, the orchestrator must:
 
 1. Announce step start to the user.
 2. Spawn the step's `agent` (or the review agent for a review gate), with a prompt containing the issue ID. Dispatch mechanics (tool, parameters, and how the spawned agent is identified) are harness-specific and live in each harness's command definition.
@@ -164,6 +182,7 @@ For each step, the orchestrator must:
    - `success` - agent completed without unresolved blockers
    - `blocked` - agent needs a blocking/critical decision that cannot be resolved automatically
    - `failed` - agent errored or could not complete
+   - `skipped` - step bypassed because its condition was clearly not satisfied (recorded by the condition gate, not by an agent)
 6. On `success`:
    - set status per "Setting Status" (respecting the deferred rules when `manual_review: true`),
    - run the step's review gate when it declares `review`, and
@@ -193,7 +212,7 @@ When a step declares `review`, run its review gate after the step's agent succee
      - if the judge says `revise` but the reviewer listed no findings, use the low-scoring question answers as the findings
      - record the judge score and confidence in the run report
    - When `judge` is `none` or absent, never call the CLI; use the reviewer's verdict.
-4. On `pass`: if the step sets `manual_review: true`, do not set the completion status yet; hand off to the Manual Review Gate. Otherwise set the completion status, then continue to the next step.
+4. On `pass`: if the step sets `manual_review: true`, do not set the completion status yet; hand off to the Manual Review Gate. Otherwise set the completion status, then continue to the next enabled step whose condition is not clearly false per "Step Conditions".
 5. On `revise` with revisions used in this run `< max_review_rounds`:
    - set `status:needs-revision`
    - send the findings to the producing agent: resume its session if it is still available in this run; otherwise spawn it fresh with the findings and the instruction "revise your previous {document type} document" (for code: "fix the findings in your previous implementation")
@@ -224,7 +243,7 @@ When an enabled step sets `manual_review: true`, run the manual gate after the s
      ```
    - Local convenience copy: `thoughts/reviews/{issue_id}_{step}_manual_round{N}_review.md`.
    When `workflow.log_review_documents` is false, post no document and write no local copy.
-4. **On approval**. Log the round with `Verdict: approval` and `None` findings. If the step has a completion status (`review.status` else `status`), set it now per "Setting Status" (PM Label Preservation Protocol). For a statusless step change no status. Continue with the next enabled step, or complete the flow when none remains.
+4. **On approval**. Log the round with `Verdict: approval` and `None` findings. If the step has a completion status (`review.status` else `status`), set it now per "Setting Status" (PM Label Preservation Protocol). For a statusless step change no status. Continue with the next enabled step whose condition is not clearly false per "Step Conditions", or complete the flow when none remains.
 5. **On feedback**. Log the round with `Verdict: feedback` and the user's feedback verbatim. If the step has a status, set `status:needs-revision` using the PM skill's Label Preservation Protocol. Send the feedback to the producing agent (the step's `agent`): resume its session if available in this run, otherwise spawn it fresh with the findings and the instruction "revise your previous {document type} document" (for code: "fix the findings in your previous implementation"). After the producing agent succeeds:
    - for a two-stage step (`review.status` present), set the step's `status` again;
    - if the step declares `review`, re-run the agent review gate against the revised output as a normal next agent round (continuing agent round numbering and the existing `max_review_rounds` cap and escalation behaviour);
@@ -240,6 +259,7 @@ When an enabled step sets `manual_review: true`, run the manual gate after the s
 - If it is an agent review document: re-review first. Run that step's review gate at round `Round + 1` against the current output, because the user may have addressed the findings manually after the escalation. Count agent rounds from agent review documents only. Only when that round returns `revise` are findings sent to the producing agent (fresh spawn, with the new round's findings), following the normal Review Gate loop.
 - The revision budget (`max_review_rounds`) resets for each `/implement` run. Round numbering continues from the existing `Review:` documents of the same kind (agent review or manual).
 - If there is no `Review:` document (for example, `log_review_documents: false`), escalate asking which reviewed step to revise. The options are the enabled steps that declare `review` or set `manual_review: true`; the recommended default is the first of them after the furthest completed status. A chosen manually gated step runs its manual gate at round 1.
+- Conditions are forward-only and are not evaluated when resuming from `needs-revision`; dispatch routes to the step named in the latest `Review:` document as above. After that step completes and its gates pass, forward dispatch applies "Step Conditions" to subsequent steps.
 
 ## Setting Status
 
@@ -285,7 +305,7 @@ Stop immediately when any of the following occurs:
 - A review verdict is `escalate`
 - A review requests revision after `max_review_rounds` revisions in this run
 
-There is no new stop condition for manual rounds: a producing agent that returns `failed`, or a blocking question that cannot be resolved, during a manual feedback round stops per the rules above.
+There is no new stop condition for manual rounds: a producing agent that returns `failed`, or a blocking question that cannot be resolved, during a manual feedback round stops per the rules above. Skipping a step whose condition is clearly false per "Step Conditions" is normal dispatch, not a stop condition.
 
 Do not continue to subsequent steps after a stop condition.
 
@@ -293,12 +313,12 @@ Do not continue to subsequent steps after a stop condition.
 
 A successful orchestrator run includes:
 
-- All required remaining steps ran in order from computed start point
+- All required remaining steps ran or were skipped per "Step Conditions" in order from computed start point
 - Per-step status updates were shown
 - Final summary includes `Report Version: v1`
 - Final summary includes `Report Status: Complete|Partial`
 - Partial runs include `Final Stop Reason: <reason>`
-- Final summary includes per-step outcomes and summaries, including review rounds and verdicts for reviewed steps, and manual gate rounds and verdicts (approval/feedback) for manually gated steps
+- Final summary includes per-step outcomes and summaries, including `skipped` outcomes for condition-skipped steps, review rounds and verdicts for reviewed steps, and manual gate rounds and verdicts (approval/feedback) for manually gated steps
 - Final summary includes notable artifacts created by agents
 - A new PM document is created on every run with title `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ`
 - Document content is the full human-readable markdown implementation report

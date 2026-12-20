@@ -18,6 +18,7 @@ interface WorkflowStep {
   agent: string
   enabled?: boolean
   manual_review?: boolean
+  condition?: string
   status?: string
   review?: { agent?: string; status?: string; rubric?: string }
 }
@@ -96,7 +97,13 @@ const FULL_SAMPLE: Workflow = {
       review: { rubric: "ticket" },
     },
     { name: "research", agent: "researcher", status: "researched", enabled: false, manual_review: false },
-    { name: "plan", agent: "my-planner", status: "planned", manual_review: false },
+    {
+      name: "plan",
+      agent: "my-planner",
+      status: "planned",
+      manual_review: false,
+      condition: "only when complexity is high",
+    },
     {
       name: "execute",
       agent: "executer",
@@ -154,11 +161,33 @@ describe("settings schema: workflow", () => {
     expect(flowInvariantErrors(workflow)).toEqual([])
   })
 
+  test("accepts string conditions, including whitespace-only on enabled steps and a condition on a disabled step", async () => {
+    const schema = await readSchema()
+    const workflow: Workflow = {
+      steps: [
+        { name: "ticket", agent: "ticketer", status: "open", condition: "only if it is a bug" },
+        {
+          name: "research",
+          agent: "researcher",
+          enabled: false,
+          status: "researched",
+          condition: "only when complexity is high",
+        },
+        { name: "plan", agent: "planner", status: "planned", condition: "   " },
+        { name: "commit", agent: "committer", condition: "only when research has been done" },
+      ],
+    }
+
+    expect(schemaErrors(settingsWith(workflow), schema)).toEqual([])
+    expect(flowInvariantErrors(workflow)).toEqual([])
+  })
+
   const invalidSamples: Array<[string, unknown]> = [
     ["an unknown step key", sampleWithStep({ name: "x", agent: "x", colour: "red" })],
     ["a missing agent", sampleWithStep({ name: "x" })],
     ["a non-boolean enabled", sampleWithStep({ name: "x", agent: "x", enabled: "yes" })],
     ["a non-boolean manual_review", sampleWithStep({ name: "x", agent: "x", manual_review: "yes" })],
+    ["a non-string condition", sampleWithStep({ name: "x", agent: "x", condition: true })],
     ["empty steps", { steps: [] }],
     ["a bad status pattern", sampleWithStep({ name: "x", agent: "x", status: "Needs Work" })],
     ["an unknown workflow key", { ...FULL_SAMPLE, colour: "red" }],
@@ -207,6 +236,17 @@ describe("implement skill default flow", () => {
       expect(flow).toBeDefined()
       for (const step of flow!.steps) {
         expect(step.manual_review).toBe(false)
+      }
+    }
+  })
+
+  test("default steps omit condition", async () => {
+    const flows = [await readDefaultFlow(), await readShippedWorkflow(), initDefaultWorkflow()]
+
+    for (const flow of flows) {
+      expect(flow).toBeDefined()
+      for (const step of flow!.steps) {
+        expect(step.condition).toBeUndefined()
       }
     }
   })

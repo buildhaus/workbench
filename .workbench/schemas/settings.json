@@ -175,6 +175,11 @@
                 "type": "boolean",
                 "default": false
               },
+              "condition": {
+                "description": "Freeform natural-language condition describing when the step should run; evaluated by /implement at dispatch time; fail-open (the step is skipped only when the condition is clearly not satisfied); absent, empty or whitespace-only means unconditional; ignored on disabled steps and by direct stage commands.",
+                "type": "string",
+                "default": ""
+              },
               "status": {
                 "description": "Status set on success. Must not be needs-revision or decomposed.",
                 "type": "string",
