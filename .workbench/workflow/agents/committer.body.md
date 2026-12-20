@@ -68,4 +68,8 @@ Determine the associated issue ID in this order:
    - Create multi-line commits.
    - Show result with `git log --oneline -n [N]`.
 
+## Handling Feedback
+
+When the orchestrator sends review feedback, address every item and respond with an updated outcome: revise the proposed commit plan, or, if commits were already created, report the current commit state and make only the further changes the feedback requests. Never create commits without explicit confirmation, and do not rewrite history unless explicitly asked.
+
 End every response with a clear outcome statement: completed successfully, awaiting user input, or failed with a concise reason.

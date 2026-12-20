@@ -18,7 +18,7 @@ The optional stop-step input is case-insensitive at input, normalized to lowerca
 
 1. Read the `workflow` key from `.workbench/settings.yml`. The shipped settings file contains the default flow, which can be edited in place.
 2. If the key is absent, use the Default Flow below. Deleting only part of the section is not merged with the Default Flow; the remaining configuration is resolved and Flow Validation applies.
-3. Apply field defaults: `max_review_rounds: 2`, `log_review_documents: true`, `judge: none`, and for every step `enabled: true`, and `review.agent: reviewer` when `review` is present.
+3. Apply field defaults: `max_review_rounds: 2`, `log_review_documents: true`, `judge: none`, and for every step `enabled: true`, `manual_review: false`, and `review.agent: reviewer` when `review` is present.
 
 The result is the **resolved flow**: the ordered list of steps. Each workflow step runs in a dedicated subagent.
 
@@ -35,18 +35,22 @@ steps:
   - name: ticket
     agent: ticketer
     enabled: true
+    manual_review: false
     status: open
   - name: research
     agent: researcher
     enabled: true
+    manual_review: false
     status: researched
   - name: plan
     agent: planner
     enabled: true
+    manual_review: false
     status: planned
   - name: execute
     agent: executer
     enabled: true
+    manual_review: false
     status: implemented
     review:
       agent: reviewer
@@ -55,6 +59,7 @@ steps:
   - name: commit
     agent: committer
     enabled: true
+    manual_review: false
 ```
 <!-- workbench:default-workflow:end -->
 
@@ -87,7 +92,13 @@ Workflow validation failed
 - A step's **completion status** is `review.status` when present, otherwise `status`.
 - `status` is set when the step's agent succeeds, unless the step has a review gate without `review.status`. In that case `status` is deferred and set only when the review passes.
 - `review.status` (optional) is set when the review passes.
-- `needs-revision` is set by the orchestrator when a review requests changes. It is valid at any point in the flow.
+- When a step sets `manual_review: true`, its completion status is deferred until the user approves at the Manual Review Gate:
+  - a two-stage step (`review.status` present) still sets `status` on agent success and defers `review.status` until approval;
+  - a step with `status` only defers `status` until approval (nothing is set on agent success);
+  - a step with `review` without `review.status` keeps `status` deferred past the agent review and further defers it until approval;
+  - a step with no status (for example `commit`) has no status changes at all, including no `needs-revision` on manual feedback.
+- `needs-revision` is set by the orchestrator when a review requests changes, and when a manual gate receives feedback on a step that has a status. It is valid at any point in the flow.
+- While waiting for the user at a manual gate (first prompt and re-prompts), the previous or intermediate status stays in place; there is no waiting status label. For a two-stage step, after a manual-feedback producer revision succeeds, the step's `status` is set again before re-running agent review (mirroring the Review Gate loop). For a status-only step, the status stays `needs-revision` while re-prompting until approval.
 - **Allowed status values** are every `status` and `review.status` in the configured steps (including disabled steps), plus `needs-revision` and `decomposed`.
 - The `status-ticket` state must be validated before dispatch:
   - `none` (no `status-ticket`) is valid and maps to the first enabled step
@@ -112,10 +123,11 @@ Use the issue's `status-ticket` label to decide where to start:
 |---|---|
 | none (no status label) | first enabled step |
 | `decomposed` | none. Hard-stop: the issue has been split into sub-issues. Run `/implement` on individual sub-issues instead. |
-| `needs-revision` | the step named in the latest `Review:` document (see "Resuming From needs-revision") |
-| `status` of a step that also declares `review.status` | that step's review gate |
+| `needs-revision` | the step named in the latest `Review:` document, agent review or manual gate (see "Resuming From needs-revision") |
+| `status` of a step that also declares `review.status` | that step's review gate (after it passes, run the step's manual gate when configured) |
 | completion status of step X | the next enabled step after X |
 
+- `needs-revision` routes to the step named in the latest `Review:` document whether it is an agent review document or a manual gate document; the "Resuming From needs-revision" section distinguishes them.
 - Disabled steps are skipped, but their statuses remain valid dispatch inputs.
 - Terminal: when no enabled step remains after the current status (the completion status of the last enabled step, or of a step after which no enabled steps remain), there is nothing to do. Report and stop.
 - The last enabled step is terminal for the orchestrator flow; with the default flow that is `commit`.
@@ -136,6 +148,8 @@ Stop-step validation failed
 - Next valid step: <computed_next_step>
 ```
 
+Latest `Review:` documents include manual gate documents; they expose `Step` (and `Manual Round`), so progression resolution works as written for both review kinds.
+
 With the default flow, `/implement N execute` stops after `implemented` (before review), and `/implement N review` stops after `reviewed`.
 
 ## Run Contract Per Step
@@ -150,16 +164,19 @@ For each step, the orchestrator must:
    - `success` - agent completed without unresolved blockers
    - `blocked` - agent needs a blocking/critical decision that cannot be resolved automatically
    - `failed` - agent errored or could not complete
-6. On `success`, set status per "Setting Status", and run the step's review gate when it declares `review`.
+6. On `success`:
+   - set status per "Setting Status" (respecting the deferred rules when `manual_review: true`),
+   - run the step's review gate when it declares `review`, and
+   - run the step's manual gate per "Manual Review Gate" when `manual_review: true` and the step declares no review gate, or after the review gate passes when one is declared.
 7. Never expose raw agent output that contains internal tool calls or debugging.
-8. Record artifacts mentioned by the agent, questions asked, answers given, and runtime where available.
+8. Record artifacts mentioned by the agent, questions asked, answers given, manual gate rounds and verdicts, and runtime where available.
 9. Announce step completion state.
 
 ## Review Gate
 
 When a step declares `review`, run its review gate after the step's agent succeeds. The producing agent is the step's `agent`.
 
-1. Round `N` starts at 1, or at the latest round + 1 when resuming from `needs-revision`.
+1. Round `N` starts at 1, or at the latest agent review round + 1 when resuming from `needs-revision`. Agent review round numbering counts only agent review `Review:` documents/rounds; manual gate documents never advance it.
 2. Spawn `review.agent` with a prompt containing the issue ID and:
    - `Step: {step.name}`
    - `Rubric: {review.rubric}` (always required, so the reviewer never falls back to its `code` default)
@@ -176,7 +193,7 @@ When a step declares `review`, run its review gate after the step's agent succee
      - if the judge says `revise` but the reviewer listed no findings, use the low-scoring question answers as the findings
      - record the judge score and confidence in the run report
    - When `judge` is `none` or absent, never call the CLI; use the reviewer's verdict.
-4. On `pass`: set the completion status, then continue to the next step.
+4. On `pass`: if the step sets `manual_review: true`, do not set the completion status yet; hand off to the Manual Review Gate. Otherwise set the completion status, then continue to the next step.
 5. On `revise` with revisions used in this run `< max_review_rounds`:
    - set `status:needs-revision`
    - send the findings to the producing agent: resume its session if it is still available in this run; otherwise spawn it fresh with the findings and the instruction "revise your previous {document type} document" (for code: "fix the findings in your previous implementation")
@@ -185,12 +202,44 @@ When a step declares `review`, run its review gate after the step's agent succee
 
 For a two-stage step (`review.status` present), the step's `status` is set when its agent first succeeds, before the first review round.
 
+Agent review round numbering and `max_review_rounds` apply to agent review rounds only. When a manual feedback round re-runs the review gate in the same `/implement` run, it continues the same run's loop: next agent round number, the same revisions-used-in-this-run budget and the same cap and escalation behaviour. Manual feedback rounds neither consume nor reset `max_review_rounds`.
+
+## Manual Review Gate
+
+When an enabled step sets `manual_review: true`, run the manual gate after the step's agent succeeds and, when the step declares `review`, after the review gate passes. The manual gate never replaces an agent review gate. Only `/implement` enforces it; direct stage commands ignore `manual_review`. `manual_review` on a disabled step has no effect.
+
+1. **Prompt**. The gate is a synchronous user interaction inside the `/implement` run: the run stays alive and waits for the user's response. Present the step, a concise summary of the final output and artifacts, and ask the user to approve or give feedback. This is a blocking user interaction, not an auto-answerable question; it is never auto-answered and is not counted by `max_auto_answers_per_step` (see "Question Handling Policy").
+2. **Round numbering**. Manual round `N` starts at 1, or at the latest manual round for that step + 1 when prior manual gate documents exist. Manual round numbering counts only manual rounds and is independent from agent review round numbering.
+3. **Logging**. When `workflow.log_review_documents` is true, log every manual round (feedback and approval) as a `Review:` PM document using the PM skill's create-document operation (append-only), with:
+   - Title: `Review: {issue_id} - {step} (manual round {N})`
+   - Header block at the start of the body:
+     ```markdown
+     - Manual Review: yes
+     - Verdict: approval|feedback
+     - Step: {step}
+     - Manual Round: {N}
+
+     ### Findings
+     1. [User feedback verbatim — required when Verdict is feedback; `None` for approval]
+     ```
+   - Local convenience copy: `thoughts/reviews/{issue_id}_{step}_manual_round{N}_review.md`.
+   When `workflow.log_review_documents` is false, post no document and write no local copy.
+4. **On approval**. Log the round with `Verdict: approval` and `None` findings. If the step has a completion status (`review.status` else `status`), set it now per "Setting Status" (PM Label Preservation Protocol). For a statusless step change no status. Continue with the next enabled step, or complete the flow when none remains.
+5. **On feedback**. Log the round with `Verdict: feedback` and the user's feedback verbatim. If the step has a status, set `status:needs-revision` using the PM skill's Label Preservation Protocol. Send the feedback to the producing agent (the step's `agent`): resume its session if available in this run, otherwise spawn it fresh with the findings and the instruction "revise your previous {document type} document" (for code: "fix the findings in your previous implementation"). After the producing agent succeeds:
+   - for a two-stage step (`review.status` present), set the step's `status` again;
+   - if the step declares `review`, re-run the agent review gate against the revised output as a normal next agent round (continuing agent round numbering and the existing `max_review_rounds` cap and escalation behaviour);
+   - then prompt the user again at manual round `N + 1`.
+6. **Capping**. The manual feedback cycle has no cap; repeat until the user explicitly approves. `max_review_rounds` governs agent review rounds only and is neither consumed nor reset by manual feedback rounds.
+7. **No persisted state**. While waiting for the user, the previous or intermediate status stays; there is no waiting status label. If the run ends while waiting, normal status-driven resume re-runs the step/review gate and prompts the user again.
+8. **Statusless steps**. For a step without a status (for example `commit`), approval continues or completes the flow without changing status; feedback changes no status, is logged (when enabled), is routed to the step's agent, and the orchestrator prompts the user again.
+
 ## Resuming From needs-revision
 
-- Fetch the latest `Review:` document. Read `Step`, `Round` and the findings from its header and body.
-- Re-review first: run that step's review gate at round `Round + 1` against the current output, because the user may have addressed the findings manually after the escalation. Only when that round returns `revise` are findings sent to the producing agent (fresh spawn, with the new round's findings), following the normal Review Gate loop.
-- The revision budget (`max_review_rounds`) resets for each `/implement` run. Round numbering continues from the existing `Review:` documents.
-- If there is no `Review:` document (for example, `log_review_documents: false`), escalate asking which reviewed step to revise. The options are the enabled steps with `review`; the recommended default is the first of them after the furthest completed status.
+- Fetch the latest `Review:` document. Classify it as manual when its title ends `(manual round N)` or its header has `Manual Review: yes`; otherwise it is an agent review document. Read `Step`, `Manual Round` (manual) or `Round` (agent review), and the findings from its header and body.
+- If it is a manual gate document: read `Step` and `Manual Round`, then re-run that step's manual gate on the current output at manual round `Manual Round + 1` — prompt the user again instead of immediately running the producing agent or the agent review gate. Approval sets the deferred completion status per the Status Model; new feedback follows the normal Manual Review Gate loop (log, set `needs-revision` when the step has a status, send feedback to the producing agent, re-run agent review when declared, re-prompt).
+- If it is an agent review document: re-review first. Run that step's review gate at round `Round + 1` against the current output, because the user may have addressed the findings manually after the escalation. Count agent rounds from agent review documents only. Only when that round returns `revise` are findings sent to the producing agent (fresh spawn, with the new round's findings), following the normal Review Gate loop.
+- The revision budget (`max_review_rounds`) resets for each `/implement` run. Round numbering continues from the existing `Review:` documents of the same kind (agent review or manual).
+- If there is no `Review:` document (for example, `log_review_documents: false`), escalate asking which reviewed step to revise. The options are the enabled steps that declare `review` or set `manual_review: true`; the recommended default is the first of them after the furthest completed status. A chosen manually gated step runs its manual gate at round 1.
 
 ## Setting Status
 
@@ -214,6 +263,7 @@ When a workflow agent asks a question:
 - If freeform is ambiguous or unsafe, re-prompt with one targeted question plus concise options and recommended default.
 - Freeform overrides must never change workflow order, status-transition semantics, or review-loop semantics.
 - Bound auto-answers by `max_auto_answers_per_step` from settings.
+- The Manual Review Gate prompt is a blocking user interaction outside this policy: it is never auto-answered and is not counted by `max_auto_answers_per_step`.
 
 Critical/high-impact examples:
 
@@ -235,6 +285,8 @@ Stop immediately when any of the following occurs:
 - A review verdict is `escalate`
 - A review requests revision after `max_review_rounds` revisions in this run
 
+There is no new stop condition for manual rounds: a producing agent that returns `failed`, or a blocking question that cannot be resolved, during a manual feedback round stops per the rules above.
+
 Do not continue to subsequent steps after a stop condition.
 
 ## Completion Contract
@@ -246,7 +298,7 @@ A successful orchestrator run includes:
 - Final summary includes `Report Version: v1`
 - Final summary includes `Report Status: Complete|Partial`
 - Partial runs include `Final Stop Reason: <reason>`
-- Final summary includes per-step outcomes and summaries, including review rounds and verdicts for reviewed steps
+- Final summary includes per-step outcomes and summaries, including review rounds and verdicts for reviewed steps, and manual gate rounds and verdicts (approval/feedback) for manually gated steps
 - Final summary includes notable artifacts created by agents
 - A new PM document is created on every run with title `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ`
 - Document content is the full human-readable markdown implementation report

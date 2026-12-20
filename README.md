@@ -170,18 +170,22 @@ workflow:
     - name: ticket
       agent: ticketer
       enabled: true
+      manual_review: false
       status: open
     - name: research
       agent: researcher
       enabled: true            # set false to skip research: an `open` issue goes straight to plan
+      manual_review: false
       status: researched
     - name: plan
       agent: planner            # custom agent: .workbench/workflow/agents/my-planner.body.md
       enabled: true
+      manual_review: false
       status: planned
     - name: execute
       agent: executer
       enabled: true
+      manual_review: false
       status: implemented
       review:
         agent: reviewer
@@ -190,10 +194,12 @@ workflow:
     - name: commit
       agent: committer
       enabled: true
+      manual_review: false
 ```
 
 - `name` and `agent` are required. `agent` names a body file in `.workbench/workflow/agents/`.
 - `enabled` defaults to `true`. Disabled steps are skipped, but their statuses stay valid.
+- `manual_review` defaults to `false`; when `true`, `/implement` pauses after the step (and its review gate, if any) to let you approve or give feedback. Allowed on any step, including `commit`; direct stage commands ignore it; no effect on disabled steps.
 - `status` is set when the step succeeds; `review.status` is set when its review gate succeeds. Every enabled step except the last needs one of them.
 - Statuses must be unique and must not be `needs-revision` or `decomposed`.
 
@@ -211,29 +217,57 @@ workflow:
     - name: ticket
       agent: ticketer
       enabled: true
+      manual_review: false
       status: open
       review: { rubric: ticket }
     - name: research
       agent: researcher
       enabled: true
+      manual_review: false
       status: researched
       review: { rubric: research }   # light check: exists, answers the ticket, file references resolve
     - name: plan
       agent: planner
       enabled: true
+      manual_review: false
       status: planned
       review: { rubric: plan }
     - name: execute
       agent: executer
       enabled: true
+      manual_review: false
       status: implemented
       review: { agent: reviewer, rubric: code, status: reviewed }
     - name: commit
       agent: committer
       enabled: true
+      manual_review: false
 ```
 
 When a review has no `status`, the step's own `status` is set only after the review passes. By default only code is reviewed.
+
+#### Manual review gates
+
+Set `manual_review: true` on a step to pause `/implement` for your approval. It defaults to `false`, so every step runs automatically unless you opt in. It is allowed on any step, including steps without a review gate and the final `commit` step, and has no effect on disabled steps. Direct stage commands (`/ticket`, `/plan`, etc.) ignore `manual_review`. A manual gate never replaces an agent review gate; the order is step agent → agent review gate (when declared) → manual prompt: the gate runs after the agent succeeds, or after the review gate passes when the step declares one.
+
+```yaml
+workflow:
+  steps:
+    - name: ticket
+      agent: ticketer
+      enabled: true
+      status: open
+    - name: plan
+      agent: planner
+      enabled: true
+      manual_review: true    # pause after planning for your approval
+      status: planned
+    # ...
+```
+
+The prompt is a synchronous, blocking interaction inside the `/implement` run: the run stays alive and waits while you either approve the step's final output or give feedback. On approval, `/implement` sets the step's deferred completion status (`review.status` when present, otherwise `status`) and continues with the next enabled step; a step without a status such as `commit` continues or completes the flow without changing status. On feedback, `/implement` sets `status:needs-revision` (when the step has a status), sends your feedback to the agent that produced the step's output, re-runs the step's agent review gate when it declares one, and prompts you again. The manual feedback loop has no cap and repeats until you explicitly approve; `max_review_rounds` still caps agent review rounds only.
+
+When `log_review_documents: true`, each manual round (feedback and approval) is saved as a `Review:` PM document titled `Review: <id> - <step> (manual round N)` with a `Manual Review: yes` header, an `approval` or `feedback` verdict, and your findings, so it is distinguishable from agent review documents. Rerunning `/implement` after `status:needs-revision` re-prompts you for a manually gated step instead of resending old findings to the producing agent. A statusless step such as `commit` can be gated too: no status changes, and feedback goes to the committer.
 
 #### Rubrics
 

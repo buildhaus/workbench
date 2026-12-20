@@ -7,18 +7,22 @@ workflow:
     - name: ticket
       agent: ticketer
       enabled: true
+      manual_review: false
       status: open
     - name: research
       agent: researcher
       enabled: true
+      manual_review: false
       status: researched
     - name: plan
       agent: planner
       enabled: true
+      manual_review: false
       status: planned
     - name: execute
       agent: executer
       enabled: true
+      manual_review: false
       status: implemented
       review:
         agent: reviewer
@@ -27,6 +31,7 @@ workflow:
     - name: commit
       agent: committer
       enabled: true
+      manual_review: false
 orchestrator:
   strategy:
     name: minimum-changes-expandability
