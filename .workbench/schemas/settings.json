@@ -127,7 +127,7 @@
       }
     },
     "workflow": {
-      "description": "Ordered workflow steps run by /implement. When absent, the built-in default flow in .workbench/workflow/skills/implement/SKILL.md applies. Every enabled step except the last must declare `status` (or `review.status`).",
+      "description": "Ordered workflow steps run by /implement. The shipped .workbench/settings.yml includes the default workflow; when the section is absent, the built-in default flow in .workbench/workflow/skills/implement/SKILL.md applies. Every enabled step except the last must declare `status` (or `review.status`).",
       "type": "object",
       "properties": {
         "max_review_rounds": {

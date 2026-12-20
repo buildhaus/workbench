@@ -65,9 +65,33 @@ export function isProjectManagement(value: string): value is ProjectManagement {
   return (PM_BACKENDS as readonly string[]).includes(value)
 }
 
+/** Mirrors the Default Flow block in .workbench/workflow/skills/implement/SKILL.md; workflow.test.ts catches drift. */
+const DEFAULT_WORKFLOW = {
+  max_review_rounds: 2,
+  log_review_documents: true,
+  judge: "none",
+  steps: [
+    { name: "ticket", agent: "ticketer", enabled: true, status: "open" },
+    { name: "research", agent: "researcher", enabled: true, status: "researched" },
+    { name: "plan", agent: "planner", enabled: true, status: "planned" },
+    {
+      name: "execute",
+      agent: "executer",
+      enabled: true,
+      status: "implemented",
+      review: { agent: "reviewer", rubric: "code", status: "reviewed" },
+    },
+    { name: "commit", agent: "committer", enabled: true },
+  ],
+}
+
 /** Merge a backend selection into an existing settings document, preserving every other key and its order. */
 export function serializeSettings(existingYaml: string | null, pm: ProjectManagement): string {
-  return dump({ ...parseSettings(existingYaml), project_management: pm })
+  const existing = parseSettings(existingYaml)
+  if (existing === null) {
+    return dump({ project_management: pm, workflow: DEFAULT_WORKFLOW })
+  }
+  return dump({ ...existing, project_management: pm })
 }
 
 export function writeSettings(pm: ProjectManagement): void {
@@ -76,9 +100,9 @@ export function writeSettings(pm: ProjectManagement): void {
   writeFileSync(path, serializeSettings(existing, pm))
 }
 
-function parseSettings(existingYaml: string | null): Record<string, unknown> {
+function parseSettings(existingYaml: string | null): Record<string, unknown> | null {
   if (!existingYaml || existingYaml.trim() === "") {
-    return {}
+    return null
   }
   const parsed = load(existingYaml)
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
