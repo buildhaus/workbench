@@ -26,4 +26,6 @@ When instructed to load a skill named `X`, read `.workbench/workflow/skills/X/SK
 
 ### Harness Mapping
 
-When canonical instructions say `subagent`, use the Agent tool. Map `agent` → `subagent_type`, `sessionID` → SendMessage with the agent ID, `shell` → Bash, directory `read` → LS, `websearch`/`webfetch` → WebSearch/WebFetch.
+When canonical instructions say `subagent`, use the Agent tool. Map `agent` → `subagent_type`, `sessionID` → SendMessage with the agent ID (not `task_id`), `shell` → Bash, directory `read` → LS, `websearch`/`webfetch` → WebSearch/WebFetch.
+
+Helper sub-agents in the Sub-Agent Dispatch Table are spawned with the Agent tool using the table's `subagent_type`, and their prompt must include the body file path.

@@ -297,7 +297,7 @@ Run it from the repository root: rubrics are read from `.workbench/workflow/rubr
 
 Scoring: each answer is normalised to 0..1 (a `score` answer divided by its highest level, a `noul` answer as its probability), then combined as a weighted mean using the rubric's question weights. The result is `pass` at or above `thresholds.pass`, `revise` at or above `thresholds.revise`, and `escalate` below. Confidence is the weighted mean of each answer's confidence (`|2p - 1|` for `noul`).
 
-The commands are defined in [`.opencode/command/`](.opencode/command/) and can be customised for your own workflow.
+The commands are defined in [`.claude/commands/`](.claude/commands/) and [`.opencode/command/`](.opencode/command/), with shared agent bodies and skills in [`.workbench/workflow/`](.workbench/workflow/), and can be customised for your own workflow.
 
 ## Project Management
 
