@@ -10,7 +10,7 @@ All project management operations use the `gh` CLI exclusively. This skill maps 
 ## Critical Rules
 
 1. **The PM tool is the sole source of truth.** The issue body and its document comments on GitHub are the inputs. Do not read local `thoughts/` files as inputs — they are convenience copies only.
-2. **Never update existing document comments.** Always create new ones for follow-ups. The `<!-- workbench:document:{Type} -->` marker ensures append-only semantics.
+2. **Never update existing document comments.** Always create new ones for follow-ups. The `<!-- workbench:document:{Type} -->` marker ensures append-only semantics. The only exception is `/revert`, which may delete workbench document comments (see [Deleting Documents](#deleting-documents)); no agent may update an existing document comment.
 3. **Preserve non-status labels** when updating issue status. Never remove labels outside the `status:` prefix group.
 4. **Content is literal Markdown.** When creating issue bodies, comments, or document markers, use literal newlines and special characters — do not escape them.
 
@@ -26,6 +26,7 @@ All project management operations use the `gh` CLI exclusively. This skill maps 
 | List documents for an issue | `gh api repos/{owner}/{repo}/issues/{number}/comments` — filter by `<!-- workbench:document:{Type} -->` marker in body |
 | Retrieve a document | `gh api repos/{owner}/{repo}/issues/comments/{comment_id}` — read `.body` field |
 | Create a document | `gh issue comment {number} --repo {owner}/{repo} --body "..."` — body MUST include `<!-- workbench:document:{Type} -->` marker on its own line |
+| Delete a document | `gh api -X DELETE repos/{owner}/{repo}/issues/comments/{comment_id}` — one call per document comment; split documents require one call per part |
 | Create a sub-issue | Two-step: (a) `gh issue create --repo {owner}/{repo} --title "..." --label "..."` → capture number; (b) `gh api repos/{owner}/{repo}/issues/{parent_number}/sub_issues -f sub_issue_id={child_id}` |
 | Set issue dependency | Post paired comments: `<!-- workbench:blocked-by:#{n} -->` on blocked issue, `<!-- workbench:blocks:#{n} -->` on blocking issue. Run cycle detection first. |
 | Create a label | `gh label create "{name}" --repo {owner}/{repo} --color "{hex}" --description "..."` |
@@ -76,6 +77,8 @@ Status-ticket validation failed
 6. Wait for explicit confirmation before continuing if the status is valid-but-not-expected
 7. **Explicitly ignore** the GitHub `state` field (`open`/`closed`) — the status guard inspects only labels.
 
+**Exception for `/revert`**: the valid-but-unexpected status warning (step 5) is satisfied for `/revert` by the explicit revert plan and confirmation. The guard must not block an intentional backward revert.
+
 ### Label Preservation Protocol
 
 When updating the issue status:
@@ -105,6 +108,20 @@ Status-ticket validation failed
 - Keep: `"Improvement"`, `"priority:high"` (non-status labels)
 - Add: `"status:planned"`
 - Command: `gh issue edit 42 --repo o/r --remove-label "status:researched" --add-label "status:planned"`
+
+### Removing Status (original state)
+
+To remove the status entirely (returning the issue to the original state before any workflow step):
+
+1. Fetch current labels and validate the current `status:` state with the same Status Guard model (malformed pre-state stops with the status-validation error and modifies nothing).
+2. Compute `remove_set` = all current labels matching `/^status:/`.
+3. Execute removal for each label in `remove_set`: `gh issue edit {number} --repo {owner}/{repo} --remove-label "{label}"`.
+4. Add no status label and skip Ensure-Label-Exists (nothing is applied). Preserve every non-status label.
+
+**Example**: Issue has labels `["status:researched", "Improvement"]`. Removing status:
+- Remove: `"status:researched"`
+- Keep: `"Improvement"`
+- Command: `gh issue edit 42 --repo o/r --remove-label "status:researched"`
 
 ### Ensure-Label-Exists Protocol
 
@@ -179,6 +196,7 @@ The heading `### {Prefix}: {issue_id} - {topic}` is the human-readable title. Th
 Rules:
 - Never update existing document comments — always create new ones (Rule 2)
 - Follow-up documents use titles like `"### Research: PAP-7019 - Topic (part 2)"`
+- Deletion is performed only by `/revert` per [Deleting Documents](#deleting-documents); normal workflow agents remain append-only
 
 ### Large Document Splitting
 
@@ -196,6 +214,26 @@ All parts share the same `{Type}` but increment `part=N/M`.
 2. Filter for markers matching `<!-- workbench:document:{Type} -->` (for specific type) or `<!-- workbench:document:` (for all)
 3. Retrieve full content: `gh api repos/{owner}/{repo}/issues/comments/{comment_id} --jq '.body'`
 4. For split documents, collect all parts sharing the same `{Type}` and assemble in `part` order
+
+### Deleting Documents
+
+Deletion is the explicit `/revert` exception to the append-only rule. Normal workflow agents never delete or update document comments.
+
+1. List all comments with full bodies and pagination:
+   ```bash
+   gh api repos/{owner}/{repo}/issues/{number}/comments --paginate --jq '.[] | {id: .id, body: .body}'
+   ```
+   A truncated listing (`body[:200]`) cuts off the marker at the end of the body — always read the full body and paginate.
+2. Select only workbench document comments matching `<!-- workbench:document:` (including `part=N/M` split parts). Never select:
+   - human comments
+   - dependency marker comments (`workbench:blocked-by` / `workbench:blocks`)
+   - `Original PRD` documents
+3. Delete each selected comment by its REST numeric `.id`:
+   ```bash
+   gh api -X DELETE repos/{owner}/{repo}/issues/comments/{comment_id}
+   ```
+   Each split part and each `(part N)` follow-up document is a separate comment and needs its own delete call.
+4. Treat a 404 on delete as already deleted and continue.
 
 ## Repo Resolution
 

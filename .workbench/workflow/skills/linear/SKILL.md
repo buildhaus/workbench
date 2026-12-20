@@ -139,6 +139,10 @@ Document identification by title prefix:
 - `"Implementation Report:"` — orchestrator implementation report artifacts
 - `"Review:"` — review documents
 
+### Deleting Documents
+
+Linear document deletion is not supported by this skill: the Tool Mapping has no delete operation and `linear_save_document` only creates or updates documents. Operations that require deleting documents (such as `/revert`) must stop before making any change and report this limitation.
+
 ## Issue References
 
 ### Issue URL

@@ -107,6 +107,9 @@ Each command takes an issue ID as its argument and is best run in a fresh OpenCo
 | `/review {issue-id}` | Reviews the execution against the plan |
 | `/implement {issue-id} [stop-step]` | Orchestrates all remaining workflow steps, optionally bounded to a stop-step |
 | `/commit` | Commits the changes in atomic commits, ready for review |
+| `/revert {issue-id} [state] [owner/repo]` | Rolls an issue back to an earlier status (or the original state when `state` is omitted) |
+
+`/revert` is user-invoked only and never run by `/implement`. Omitting `state` reverts to the original state (no status label and no agent artifacts). It is destructive: it always shows a complete plan and waits for explicit confirmation before deleting PM documents and local `thoughts/` copies, resetting issue commits, and restoring or removing the status label. It is flow-agnostic — steps, statuses and artifacts are derived at run time from the resolved workflow and agent bodies.
 
 ### How it works
 
@@ -118,6 +121,7 @@ Under the hood, each slash command is powered by a dedicated sub-agent:
 - **executer** — powered by `/execute`. Implements phases sequentially, tracks deviations from the plan, and writes execution notes.
 - **reviewer** — powered by `/review`. Validates the implementation against plan specifications and writes review reports.
 - **committer** — powered by `/commit`. Creates atomic git commits with conventional messages and issue trailers.
+- **reverter** — powered by `/revert`. Rolls an issue back to an earlier state by deleting later PM documents and local copies, resetting code, and restoring the status label; derives artifacts from the resolved flow and agent bodies.
 
 `/implement` orchestrates these sub-agents automatically, advancing through the workflow based on the issue's current status label. The orchestrator sets the status labels; stage commands run on their own (for example `/plan`) do not change status.
 
@@ -143,6 +147,11 @@ Under the hood, each slash command is powered by a dedicated sub-agent:
 
 # Orchestrated flow with optional stop-step bound
 /implement PAP-1234 research
+
+# Revert an issue to an earlier state (or to the original state without a state)
+/revert PAP-1234 researched
+/revert 54 reviewed buildhaus/workbench
+/revert 54
 ```
 
 `/implement` accepts an optional stop-step: an enabled step name from the workflow, or `review`.

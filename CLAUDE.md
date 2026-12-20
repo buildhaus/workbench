@@ -16,6 +16,7 @@ When instructed to load a skill named `X`, read `.workbench/workflow/skills/X/SK
 | executer | `claude` | `.workbench/workflow/agents/executer.body.md` |
 | reviewer | `claude` | `.workbench/workflow/agents/reviewer.body.md` |
 | committer | `claude` | `.workbench/workflow/agents/committer.body.md` |
+| reverter | `claude` | `.workbench/workflow/agents/reverter.body.md` |
 | codebase-locator | `Explore` | `.workbench/workflow/agents/codebase-locator.body.md` |
 | codebase-analyzer | `Explore` | `.workbench/workflow/agents/codebase-analyzer.body.md` |
 | codebase-pattern-finder | `Explore` | `.workbench/workflow/agents/codebase-pattern-finder.body.md` |
