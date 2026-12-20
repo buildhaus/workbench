@@ -284,8 +284,11 @@ workflow:
 ```
 
 ```bash
-export TYPESAFE_API_KEY=...   # never put the key in settings.yml
+workbench auth login typesafe   # store the key for this machine
+# or export TYPESAFE_API_KEY=...   # never put the key in settings.yml
 ```
+
+`TYPESAFE_API_KEY`, when non-empty, overrides the stored credential; an empty or whitespace-only value falls back to the stored credential. The key is never stored in `settings.yml`.
 
 With `judge: jev`, each review gate whose rubric has a `jev` block runs:
 

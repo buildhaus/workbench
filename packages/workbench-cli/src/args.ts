@@ -110,6 +110,8 @@ USAGE:
   workbench --org <name> --code-repository <url> [options]
   workbench --tui
   workbench --sync
+  workbench auth login [<service>]
+  workbench auth logout [<service>]
   workbench judge --rubric <name> --state <file> [--state <file>...] [--json]
   workbench --version
   workbench --help
@@ -141,6 +143,7 @@ EXAMPLES:
   workbench --org myorg --code-repository https://github.com/myorg/backend
   workbench --tui
   workbench --sync
+  workbench auth login typesafe
   workbench judge --rubric plan --state plan.md --json
 `)
 }

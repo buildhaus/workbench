@@ -79,7 +79,11 @@ interface Harness {
   stderr: string[]
 }
 
-function harness(response: () => Response, env: Record<string, string | undefined> = { [API_KEY_ENV]: API_KEY }): Harness {
+function harness(
+  response: () => Response,
+  env: Record<string, string | undefined> = { [API_KEY_ENV]: API_KEY },
+  resolveStoredCredential: (serviceName: string) => string | undefined = () => undefined
+): Harness {
   const calls: Harness["calls"] = []
   const stdout: string[] = []
   const stderr: string[] = []
@@ -90,6 +94,7 @@ function harness(response: () => Response, env: Record<string, string | undefine
     deps: {
       env,
       rubricsDir,
+      resolveStoredCredential,
       fetch: async (url, init) => {
         calls.push({ url, init })
         return response()
@@ -239,6 +244,40 @@ describe("runJudgeCommand", () => {
 
     expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.error)
     expect(run.stderr[0]).toContain(API_KEY_ENV)
+    expect(run.stderr[0]).toContain("workbench auth login typesafe")
+    expect(run.calls).toHaveLength(0)
+  })
+
+  test("prefers a non-empty environment variable and skips the stored credential", async () => {
+    let resolverCalls = 0
+    const run = harness(answersResponse(9, 1), { [API_KEY_ENV]: API_KEY }, () => {
+      resolverCalls += 1
+      return "stored-key"
+    })
+
+    expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.pass)
+    const headers = run.calls[0].init.headers as Record<string, string>
+    expect(headers.Authorization).toBe(`Bearer ${API_KEY}`)
+    expect(resolverCalls).toBe(0)
+  })
+
+  test("falls back to the stored credential when the environment variable is empty or whitespace", async () => {
+    for (const envValue of ["", "   "]) {
+      const run = harness(answersResponse(9, 1), { [API_KEY_ENV]: envValue }, () => "stored-key")
+
+      expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.pass)
+      const headers = run.calls[0].init.headers as Record<string, string>
+      expect(headers.Authorization).toBe("Bearer stored-key")
+    }
+  })
+
+  test("returns 1 without calling the API when reading the stored credential fails", async () => {
+    const run = harness(answersResponse(9, 1), {}, () => {
+      throw new Error("credentials file has loose permissions")
+    })
+
+    expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.error)
+    expect(run.stderr[0]).toContain("loose permissions")
     expect(run.calls).toHaveLength(0)
   })
 
@@ -301,5 +340,6 @@ describe("runJudgeCommand", () => {
 
     expect(await runJudgeCommand(["--help"], run.deps)).toBe(0)
     expect(run.stdout[0]).toContain("workbench judge --rubric")
+    expect(run.stdout[0]).toContain("workbench auth login")
   })
 })

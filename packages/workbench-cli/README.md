@@ -85,6 +85,19 @@ These flags work with both `--init` and standalone usage:
 | `--pm <github-issues\|linear>` | Project management backend written to `.workbench/settings.yml` | `github-issues` |
 | `--tui` | Launch interactive TUI mode | `false` |
 
+## Authentication
+
+Store credentials for external services with `workbench auth`:
+
+```bash
+workbench auth login [<service>]    # store a credential
+workbench auth logout [<service>]   # remove a stored credential
+```
+
+Service names are case-insensitive. Available services: `typesafe` (TypeSafe, API key). Omit `<service>` to choose from a numbered list (`login` lists all services; `logout` lists stored services).
+
+The credential is entered with masked input and saved immediately without remote validation. Credentials are stored machine-wide at `~/.config/workbench/credentials.json` (directory `0700`, file `0600`; on Windows `%USERPROFILE%\.config\workbench\credentials.json` with a user-only ACL). Malformed credential files and looser permissions fail with remediation guidance. Environment variables take precedence over stored credentials: a non-empty `TYPESAFE_API_KEY` overrides the stored `typesafe` credential, while an empty or whitespace-only value falls back to it.
+
 ## Sync
 
 Fetches managed workbench files from the source repository and merges them into your local workbench. Sync clones the source, reads the configured `sync.paths`, prompts for confirmation, and auto-commits any changes. This keeps your workbench up to date with upstream improvements without manual file tracking.
@@ -126,6 +139,12 @@ workbench --org myorg --code-repository https://github.com/myorg/backend
 workbench --tui
 # Sync managed files from the source workbench
 workbench --sync
+
+# Store a TypeSafe API key
+workbench auth login typesafe
+
+# Remove a stored credential
+workbench auth logout typesafe
 ```
 
 ## What the setup wizard does
@@ -153,6 +172,8 @@ Afterwards, `.workbench/config.yaml` is written with the selected configuration 
 | `No source.repository found in config` | Config predates sync feature | Re-initialize workbench |
 | `Working tree is not clean` | Uncommitted changes present | Commit or stash changes first |
 | `No sync.paths found in source` | Source workbench doesn't support sync | Contact source maintainer |
+| `Unknown service "X"` | Service name is not in the registry | Use a listed service name such as `typesafe` |
+| `Credentials file ... has overly permissive permissions` | Credential file is accessible to other users | Run `chmod 600 ~/.config/workbench/credentials.json` |
 
 ## Development
 
