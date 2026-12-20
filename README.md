@@ -159,23 +159,29 @@ Input is case-insensitive, normalized to lowercase, and must not be earlier than
 
 ### Configuring the workflow
 
-The step sequence, the agent that runs each step, and the status each step sets come from an optional `workflow` section in [`.workbench/settings.yml`](.workbench/settings.yml). When it is absent, the default flow defined in the [implement skill](.workbench/workflow/skills/implement/SKILL.md) applies (`ticket → research → plan → execute → review → commit`).
+The step sequence, the agent that runs each step, and the status each step sets ship with the default flow in the [`workflow` section of `.workbench/settings.yml`](.workbench/settings.yml) (`ticket → research → plan → execute → review → commit`). Edit the values in place. Deleting the `workflow` section falls back to the built-in Default Flow in the [implement skill](.workbench/workflow/skills/implement/SKILL.md); deleting only part of the section is not merged with the default and fails flow validation.
 
 ```yaml
 workflow:
+  max_review_rounds: 2
+  log_review_documents: true
+  judge: none
   steps:
     - name: ticket
       agent: ticketer
+      enabled: true
       status: open
     - name: research
       agent: researcher
+      enabled: true            # set false to skip research: an `open` issue goes straight to plan
       status: researched
-      enabled: false            # skip research: an `open` issue goes straight to plan
     - name: plan
-      agent: my-planner         # custom agent: .workbench/workflow/agents/my-planner.body.md
+      agent: planner            # custom agent: .workbench/workflow/agents/my-planner.body.md
+      enabled: true
       status: planned
     - name: execute
       agent: executer
+      enabled: true
       status: implemented
       review:
         agent: reviewer
@@ -183,6 +189,7 @@ workflow:
         status: reviewed
     - name: commit
       agent: committer
+      enabled: true
 ```
 
 - `name` and `agent` are required. `agent` names a body file in `.workbench/workflow/agents/`.
@@ -194,29 +201,36 @@ workflow:
 
 A step with `review` gets a review gate. The review agent checks the step's output against the step's `rubric` and returns a verdict: `pass`, `revise` (with findings) or `escalate`. On `revise`, `/implement` sets `status:needs-revision`, sends the findings back to the agent that produced the output, and reviews again. After `max_review_rounds` revisions, or on `escalate`, it stops and asks you, leaving `status:needs-revision` in place. Rerunning `/implement` resumes from the latest `Review:` document.
 
+The shipped workflow already sets `max_review_rounds: 2` and `log_review_documents: true` and gives `execute` a review gate. To review the earlier steps too, add gates to them in place:
+
 ```yaml
 workflow:
-  max_review_rounds: 2          # default 2; revisions allowed per /implement run
-  log_review_documents: true    # default true; saves each round as a `Review:` PM document
+  max_review_rounds: 2          # already set; revisions allowed per /implement run
+  log_review_documents: true    # already set; saves each round as a `Review:` PM document
   steps:
     - name: ticket
       agent: ticketer
+      enabled: true
       status: open
       review: { rubric: ticket }
     - name: research
       agent: researcher
+      enabled: true
       status: researched
       review: { rubric: research }   # light check: exists, answers the ticket, file references resolve
     - name: plan
       agent: planner
+      enabled: true
       status: planned
       review: { rubric: plan }
     - name: execute
       agent: executer
+      enabled: true
       status: implemented
       review: { agent: reviewer, rubric: code, status: reviewed }
     - name: commit
       agent: committer
+      enabled: true
 ```
 
 When a review has no `status`, the step's own `status` is set only after the review passes. By default only code is reviewed.
@@ -227,11 +241,11 @@ Reviews apply a rubric from [`.workbench/workflow/rubrics/`](.workbench/workflow
 
 #### Jev quality gate (optional)
 
-Review verdicts can optionally be gated by [Jev](https://docs.typesafe.ai/introduction), TypeSafe's "System One" model. It is off by default (`judge: none`) and needs nothing extra. To switch it on:
+Review verdicts can optionally be gated by [Jev](https://docs.typesafe.ai/introduction), TypeSafe's "System One" model. The shipped workflow already sets `judge: none`, which keeps it off and needs nothing extra. To switch it on:
 
 ```yaml
 workflow:
-  judge: jev   # none (default) | jev
+  judge: jev   # none (shipped default) | jev
   steps: ...
 ```
 

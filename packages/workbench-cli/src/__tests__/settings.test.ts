@@ -46,6 +46,25 @@ async function readSchema(): Promise<SettingsSchema> {
   return JSON.parse(await Bun.file(SETTINGS_SCHEMA).text()) as SettingsSchema
 }
 
+const EXPECTED_DEFAULT_WORKFLOW = {
+  max_review_rounds: 2,
+  log_review_documents: true,
+  judge: "none",
+  steps: [
+    { name: "ticket", agent: "ticketer", enabled: true, status: "open" },
+    { name: "research", agent: "researcher", enabled: true, status: "researched" },
+    { name: "plan", agent: "planner", enabled: true, status: "planned" },
+    {
+      name: "execute",
+      agent: "executer",
+      enabled: true,
+      status: "implemented",
+      review: { agent: "reviewer", rubric: "code", status: "reviewed" },
+    },
+    { name: "commit", agent: "committer", enabled: true },
+  ],
+}
+
 const EXISTING_SETTINGS = `project_management: linear
 orchestrator:
   strategy:
@@ -65,20 +84,38 @@ future_tooling:
 `
 
 describe("serializeSettings", () => {
-  test("creates a document containing only the backend when none exists", () => {
-    expect(toDocument(serializeSettings(null, "linear"))).toEqual({ project_management: "linear" })
+  test("creates the backend and default workflow when no document exists", () => {
+    expect(toDocument(serializeSettings(null, "linear"))).toEqual({
+      project_management: "linear",
+      workflow: EXPECTED_DEFAULT_WORKFLOW,
+    })
   })
 
   test("treats empty input as an empty document", () => {
     expect(toDocument(serializeSettings("", "github-issues"))).toEqual({
       project_management: "github-issues",
+      workflow: EXPECTED_DEFAULT_WORKFLOW,
     })
   })
 
   test("treats whitespace-only input as an empty document", () => {
     expect(toDocument(serializeSettings("  \n", "github-issues"))).toEqual({
       project_management: "github-issues",
+      workflow: EXPECTED_DEFAULT_WORKFLOW,
     })
+  })
+
+  test("emits project_management then workflow for a new document", () => {
+    expect(Object.keys(toDocument(serializeSettings(null, "linear")))).toEqual([
+      "project_management",
+      "workflow",
+    ])
+  })
+
+  test("does not add a workflow key to an existing document without one", () => {
+    const updated = toDocument(serializeSettings(EXISTING_SETTINGS, "github-issues"))
+
+    expect("workflow" in updated).toBe(false)
   })
 
   test("replaces project_management while preserving every other key", () => {
@@ -129,6 +166,7 @@ describe("settings template fixture", () => {
     const updated = toDocument(serializeSettings(yaml, "linear"))
 
     expect(updated.project_management).toBe("linear")
+    expect(updated.workflow).toEqual(original.workflow)
     expect(updated.orchestrator).toEqual(original.orchestrator)
     expect(updated.sync).toEqual(original.sync)
     expect(Object.keys(updated)).toEqual(Object.keys(original))

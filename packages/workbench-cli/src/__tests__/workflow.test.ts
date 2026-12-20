@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { load } from "js-yaml"
+import { serializeSettings } from "../utils/config.ts"
 import { schemaErrors, type SchemaNode } from "./helpers/schema.ts"
 
 const REPO_ROOT = join(import.meta.dir, "../../../..")
@@ -31,6 +32,16 @@ async function readSchema(): Promise<SchemaNode> {
 
 function settingsWith(workflow: unknown): Record<string, unknown> {
   return { project_management: "github-issues", workflow }
+}
+
+async function readShippedWorkflow(): Promise<Workflow | undefined> {
+  const settings = load(await Bun.file(SETTINGS_FILE).text()) as { workflow?: Workflow }
+  return settings.workflow
+}
+
+function initDefaultWorkflow(): Workflow | undefined {
+  const settings = load(serializeSettings(null, "github-issues")) as { workflow?: Workflow }
+  return settings.workflow
 }
 
 async function readDefaultFlow(): Promise<Workflow> {
@@ -101,6 +112,13 @@ describe("settings schema: workflow", () => {
     expect(schemaErrors(settings, schema)).toEqual([])
   })
 
+  test("the shipped settings workflow satisfies the flow invariants", async () => {
+    const workflow = await readShippedWorkflow()
+
+    expect(workflow).toBeDefined()
+    expect(flowInvariantErrors(workflow as Workflow)).toEqual([])
+  })
+
   test("a full workflow sample has no schema errors", async () => {
     const schema = await readSchema()
 
@@ -135,6 +153,16 @@ describe("settings schema: workflow", () => {
       expect(schemaErrors(settingsWith(workflow), schema).length).toBeGreaterThan(0)
     })
   }
+})
+
+describe("default workflow parity", () => {
+  test("the shipped settings workflow matches the implement skill default flow", async () => {
+    expect(await readShippedWorkflow()).toEqual(await readDefaultFlow())
+  })
+
+  test("the init default workflow matches the implement skill default flow", async () => {
+    expect(initDefaultWorkflow()).toEqual(await readDefaultFlow())
+  })
 })
 
 describe("implement skill default flow", () => {

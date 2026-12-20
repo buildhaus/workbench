@@ -1,4 +1,32 @@
 project_management: github-issues
+workflow:
+  max_review_rounds: 2
+  log_review_documents: true
+  judge: none
+  steps:
+    - name: ticket
+      agent: ticketer
+      enabled: true
+      status: open
+    - name: research
+      agent: researcher
+      enabled: true
+      status: researched
+    - name: plan
+      agent: planner
+      enabled: true
+      status: planned
+    - name: execute
+      agent: executer
+      enabled: true
+      status: implemented
+      review:
+        agent: reviewer
+        rubric: code
+        status: reviewed
+    - name: commit
+      agent: committer
+      enabled: true
 orchestrator:
   strategy:
     name: minimum-changes-expandability
