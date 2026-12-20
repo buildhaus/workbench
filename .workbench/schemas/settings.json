@@ -170,6 +170,11 @@
                 "type": "boolean",
                 "default": true
               },
+              "manual_review": {
+                "description": "When true, /implement pauses after the step (and its review gate, when declared) for user approval or feedback; ignored by direct commands; no effect on disabled steps.",
+                "type": "boolean",
+                "default": false
+              },
               "status": {
                 "description": "Status set on success. Must not be needs-revision or decomposed.",
                 "type": "string",

@@ -62,7 +62,8 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
      - Infer outcome as `success`, `blocked`, or `failed` using the workflow skill run contract.
      - On `success`, set status per the implement skill's Setting Status (re-read labels first; never overwrite `decomposed`).
      - When the current step has a review gate, run it per the implement skill's Review Gate before moving to the next step. Spawn the review agent like any other agent. To return findings, resume the producing agent via `sessionID`, or spawn it fresh.
-     - Record step outcome, artifacts mentioned, questions asked, answers provided, and active runtime where available.
+     - When the current step has a manual gate enabled, after the step's agent (and its review gate, when declared) succeeds, prompt the user synchronously per the implement skill's Manual Review Gate. The prompt is a blocking user interaction, never auto-answered; its approve-or-feedback loop (including sending feedback to the producing agent and re-running the review gate when declared) follows the implement skill.
+     - Record step outcome, artifacts mentioned, questions asked, answers provided, manual gate rounds and verdicts where present, and active runtime where available.
 
 6. **Handle agent questions**
    - Read the agent's freeform output for question indicators.
@@ -74,6 +75,7 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
    - If freeform is ambiguous or unsafe, ask one targeted re-prompt with concise options and a recommended default.
    - Freeform overrides must never alter workflow order or status-transition semantics.
    - Bound auto-answers by `max_auto_answers_per_step` from settings.
+   - Manual gate prompts are not agent questions: they are blocking user interactions, never auto-answered by strategy, and not counted by `max_auto_answers_per_step`.
    - Record every auto-answer and escalation in the run notes for final summary.
 
 7. **Enforce graceful failure**
@@ -103,7 +105,7 @@ You are an orchestration agent for the end-to-end issue workflow. You run the ne
       - Start status and computed entry step
       - Steps attempted in order
       - Outcome per step (`success`/`blocked`/`failed`)
-      - Per-step summary of what happened, questions asked, answers provided, artifacts created, and runtime if known
+      - Per-step summary of what happened, questions asked, answers provided, documents and artifacts created, manual gate rounds and verdicts where present, and runtime if known
       - Workflow outcome: completed or first failure/blocker
     - Create a new PM document on every orchestrator run (use the PM skill's create document operation without `id`):
       - Title: `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ`

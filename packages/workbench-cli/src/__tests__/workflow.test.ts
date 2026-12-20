@@ -17,6 +17,7 @@ interface WorkflowStep {
   name: string
   agent: string
   enabled?: boolean
+  manual_review?: boolean
   status?: string
   review?: { agent?: string; status?: string; rubric?: string }
 }
@@ -87,16 +88,23 @@ const FULL_SAMPLE: Workflow = {
   max_review_rounds: 2,
   log_review_documents: true,
   steps: [
-    { name: "ticket", agent: "ticketer", status: "open", review: { rubric: "ticket" } },
-    { name: "research", agent: "researcher", status: "researched", enabled: false },
-    { name: "plan", agent: "my-planner", status: "planned" },
+    {
+      name: "ticket",
+      agent: "ticketer",
+      status: "open",
+      manual_review: true,
+      review: { rubric: "ticket" },
+    },
+    { name: "research", agent: "researcher", status: "researched", enabled: false, manual_review: false },
+    { name: "plan", agent: "my-planner", status: "planned", manual_review: false },
     {
       name: "execute",
       agent: "executer",
       status: "implemented",
+      manual_review: false,
       review: { agent: "reviewer", rubric: "code", status: "reviewed" },
     },
-    { name: "commit", agent: "committer" },
+    { name: "commit", agent: "committer", manual_review: true },
   ],
 }
 
@@ -132,10 +140,25 @@ describe("settings schema: workflow", () => {
     expect(schemaErrors(settingsWith({ ...FULL_SAMPLE, judge: "jev" }), schema)).toEqual([])
   })
 
+  test("accepts manual_review: true on a step without review and on the final commit step", async () => {
+    const schema = await readSchema()
+    const workflow: Workflow = {
+      steps: [
+        { name: "ticket", agent: "ticketer", manual_review: false, status: "open" },
+        { name: "plan", agent: "planner", manual_review: true, status: "planned" },
+        { name: "commit", agent: "committer", manual_review: true },
+      ],
+    }
+
+    expect(schemaErrors(settingsWith(workflow), schema)).toEqual([])
+    expect(flowInvariantErrors(workflow)).toEqual([])
+  })
+
   const invalidSamples: Array<[string, unknown]> = [
     ["an unknown step key", sampleWithStep({ name: "x", agent: "x", colour: "red" })],
     ["a missing agent", sampleWithStep({ name: "x" })],
     ["a non-boolean enabled", sampleWithStep({ name: "x", agent: "x", enabled: "yes" })],
+    ["a non-boolean manual_review", sampleWithStep({ name: "x", agent: "x", manual_review: "yes" })],
     ["empty steps", { steps: [] }],
     ["a bad status pattern", sampleWithStep({ name: "x", agent: "x", status: "Needs Work" })],
     ["an unknown workflow key", { ...FULL_SAMPLE, colour: "red" }],
@@ -175,6 +198,17 @@ describe("implement skill default flow", () => {
 
   test("satisfies the flow invariants", async () => {
     expect(flowInvariantErrors(await readDefaultFlow())).toEqual([])
+  })
+
+  test("every default step sets manual_review: false explicitly", async () => {
+    const flows = [await readDefaultFlow(), await readShippedWorkflow(), initDefaultWorkflow()]
+
+    for (const flow of flows) {
+      expect(flow).toBeDefined()
+      for (const step of flow!.steps) {
+        expect(step.manual_review).toBe(false)
+      }
+    }
   })
 
   test("pins today's agents and statuses", async () => {
