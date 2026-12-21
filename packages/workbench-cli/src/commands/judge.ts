@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs"
 import { parseArgs } from "node:util"
 import { CliArgsError, isParseArgsError } from "../args.ts"
+import { TYPESAFE_SERVICE } from "../auth/registry.ts"
+import { credentialsPath, getCredential } from "../auth/store.ts"
 import {
   JudgeError,
   loadRubric,
@@ -14,7 +16,7 @@ import {
 /** TypeSafe Jev "System One" API: https://docs.typesafe.ai/api/system-one.md */
 export const JEV_ENDPOINT = "https://api.typesafe.ai/v1/systemone"
 export const JEV_MODEL = "jev-latest"
-export const API_KEY_ENV = "TYPESAFE_API_KEY"
+export const API_KEY_ENV = TYPESAFE_SERVICE.envVar
 export const EXIT_CODES = { pass: 0, revise: 10, escalate: 20, error: 1 } as const
 
 const HTTP_BAD_REQUEST = 400
@@ -67,6 +69,7 @@ export interface JudgeDeps {
   env: Record<string, string | undefined>
   readFile: (path: string) => string
   rubricsDir: string
+  resolveStoredCredential: (serviceName: string) => string | undefined
   log: (message: string) => void
   error: (message: string) => void
 }
@@ -76,6 +79,7 @@ const DEFAULT_DEPS: JudgeDeps = {
   env: process.env,
   readFile: (path) => readFileSync(path, "utf-8"),
   rubricsDir: RUBRICS_DIR,
+  resolveStoredCredential: (serviceName) => getCredential(credentialsPath(), serviceName)?.apiKey,
   log: (message) => console.log(message),
   error: (message) => console.error(message),
 }
@@ -211,16 +215,27 @@ function verdictFor(score: number, thresholds: JevConfig["thresholds"]): Verdict
 }
 
 export async function runJudge(options: JudgeOptions, deps: JudgeDeps = DEFAULT_DEPS): Promise<JudgeResult> {
-  const apiKey = deps.env[API_KEY_ENV]
-  if (!apiKey) {
-    throw new JudgeError(`${API_KEY_ENV} is not set. Export it to use workbench judge; it is never read from settings.yml.`)
-  }
+  const apiKey = resolveApiKey(deps)
 
   const rubric = loadRubric(options.rubric, deps.rubricsDir)
   const jev = requireJev(rubric)
   const states = options.states.map((path) => readState(path, deps))
   const answers = await postToJev(buildJevRequest(jev, states), apiKey, deps)
   return scoreAnswers(jev, answers)
+}
+
+function resolveApiKey(deps: JudgeDeps): string {
+  const envKey = deps.env[API_KEY_ENV]?.trim()
+  if (envKey) {
+    return envKey
+  }
+  const storedKey = deps.resolveStoredCredential(TYPESAFE_SERVICE.name)?.trim()
+  if (storedKey) {
+    return storedKey
+  }
+  throw new JudgeError(
+    `${API_KEY_ENV} is not set and no stored credential was found. Export ${API_KEY_ENV} or run \`workbench auth login ${TYPESAFE_SERVICE.name}\`; the key is never read from settings.yml.`
+  )
 }
 
 function requireJev(rubric: Rubric): JevConfig {
@@ -307,7 +322,11 @@ OPTIONS:
   --help            Display this help message
 
 ENVIRONMENT:
-  ${API_KEY_ENV}  Jev API key (required; never read from settings.yml)
+  ${API_KEY_ENV}  Jev API key (overrides stored credentials; never read from settings.yml)
+
+AUTHENTICATION:
+  When ${API_KEY_ENV} is empty or unset, workbench judge uses the stored TypeSafe credential.
+  Run \`workbench auth login typesafe\` to store a key, or \`workbench auth logout typesafe\` to remove it.
 
 EXIT CODES:
   ${EXIT_CODES.pass} pass, ${EXIT_CODES.revise} revise, ${EXIT_CODES.escalate} escalate, ${EXIT_CODES.error} error

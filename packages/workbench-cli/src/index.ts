@@ -8,13 +8,17 @@ import { executeSync } from "./commands/sync.ts"
 import { CliArgsError, formatArgumentError, parseCliArgs, printHelp, type CliArgs } from "./args.ts"
 import { readPackageVersion } from "./version.ts"
 import { runJudgeCommand } from "./commands/judge.ts"
+import { runAuthCommand } from "./commands/auth.ts"
 import { buildRepoFromUrl } from "./utils/repo.ts"
 import type { Repo } from "./screens/repoSelect.ts"
 import { theme, detectMode } from "./theme"
 
 const JUDGE_COMMAND = "judge"
+const AUTH_COMMAND = "auth"
 
-if (process.argv[2] === JUDGE_COMMAND) {
+if (process.argv[2] === AUTH_COMMAND) {
+  void runAuthCommand(process.argv.slice(3)).then((exitCode) => process.exit(exitCode))
+} else if (process.argv[2] === JUDGE_COMMAND) {
   void runJudgeCommand(process.argv.slice(3)).then((exitCode) => process.exit(exitCode))
 } else {
   runMainCli()

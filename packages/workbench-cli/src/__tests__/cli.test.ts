@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { INTERACTIVE_TTY_ERROR } from "../auth/prompt.ts"
 
 const INDEX_TS = join(import.meta.dir, "..", "index.ts")
 const PACKAGE_VERSION: string = JSON.parse(
@@ -23,6 +24,7 @@ async function runCli(
   const proc = Bun.spawn([process.execPath, INDEX_TS, ...args], {
     cwd,
     env: { ...process.env, ...env },
+    stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
   })
@@ -82,6 +84,13 @@ async function inTempDir(run: (cwd: string) => Promise<void>): Promise<void> {
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }
+}
+
+/** Isolated home directory so credential reads never touch the developer's real config. */
+function isolatedHomeEnv(cwd: string): Record<string, string> {
+  const home = join(cwd, "home")
+  mkdirSync(home, { recursive: true })
+  return { HOME: home, USERPROFILE: home }
 }
 
 describe("invalid --pm value", () => {
@@ -325,6 +334,94 @@ describe("--init --no-tui", () => {
   )
 })
 
+describe("auth", () => {
+  test(
+    "with no subcommand prints help and exits non-zero",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["auth"], isolatedHomeEnv(cwd))
+        expect(result.exitCode).toBe(1)
+        expect(result.stdout).toContain("workbench auth login")
+        expect(result.stdout).toContain("workbench auth logout")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "prints help and exits 0 for auth --help",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["auth", "--help"], isolatedHomeEnv(cwd))
+        expect(result.exitCode).toBe(0)
+        expect(result.stdout).toContain("workbench auth login")
+        expect(result.stdout).toContain("typesafe")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "prints help and exits 0 for auth login --help",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["auth", "login", "--help"], isolatedHomeEnv(cwd))
+        expect(result.exitCode).toBe(0)
+        expect(result.stdout).toContain("workbench auth login")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "prints help and exits 0 for auth logout --help",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["auth", "logout", "--help"], isolatedHomeEnv(cwd))
+        expect(result.exitCode).toBe(0)
+        expect(result.stdout).toContain("workbench auth logout")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "exits 1 for an unknown auth flag with a usage hint",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["auth", "login", "--bogus"], isolatedHomeEnv(cwd))
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toContain("Run `workbench auth --help` for usage.")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "lists auth in top-level help",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["--help"], isolatedHomeEnv(cwd))
+        expect(result.exitCode).toBe(0)
+        expect(result.stdout).toContain("workbench auth login")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "refuses non-TTY login with a clear TTY error",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["auth", "login", "typesafe"], isolatedHomeEnv(cwd))
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toContain(INTERACTIVE_TTY_ERROR)
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
 describe("judge", () => {
   test(
     "exits 1 and names the key when TYPESAFE_API_KEY is missing",
@@ -334,11 +431,25 @@ describe("judge", () => {
         writeFileSync(statePath, "# state\n")
 
         const result = await runCli(cwd, ["judge", "--rubric", "code", "--state", statePath], {
+          ...isolatedHomeEnv(cwd),
           TYPESAFE_API_KEY: "",
         })
 
         expect(result.exitCode).toBe(1)
         expect(result.stderr).toContain("TYPESAFE_API_KEY")
+        expect(result.stderr).toContain("workbench auth login typesafe")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "documents workbench auth login in judge --help",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["judge", "--help"], isolatedHomeEnv(cwd))
+        expect(result.exitCode).toBe(0)
+        expect(result.stdout).toContain("workbench auth login")
       })
     },
     SPAWN_TIMEOUT_MS
