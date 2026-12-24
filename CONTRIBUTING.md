@@ -58,15 +58,39 @@ bun run src/index.ts --help
 
 ## Releases
 
-Releases are tag-driven. Maintainers run one of:
+Release notes are kept in a draft [GitHub release](https://github.com/buildhaus/workbench/releases) that is updated each time a PR merges to `main`. Every merged PR is listed by title.
+
+### How PRs are grouped
+
+A PR's title sets its label, and the label sets its group:
+
+| Title starts with | Label | Group |
+|---|---|---|
+| `feat:`, or Add, Introduce, Implement, Support, Enable | `enhancement` | Features |
+| `fix:`, or Fix, Resolve | `bug` | Fixes |
+| anything else | none | Other |
+
+PRs from this repository are labelled when they open, and PRs from forks when they merge. To correct a group, change the label. An existing `enhancement` or `bug` label is never replaced. If the PR has already merged, the draft picks up the change at the next merge, or when you run the **Release draft** workflow.
+
+### Making a release
+
+Maintainers can release in either of two ways. Both publish to [npm](https://www.npmjs.com/package/@buildhaus/workbench), [JSR](https://jsr.io/@buildhaus/workbench) and GitHub Releases.
+
+**With the release script.** From `packages/workbench-cli`, on an up-to-date `main`:
 
 ```bash
-npm run release:patch   # 0.1.x
-npm run release:minor   # 0.x.0
-npm run release:major   # x.0.0
+./scripts/release.sh patch   # or minor, or major
 ```
 
-This bumps the version, commits, and tags. Pushing the tag triggers the publish workflow, which publishes to both [npm](https://www.npmjs.com/package/@buildhaus/workbench) and [JSR](https://jsr.io/@buildhaus/workbench).
+This bumps the version, commits, tags and pushes. Once npm and JSR have succeeded, the GitHub release is published. Its notes are regenerated, so any edits you made to the draft are lost. If only the `github-release` job fails, choose **Re-run failed jobs**.
+
+**From GitHub.** Use this way if you want to edit the notes. You must be a member of the JSR `buildhaus` scope.
+
+1. Merge a PR that sets the new version in both `packages/workbench-cli/package.json` and `packages/workbench-cli/jsr.json`. Edit the files by hand: the `npm version` scripts also create a tag.
+2. Wait for the draft to show the new version, then edit the notes if you need to. The next merge to `main` overwrites your edits.
+3. Publish the draft without changing its tag. This creates the tag, which starts the npm and JSR publish.
+
+If you publish before the version PR merges, the publish workflow fails and nothing reaches npm or JSR. Delete the release and its tag, then start again.
 
 ## Reporting bugs
 
