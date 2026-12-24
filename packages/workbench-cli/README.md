@@ -12,7 +12,7 @@ Workbench is a mono-repo template for agentic engineering — it gives teams a c
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) installed
+- [Bun](https://bun.sh) installed (1.4.0 or later)
 - [gh CLI](https://cli.github.com) installed and authenticated (`gh auth login`)
 
 ## Installation
@@ -36,7 +36,7 @@ bun run src/index.ts
 ### Interactive (TUI)
 
 ```bash
-workbench --init
+workbench init
 ```
 
 Launches an interactive flow: enter source repository and name, clone the template repo, optionally create a private remote, then optionally run the setup wizard.
@@ -44,13 +44,13 @@ Launches an interactive flow: enter source repository and name, clone the templa
 ### Non-interactive
 
 ```bash
-workbench --init --no-tui --name my-project
+workbench init --no-tui --name my-project
 ```
 
 ### Init + setup in one command
 
 ```bash
-workbench --init --no-tui --name my-project --org myorg --code-repository https://github.com/myorg/api
+workbench init --no-tui --name my-project --org myorg --code-repository https://github.com/myorg/api
 ```
 
 ### Existing repo
@@ -58,32 +58,39 @@ workbench --init --no-tui --name my-project --org myorg --code-repository https:
 If you already have a workbench repo cloned:
 
 ```bash
-workbench --tui
+workbench setup
 ```
+
+`init` and `setup` run their TUI by default and require an interactive terminal. When stdin or stdout is not a TTY they fail with a message naming `--no-tui`; pass `--no-tui` for non-interactive use.
 
 ## Init flags
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `--init` | Initialize a new workbench (clone) | `false` |
 | `--name <name>` | Name for the local folder | `workbench` |
 | `--source <repo>` | Source repository to clone from | `buildhaus/workbench` |
 | `--remote` | Create a private GitHub repo and set as origin | `false` |
-| `--no-tui` | Skip TUI, use defaults or provided values | `false` |
-
-## Setup flags
-
-These flags work with both `--init` and standalone usage:
-
-| Flag | Description | Default |
-|------|-------------|---------|
 | `--org <name>` | GitHub organization name | personal account |
 | `--code-repository <url>` | Code repository URL (can be repeated) | — |
 | `--resource-repository <url>` | Resource repository URL (can be repeated) | — |
 | `--code-branch <name>` | Branch for all code repositories | `main` |
 | `--resource-branch <name>` | Branch for all resource repositories | `main` |
 | `--pm <github-issues\|linear>` | Project management backend written to `.workbench/settings.yml` | `github-issues` |
-| `--tui` | Launch interactive TUI mode | `false` |
+| `--tui`, `--no-tui` | Run interactively; `--no-tui` uses defaults or provided values | `--tui` |
+
+## Setup flags
+
+`workbench setup` configures an existing workbench repository:
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--org <name>` | GitHub organization name (required with `--no-tui`) | — |
+| `--code-repository <url>` | Code repository URL (can be repeated) | — |
+| `--resource-repository <url>` | Resource repository URL (can be repeated) | — |
+| `--code-branch <name>` | Branch for all code repositories | `main` |
+| `--resource-branch <name>` | Branch for all resource repositories | `main` |
+| `--pm <github-issues\|linear>` | Project management backend written to `.workbench/settings.yml` | `github-issues` |
+| `--tui`, `--no-tui` | Run interactively; `--no-tui` requires `--org` and at least one repository | `--tui` |
 
 ## Authentication
 
@@ -102,43 +109,50 @@ The credential is entered with masked input and saved immediately without remote
 
 Fetches managed workbench files from the source repository and merges them into your local workbench. Sync clones the source, reads the configured `sync.paths`, prompts for confirmation, and auto-commits any changes. This keeps your workbench up to date with upstream improvements without manual file tracking.
 
-| Flag | Description | Default |
-|------|-------------|---------|
-| `--sync` | Sync workbench files (`.opencode/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, `.workbench/schemas/`, `.workbench/workflow/`, `README.md`) from the source repository | `false` |
+`workbench sync` syncs workbench files (`.opencode/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, `.workbench/schemas/`, `.workbench/workflow/`, `README.md`) from the source repository.
 
-Sync requires an initialized workbench and a clean working tree. Run `workbench --sync` from your workbench root.
+Sync requires an initialized workbench and a clean working tree. Run `workbench sync` from your workbench root.
+
+## Judge
+
+```bash
+workbench judge --rubric <name> --state <file> [--state <file>...] [--json]
+```
+
+Scores state files against a rubric with TypeSafe Jev. Exit codes: `0` pass, `10` revise, `20` escalate, `1` error, `2` usage error. With `--json` a single result object is printed to stdout; diagnostics and errors go to stderr.
 
 ## Version
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `--version` | Print the package version and exit | — |
+| `--version`, `-v` | Print the package version and exit | — |
 
 ## Examples
 
 ```bash
 # Interactive init
-workbench --init
+workbench init
 
 # Non-interactive init with custom name
-workbench --init --no-tui --name my-project
+workbench init --no-tui --name my-project
 
 # Clone from a custom source
-workbench --init --no-tui --name my-project --source myorg/custom-workbench
+workbench init --no-tui --name my-project --source myorg/custom-workbench
 
 # Create a private remote repository
-workbench --init --no-tui --name my-project --remote --org myorg
+workbench init --no-tui --name my-project --remote --org myorg
 
 # Init + remote + setup in one command
-workbench --init --no-tui --name my-project --remote --org myorg --code-repository https://github.com/myorg/api
+workbench init --no-tui --name my-project --remote --org myorg --code-repository https://github.com/myorg/api
 
 # Standalone setup (existing repo)
-workbench --org myorg --code-repository https://github.com/myorg/backend
+workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend
 
 # Interactive setup (existing repo)
-workbench --tui
+workbench setup
+
 # Sync managed files from the source workbench
-workbench --sync
+workbench sync
 
 # Store a TypeSafe API key
 workbench auth login typesafe
@@ -168,7 +182,7 @@ Afterwards, `.workbench/config.yaml` is written with the selected configuration 
 | `Remote creation failed` | `gh repo create` failed | Check `gh auth login` and org permissions |
 | `gh CLI is not authenticated` | `gh auth` not set up | Run `gh auth login` |
 | `Invalid name "X"` | Bad characters in name | Use only alphanumeric, `-`, `.`, `_` |
-| `No .workbench/config.yaml found` | Workbench not initialized | Run `workbench --init` first |
+| `No .workbench/config.yaml found` | Workbench not initialized | Run `workbench init` first |
 | `No source.repository found in config` | Config predates sync feature | Re-initialize workbench |
 | `Working tree is not clean` | Uncommitted changes present | Commit or stash changes first |
 | `No sync.paths found in source` | Source workbench doesn't support sync | Contact source maintainer |

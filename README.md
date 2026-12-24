@@ -20,7 +20,7 @@ Without standardized workflows, each team member interacts with AI coding agents
 ## Getting Started
 
 ### 1. Prerequisites
-- [Bun](https://bun.sh) installed
+- [Bun](https://bun.sh) installed (1.4.0 or later)
 - [gh CLI](https://cli.github.com) installed and authenticated (`gh auth login`)
 
 ### 2. Install the CLI
@@ -54,7 +54,7 @@ See [packages/workbench-cli/README.md](packages/workbench-cli/README.md) for ful
 > Run the following command in a folder where workbench folder should be created.
 
 ```bash
-workbench --init
+workbench init
 ```
 This launches an interactive flow to fork, clone, and wire up your repositories.
 
@@ -271,7 +271,7 @@ When `log_review_documents: true`, each manual round (feedback and approval) is 
 
 #### Rubrics
 
-Reviews apply a rubric from [`.workbench/workflow/rubrics/`](.workbench/workflow/rubrics/): `ticket`, `research`, `plan` and `code`. Each rubric names its review `target`, lists the reviewer's `checklist`, and can define optional Jev questions with weights and thresholds. Rubrics are workbench-owned and arrive with `workbench --sync`; per-project overrides are not supported yet.
+Reviews apply a rubric from [`.workbench/workflow/rubrics/`](.workbench/workflow/rubrics/): `ticket`, `research`, `plan` and `code`. Each rubric names its review `target`, lists the reviewer's `checklist`, and can define optional Jev questions with weights and thresholds. Rubrics are workbench-owned and arrive with `workbench sync`; per-project overrides are not supported yet.
 
 #### Jev quality gate (optional)
 
@@ -296,7 +296,7 @@ With `judge: jev`, each review gate whose rubric has a `jev` block runs:
 workbench judge --rubric <name> --state <file> [--state <file>...] [--json]
 ```
 
-Run it from the repository root: rubrics are read from `.workbench/workflow/rubrics/` relative to the current directory. The state files are the review report (for code, the report rather than the raw diff) plus, for document rubrics, the reviewed document. The command exits `0` for pass, `10` for revise, `20` for escalate and `1` for an error, and the orchestrator uses that verdict.
+Run it from the repository root: rubrics are read from `.workbench/workflow/rubrics/` relative to the current directory. The state files are the review report (for code, the report rather than the raw diff) plus, for document rubrics, the reviewed document. The command exits `0` for pass, `10` for revise, `20` for escalate, `1` for an error and `2` for a usage error, and the orchestrator uses that verdict.
 
 Scoring: each answer is normalised to 0..1 (a `score` answer divided by its highest level, a `noul` answer as its probability), then combined as a weighted mean using the rubric's question weights. The result is `pass` at or above `thresholds.pass`, `revise` at or above `thresholds.revise`, and `escalate` below. Confidence is the weighted mean of each answer's confidence (`|2p - 1|` for `noul`).
 
@@ -320,15 +320,15 @@ Authentication and setup instructions vary by backend — refer to the relevant 
 
 ## Syncing Your Workbench
 
-The workbench is periodically updated with improvements to slash commands, skills, schemas, and documentation. To fetch the latest managed files from the source repository, run `workbench --sync` from your workbench root:
+The workbench is periodically updated with improvements to slash commands, skills, schemas, and documentation. To fetch the latest managed files from the source repository, run `workbench sync` from your workbench root:
 
 ```bash
-workbench --sync
+workbench sync
 ```
 
 Sync clones the source, applies the configured file paths (`.opencode/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, `.workbench/schemas/`, `.workbench/workflow/`, `README.md`), and auto-commits changes with a chore message. An interactive confirmation prompt lets you review and abort before any files are overwritten.
 
-Sync requires an initialized workbench (created via `workbench --init`) and a clean working tree. Run periodically to stay updated.
+Sync requires an initialized workbench (created via `workbench init`) and a clean working tree. Run periodically to stay updated.
 
 See [packages/workbench-cli/README.md](packages/workbench-cli/README.md) for full flag documentation and troubleshooting.
 
