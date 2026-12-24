@@ -1,0 +1,28 @@
+name: Label PR
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, edited]
+
+jobs:
+  label:
+    # Fork PRs get a read-only token here, so release-draft.yml labels them after merge.
+    # Other edits are ignored so that a label removed by a maintainer stays removed.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'opened' || github.event.changes.title || github.event.changes.base)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Label from the PR title
+        run: .github/scripts/label-pr.sh "$PR_NUMBER"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
