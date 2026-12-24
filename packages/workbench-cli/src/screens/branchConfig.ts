@@ -20,7 +20,7 @@ export function showBranchConfig(
   // Remove any existing screen
   const existing = renderer.root.getRenderable(SCREEN_ID)
   if (existing) {
-    renderer.root.remove(SCREEN_ID)
+    renderer.root.remove(existing)
   }
 
   const container = new BoxRenderable(renderer, {

@@ -1,5 +1,4 @@
-import { parseArgs } from "node:util"
-import { CliArgsError, isParseArgsError } from "../args.ts"
+import { defineCommand, type CrustCommandContext } from "crustjs"
 import { INTERACTIVE_TTY_ERROR, promptSecret, promptSelection, type ServiceChoice } from "../auth/prompt.ts"
 import { findService, listServices, type ServiceDefinition } from "../auth/registry.ts"
 import {
@@ -10,7 +9,6 @@ import {
 } from "../auth/store.ts"
 
 export const EXIT_CODES = { ok: 0, error: 1 } as const
-export const AUTH_ARGUMENT_HINT = "Run `workbench auth --help` for usage."
 
 const LOGIN_SUBCOMMAND = "login"
 const LOGOUT_SUBCOMMAND = "logout"
@@ -20,15 +18,13 @@ const NO_STORED_CREDENTIALS_MESSAGE = "No stored credentials to remove."
 const LOGIN_CANCELLED_MESSAGE = "Login cancelled. No credentials were saved."
 const LOGOUT_CANCELLED_MESSAGE = "Logout cancelled."
 const EMPTY_API_KEY_MESSAGE = "API key cannot be empty."
+const SERVICE_ARG_DESCRIPTION = "Service name (case-insensitive); omit to pick from a list"
+const CREDENTIALS_LOCATION_NOTE =
+  "Credentials are stored in ~/.config/workbench/credentials.json (directory 0700, file 0600)."
+const WINDOWS_CREDENTIALS_NOTE =
+  "On Windows, credentials are stored in %USERPROFILE%\\.config\\workbench\\credentials.json with a user-only ACL."
 
 export type AuthSubcommand = "login" | "logout"
-
-export interface AuthArgs {
-  help: boolean
-  noSubcommand: boolean
-  subcommand?: AuthSubcommand
-  service?: string
-}
 
 export interface AuthDeps {
   credentialsPath: string
@@ -40,75 +36,106 @@ export interface AuthDeps {
   error: (message: string) => void
 }
 
-const defaultLog = (message: string): void => console.log(message)
-const defaultError = (message: string): void => console.error(message)
-
-const DEFAULT_DEPS: AuthDeps = {
-  credentialsPath: credentialsPath(),
-  platform: process.platform,
-  isStdinTTY: () => Boolean(process.stdin.isTTY),
-  promptSecret: (message) => promptSecret(message, process.stdin, process.stdout),
-  selectService: (message, services) => promptSelection(message, services, process.stdin, process.stdout),
-  log: defaultLog,
-  error: defaultError,
+function createDefaultDeps(
+  ctx: Pick<CrustCommandContext, "stdin" | "stdout" | "stderr">,
+  overrides: Partial<AuthDeps>
+): AuthDeps {
+  return {
+    credentialsPath: credentialsPath(),
+    platform: process.platform,
+    isStdinTTY: () => Boolean(ctx.stdin.isTTY),
+    promptSecret: (message) => promptSecret(message, process.stdin, process.stdout),
+    selectService: (message, services) => promptSelection(message, services, process.stdin, process.stdout),
+    log: (message) => ctx.stdout(message),
+    error: (message) => ctx.stderr(message),
+    ...overrides,
+  }
 }
 
-export function parseAuthArgs(argv: string[]): AuthArgs {
-  let parsed
-  try {
-    parsed = parseArgs({
-      options: {
-        help: { type: "boolean", default: false, short: "h" },
-      },
-      args: argv,
-      strict: true,
-      allowPositionals: true,
-    })
-  } catch (error) {
-    if (isParseArgsError(error)) {
-      throw new CliArgsError(error.message)
-    }
-    throw error
-  }
-
-  const [subcommand, ...positionals] = parsed.positionals
-  const help = parsed.values.help as boolean
-  if (subcommand === undefined) {
-    return { help, noSubcommand: !help }
-  }
-  if (subcommand !== LOGIN_SUBCOMMAND && subcommand !== LOGOUT_SUBCOMMAND) {
-    throw new CliArgsError(`Unknown auth subcommand '${subcommand}'`)
-  }
-  if (help) {
-    return { help: true, noSubcommand: false, subcommand }
-  }
-  if (positionals.length > 1) {
-    throw new CliArgsError(`Unexpected argument '${positionals[1]}'`)
-  }
-  return { help: false, noSubcommand: false, subcommand, service: positionals[0] }
+export function createAuthCommands(overrides: Partial<AuthDeps> = {}) {
+  return defineCommand(
+    "auth",
+    {
+      description: "Store credentials for external services",
+      sections: [
+        { title: "SERVICES", body: servicesHelp(), literal: true },
+        {
+          title: "NOTES",
+          body: [
+            "Service names are case-insensitive. Omit <service> to pick from a numbered list.",
+            CREDENTIALS_LOCATION_NOTE,
+            WINDOWS_CREDENTIALS_NOTE,
+          ].join("\n"),
+        },
+      ],
+    },
+    (command) =>
+      command.add(
+        createAuthServiceCommand(
+          LOGIN_SUBCOMMAND,
+          {
+            description: "Store credentials for a service",
+            sections: [
+              {
+                title: "NOTES",
+                body: [
+                  "Service names are case-insensitive. Omit <service> to choose from all available services.",
+                  "The secret is entered with masked input and saved immediately; no remote validation is performed.",
+                  CREDENTIALS_LOCATION_NOTE,
+                ].join("\n"),
+              },
+            ],
+          },
+          runLogin,
+          overrides
+        ),
+        createAuthServiceCommand(
+          LOGOUT_SUBCOMMAND,
+          {
+            description: "Remove stored credentials for a service",
+            sections: [
+              {
+                title: "NOTES",
+                body: [
+                  "Service names are case-insensitive. Omit <service> to choose from currently stored services.",
+                  "If no credentials are stored, nothing is removed.",
+                ].join("\n"),
+              },
+            ],
+          },
+          runLogout,
+          overrides
+        )
+      )
+  )
 }
 
-export async function runAuthCommand(argv: string[], overrides: Partial<AuthDeps> = {}): Promise<number> {
-  const deps: AuthDeps = { ...DEFAULT_DEPS, ...overrides }
-  try {
-    const args = parseAuthArgs(argv)
-    if (args.help) {
-      printSubcommandHelp(args.subcommand, deps.log)
-      return EXIT_CODES.ok
-    }
-    if (args.noSubcommand) {
-      printAuthHelp(deps.log)
-      return EXIT_CODES.error
-    }
-    if (args.subcommand === LOGIN_SUBCOMMAND) {
-      return await runLogin(args.service, deps)
-    }
-    return await runLogout(args.service, deps)
-  } catch (error) {
-    const hint = error instanceof CliArgsError ? `\n${AUTH_ARGUMENT_HINT}` : ""
-    deps.error(`error: ${(error as Error).message}${hint}`)
-    return EXIT_CODES.error
-  }
+function createAuthServiceCommand(
+  name: AuthSubcommand,
+  config: { description: string; sections: Array<{ title: string; body: string }> },
+  run: (serviceName: string | undefined, deps: AuthDeps) => Promise<number>,
+  overrides: Partial<AuthDeps>
+) {
+  return defineCommand(name, config, (command) =>
+    command
+      .args({ name: "service", type: "string", description: SERVICE_ARG_DESCRIPTION })
+      .action(async (ctx) => {
+        const deps = createDefaultDeps(ctx, overrides)
+        const code = await run(ctx.args.service, deps)
+        if (code !== EXIT_CODES.ok) {
+          ctx.exitCode(code)
+        }
+      })
+  )
+}
+
+function servicesHelp(): string {
+  return listServices()
+    .map(
+      (service) =>
+        `  ${service.name} (${service.displayName})  ${service.authKind}; ${service.envVar} overrides stored credentials`
+    )
+    .join("\n")
 }
 
 async function runLogin(serviceName: string | undefined, deps: AuthDeps): Promise<number> {
@@ -192,64 +219,4 @@ function resolveNamedService(name: string): ServiceDefinition {
     throw new Error(`Unknown service "${name}". Available services: ${available}`)
   }
   return service
-}
-
-function printSubcommandHelp(subcommand: AuthSubcommand | undefined, log: (message: string) => void): void {
-  if (subcommand === LOGIN_SUBCOMMAND) {
-    printAuthLoginHelp(log)
-  } else if (subcommand === LOGOUT_SUBCOMMAND) {
-    printAuthLogoutHelp(log)
-  } else {
-    printAuthHelp(log)
-  }
-}
-
-export function printAuthHelp(log: (message: string) => void = defaultLog): void {
-  const services = listServices()
-    .map(
-      (service) =>
-        `  ${service.name} (${service.displayName})  ${service.authKind}; ${service.envVar} overrides stored credentials`
-    )
-    .join("\n")
-  log(`workbench auth - Store credentials for external services
-
-USAGE:
-  workbench auth login [<service>]
-  workbench auth logout [<service>]
-  workbench auth --help
-
-SUBCOMMANDS:
-  login [<service>]   Store credentials for a service
-  logout [<service>]  Remove stored credentials for a service
-
-SERVICES:
-${services}
-
-Service names are case-insensitive. Omit <service> to pick from a numbered list.
-Credentials are stored in ~/.config/workbench/credentials.json (directory 0700, file 0600).
-On Windows, credentials are stored in %USERPROFILE%\\.config\\workbench\\credentials.json with a user-only ACL.
-`)
-}
-
-export function printAuthLoginHelp(log: (message: string) => void = defaultLog): void {
-  log(`workbench auth login - Store credentials for a service
-
-USAGE:
-  workbench auth login [<service>]
-
-Service names are case-insensitive. Omit <service> to choose from all available services.
-The secret is entered with masked input and saved immediately; no remote validation is performed.
-Credentials are stored in ~/.config/workbench/credentials.json (directory 0700, file 0600).
-`)
-}
-
-export function printAuthLogoutHelp(log: (message: string) => void = defaultLog): void {
-  log(`workbench auth logout - Remove stored credentials for a service
-
-USAGE:
-  workbench auth logout [<service>]
-
-Service names are case-insensitive. Omit <service> to choose from currently stored services.
-If no credentials are stored, nothing is removed.
-`)
 }

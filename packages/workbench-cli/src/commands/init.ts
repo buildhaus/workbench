@@ -1,4 +1,5 @@
 import { type CliRenderer, type KeyEvent } from "@opentui/core"
+import type { OutputStream } from "crustjs"
 import { showOrgSelect } from "../screens/orgSelect.ts"
 import { showRepoSelect, type Repo } from "../screens/repoSelect.ts"
 import { showBranchConfig } from "../screens/branchConfig.ts"
@@ -34,6 +35,20 @@ export interface InitResult {
 }
 
 const CONFIG_COMMIT_MESSAGE = "(chore) configure workbench"
+
+export function createInitProgress(io: { stdout: OutputStream }): InitProgress {
+  return {
+    onLine: (line, _isHeader, isCR) => {
+      if (isCR) {
+        io.stdout.write(`\r${line}`)
+      } else {
+        io.stdout(line)
+      }
+    },
+    startThrottle: () => {},
+    stopThrottle: () => {},
+  }
+}
 
 export async function executeInit(
   state: InitState,

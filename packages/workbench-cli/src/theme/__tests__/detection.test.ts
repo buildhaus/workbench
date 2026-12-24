@@ -7,12 +7,14 @@ const mockState = {
   detectOSCSupport: async () => true,
   detectColors: { defaultBackground: "#ffffff" },
   cleanup: () => {},
+  paletteOptions: undefined as unknown,
 }
 
 // vi.mock is hoisted — factory runs before imports resolve
 // but `vi` is imported above so it's in scope when this runs
 vi.mock("@opentui/core", () => ({
-  TerminalPalette: function (stdin: unknown, stdout: unknown) {
+  TerminalPalette: function (options: unknown) {
+    mockState.paletteOptions = options
     return {
       detectOSCSupport: mockState.detectOSCSupport,
       detect: async () => mockState.detectColors,
@@ -64,6 +66,7 @@ describe("terminal detection", () => {
     mockState.detectOSCSupport = async () => true
     mockState.detectColors = { defaultBackground: "#ffffff" }
     mockState.cleanup = () => {}
+    mockState.paletteOptions = undefined
   })
 
   afterEach(() => {
@@ -85,6 +88,11 @@ describe("terminal detection", () => {
       disableTTY()
       const mode = await detectTerminalMode()
       expect(mode).toBe("dark")
+    })
+
+    it("passes stdin and stdout as an options object to TerminalPalette", async () => {
+      await detectTerminalMode()
+      expect(mockState.paletteOptions).toEqual({ stdin: process.stdin, stdout: process.stdout })
     })
   })
 

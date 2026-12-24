@@ -1,6 +1,8 @@
 import { existsSync } from "fs"
+import type { CliRenderer } from "@opentui/core"
+import { defineCommand } from "crustjs"
 import { runCommand } from "../utils/spawn.ts"
-import { createRepo, validateRepoName } from "../utils/gh.ts"
+import { createRepo, getCurrentUserLogin, validateRepoName } from "../utils/gh.ts"
 import { showInitOrgSelect } from "../screens/initOrgSelect.ts"
 import { showInitNameInput } from "../screens/initNameInput.ts"
 import { showInitSetupPrompt } from "../screens/initSetupPrompt.ts"
@@ -9,9 +11,13 @@ import { showSourceInput } from "../screens/initSourceInput.ts"
 import { showRemotePrompt } from "../screens/initRemotePrompt.ts"
 import { showRemoteNameInput } from "../screens/initRemoteNameInput.ts"
 import { writeSourceConfig, type ProjectManagement } from "../utils/config.ts"
-import type { InitProgress } from "./init.ts"
-import type { CliRenderer } from "@opentui/core"
-import type { CliArgs } from "../args.ts"
+import { createInitProgress, executeInit, type InitProgress, type InitState } from "./init.ts"
+import { buildRepoFromUrl } from "../utils/repo.ts"
+import type { Repo } from "../screens/repoSelect.ts"
+import { detectMode } from "../theme"
+import { setupFlags, toSetupOptions, type SetupOptions } from "./flags.ts"
+import type { CommandIO } from "./io.ts"
+import { runWorkbenchTui } from "../tui/session.ts"
 
 export interface InitialiseState {
   name: string
@@ -140,7 +146,7 @@ export async function executeInitialise(
 
   await executeCleanup(progress)
 
-  // Persist source info so --sync knows where to fetch from
+  // Persist source info so `workbench sync` knows where to fetch from
   writeSourceConfig(state.source, "main")
 
   const reinitResult = await executeReinit(progress)
@@ -151,49 +157,213 @@ export async function executeInitialise(
   return result
 }
 
+export interface InitFlowOptions {
+  name: string
+  source: string
+  org?: string
+  pm: ProjectManagement
+}
+
+export interface InitOutcome {
+  success: boolean
+  error?: string
+  deferred: boolean
+}
+
+export function buildSetupRepos(
+  options: Pick<SetupOptions, "codeRepositories" | "resourceRepositories" | "codeBranch" | "resourceBranch">
+): { codeRepos: Repo[]; resourceRepos: Repo[]; branches: Map<string, string> } {
+  const codeRepos: Repo[] = options.codeRepositories.map((url) =>
+    buildRepoFromUrl(url, options.codeBranch)
+  )
+  const resourceRepos: Repo[] = options.resourceRepositories.map((url) =>
+    buildRepoFromUrl(url, options.resourceBranch)
+  )
+  const branches = new Map<string, string>()
+  for (const repo of codeRepos) branches.set(repo.name, options.codeBranch)
+  for (const repo of resourceRepos) branches.set(repo.name, options.resourceBranch)
+  return { codeRepos, resourceRepos, branches }
+}
+
+export interface InitOptions extends SetupOptions {
+  name: string
+  source: string
+  remote: boolean
+}
+
+export async function runNonInteractiveInit(options: InitOptions, io: CommandIO): Promise<number> {
+  const state: InitialiseState = {
+    name: options.name,
+    source: options.source,
+  }
+
+  const validationError = validateInitialiseState(state)
+  if (validationError) {
+    io.stderr(validationError)
+    return 1
+  }
+
+  const progress = createInitProgress(io)
+  const result = await executeInitialise(state, progress)
+  if (!result.success) {
+    io.stderr(result.error || "Initialisation failed")
+    return 1
+  }
+
+  if (options.remote) {
+    const targetOrg = options.org ?? (await getCurrentUserLogin())
+    const remoteResult = await executeCreateRemote(targetOrg, options.name, progress)
+    if (!remoteResult.success) {
+      io.stderr(remoteResult.error || "Remote creation failed")
+      return 1
+    }
+  }
+
+  const hasRepos =
+    options.codeRepositories.length > 0 || options.resourceRepositories.length > 0
+  if (!hasRepos) {
+    if (options.remote) {
+      io.stdout(`\nWorkbench initialised and remote configured in ./${state.name}/`)
+    } else {
+      io.stdout(`\nWorkbench initialised in ./${state.name}/`)
+      io.stdout("To add a remote: git remote add origin <url>")
+    }
+    io.stdout("To set up your workbench, run: workbench setup")
+    return 0
+  }
+
+  const targetOrg = options.org ?? (await getCurrentUserLogin())
+  const { codeRepos, resourceRepos, branches } = buildSetupRepos(options)
+  const setupState: InitState = {
+    selectedOrg: targetOrg,
+    codeRepos,
+    resourceRepos,
+    branches,
+    pm: options.pm,
+  }
+
+  const setupResult = await executeInit(setupState, progress)
+  if (!setupResult.success) {
+    io.stderr(setupResult.error?.message || "Setup failed")
+    return 1
+  }
+
+  return 0
+}
+
+export function createInitCommand() {
+  return defineCommand(
+    "init",
+    {
+      description: "Initialize a new workbench (clone)",
+      examples: [
+        "workbench init",
+        "workbench init --no-tui --name my-project",
+        "workbench init --no-tui --name my-project --source myorg/custom-wb",
+        "workbench init --no-tui --name my-project --pm linear",
+        "workbench init --no-tui --name my-project --remote --org myorg",
+        "workbench init --no-tui --name my-project --remote --org myorg --code-repository https://github.com/myorg/api",
+      ],
+    },
+    (command) =>
+      command
+        .flags({
+          name: {
+            type: "string",
+            default: "workbench",
+            description: "Name for the local folder",
+          },
+          source: {
+            type: "string",
+            default: "buildhaus/workbench",
+            description: "Source repository to clone from",
+          },
+          remote: {
+            type: "boolean",
+            default: false,
+            description: "Create a private GitHub repo and set as origin",
+          },
+          ...setupFlags,
+        })
+        .action(async (ctx) => {
+          const setup = toSetupOptions(ctx.flags)
+          const options: InitOptions = {
+            ...setup,
+            name: ctx.flags.name,
+            source: ctx.flags.source,
+            remote: ctx.flags.remote,
+          }
+          if (!setup.tui) {
+            const exitCode = await runNonInteractiveInit(options, ctx)
+            if (exitCode !== 0) {
+              ctx.exitCode(exitCode)
+            }
+            return
+          }
+          await detectMode()
+          let outcome: InitOutcome | undefined
+          await runWorkbenchTui(
+            (renderer) => {
+              runInitialiseFlow(renderer, options, (result) => {
+                outcome = result
+                renderer.destroy()
+              })
+            },
+            { command: "init", signal: ctx.signal }
+          )
+          if (outcome?.deferred) {
+            ctx.stdout("\nTo set up your workbench later, run: workbench setup")
+          }
+          if (outcome && !outcome.success) {
+            throw new Error(outcome.error ?? "Initialisation failed")
+          }
+        })
+  )
+}
+
 export function runInitialiseFlow(
   renderer: CliRenderer,
-  args: CliArgs,
-  onComplete: () => void
+  options: InitFlowOptions,
+  onDone: (outcome: InitOutcome) => void
 ): void {
   setTimeout(() => {
-    showSourceInput(renderer, args.source, (source) => {
+    showSourceInput(renderer, options.source, (source) => {
       setTimeout(() => {
-        showInitNameInput(renderer, args.name, (name) => {
+        showInitNameInput(renderer, options.name, (name) => {
           const state: InitialiseState = { name, source }
-          void runTuiInitialise(renderer, state, (success) => {
-            if (!success) {
-              onComplete()
+          void runTuiInitialise(renderer, state, (result) => {
+            if (!result.success) {
+              onDone({ success: false, error: result.error, deferred: false })
               return
             }
             setTimeout(() => {
               showRemotePrompt(renderer, (shouldCreateRemote) => {
+                const showSetupPrompt = () => {
+                  showInitSetupPrompt(renderer, (shouldSetup) => {
+                    if (shouldSetup) {
+                      void runTuiSetupAfterInit(
+                        renderer,
+                        (initialized) => {
+                          onDone({
+                            success: initialized,
+                            error: initialized ? undefined : "Setup failed",
+                            deferred: false,
+                          })
+                        },
+                        options.pm
+                      )
+                    } else {
+                      onDone({ success: true, deferred: true })
+                    }
+                  })
+                }
+
                 if (shouldCreateRemote) {
-                  void runTuiRemoteCreation(renderer, args.org, name, () => {
-                    setTimeout(() => {
-                      showInitSetupPrompt(renderer, (shouldSetup) => {
-                        if (shouldSetup) {
-                          void runTuiSetupAfterInit(renderer, onComplete, args.pm)
-                        } else {
-                          console.log("\nTo set up your workbench later, run: workbench --tui")
-                          renderer.destroy()
-                          process.exit(0)
-                        }
-                      })
-                    }, 0)
+                  void runTuiRemoteCreation(renderer, options.org, name, () => {
+                    setTimeout(showSetupPrompt, 0)
                   })
                 } else {
-                  setTimeout(() => {
-                    showInitSetupPrompt(renderer, (shouldSetup) => {
-                      if (shouldSetup) {
-                        void runTuiSetupAfterInit(renderer, onComplete, args.pm)
-                      } else {
-                        console.log("\nTo set up your workbench later, run: workbench --tui")
-                        renderer.destroy()
-                        process.exit(0)
-                      }
-                    })
-                  }, 0)
+                  setTimeout(showSetupPrompt, 0)
                 }
               })
             }, 0)
@@ -207,7 +377,7 @@ export function runInitialiseFlow(
 async function runTuiInitialise(
   renderer: CliRenderer,
   state: InitialiseState,
-  onDone: (success: boolean) => void
+  onDone: (result: InitialiseResult) => void
 ): Promise<void> {
   const { appendLine, startThrottle, stopThrottle, container } = showExecutingScreen(renderer)
   const progress: InitProgress = {
@@ -228,7 +398,7 @@ async function runTuiInitialise(
   const handler = () => {
     renderer.keyInput.off("keypress", handler)
     container.visible = false
-    onDone(result.success)
+    onDone(result)
   }
   renderer.keyInput.on("keypress", handler)
 }
@@ -276,15 +446,9 @@ async function runTuiCreateRemote(
 
 async function runTuiSetupAfterInit(
   renderer: CliRenderer,
-  onComplete: () => void,
+  onComplete: (initialized: boolean) => void,
   pm: ProjectManagement
 ): Promise<void> {
   const { runInitFlow } = await import("./init.ts")
-  runInitFlow(
-    renderer,
-    (_success) => {
-      onComplete()
-    },
-    pm
-  )
+  runInitFlow(renderer, onComplete, pm)
 }

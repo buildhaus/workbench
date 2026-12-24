@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs"
-import { parseArgs } from "node:util"
-import { CliArgsError, isParseArgsError } from "../args.ts"
+import { defineCommand } from "crustjs"
 import { TYPESAFE_SERVICE } from "../auth/registry.ts"
 import { credentialsPath, getCredential } from "../auth/store.ts"
 import {
@@ -17,21 +16,14 @@ import {
 export const JEV_ENDPOINT = "https://api.typesafe.ai/v1/systemone"
 export const JEV_MODEL = "jev-latest"
 export const API_KEY_ENV = TYPESAFE_SERVICE.envVar
-export const EXIT_CODES = { pass: 0, revise: 10, escalate: 20, error: 1 } as const
+export const EXIT_CODES = { pass: 0, revise: 10, escalate: 20, error: 1, usage: 2 } as const
 
 const HTTP_BAD_REQUEST = 400
 const TOKEN_LIMIT_PATTERN = /token/i
 const TOKEN_LIMIT_HINT = "state too large; for code, judge the review report"
-const JUDGE_ARGUMENT_HINT = "Run `workbench judge --help` for usage."
+const RUBRIC_FLAG_DESCRIPTION = `Rubric in ${RUBRICS_DIR}/<name>.yml (must define a jev block). The path is relative to the current directory, so run from the repo root.`
 
 export type Verdict = "pass" | "revise" | "escalate"
-
-export interface JudgeOptions {
-  rubric: string
-  states: string[]
-  json: boolean
-  help: boolean
-}
 
 export interface StateFile {
   path: string
@@ -70,57 +62,67 @@ export interface JudgeDeps {
   readFile: (path: string) => string
   rubricsDir: string
   resolveStoredCredential: (serviceName: string) => string | undefined
-  log: (message: string) => void
-  error: (message: string) => void
 }
 
-const DEFAULT_DEPS: JudgeDeps = {
-  fetch: (url, init) => globalThis.fetch(url, init),
-  env: process.env,
-  readFile: (path) => readFileSync(path, "utf-8"),
-  rubricsDir: RUBRICS_DIR,
-  resolveStoredCredential: (serviceName) => getCredential(credentialsPath(), serviceName)?.apiKey,
-  log: (message) => console.log(message),
-  error: (message) => console.error(message),
+function defaultJudgeDeps(): JudgeDeps {
+  return {
+    fetch: (url, init) => globalThis.fetch(url, init),
+    env: process.env,
+    readFile: (path) => readFileSync(path, "utf-8"),
+    rubricsDir: RUBRICS_DIR,
+    resolveStoredCredential: (serviceName) => getCredential(credentialsPath(), serviceName)?.apiKey,
+  }
 }
 
-export function parseJudgeArgs(argv: string[]): JudgeOptions {
-  let values
-  try {
-    values = parseArgs({
-      options: {
-        rubric: { type: "string" },
-        state: { type: "string", multiple: true, default: [] },
-        json: { type: "boolean", default: false },
-        help: { type: "boolean", default: false, short: "h" },
-      },
-      args: argv,
-      strict: true,
-      allowPositionals: false,
-    }).values
-  } catch (error) {
-    if (isParseArgsError(error)) {
-      throw new CliArgsError(error.message)
-    }
-    throw error
-  }
-
-  const options: JudgeOptions = {
-    rubric: values.rubric ?? "",
-    states: values.state as string[],
-    json: values.json as boolean,
-    help: values.help as boolean,
-  }
-  if (options.help) {
-    return options
-  }
-  if (!options.rubric) {
-    throw new CliArgsError("--rubric <name> is required")
-  }
-  if (options.states.length === 0) {
-    throw new CliArgsError("at least one --state <file> is required")
-  }
-  return options
+export function createJudgeCommand(overrides: Partial<JudgeDeps> = {}) {
+  return defineCommand(
+    "judge",
+    {
+      description: `Score state files against a rubric with TypeSafe Jev. ${RUBRIC_FLAG_DESCRIPTION}`,
+      sections: [
+        {
+          title: "ENVIRONMENT",
+          body: `${API_KEY_ENV}  Jev API key (overrides stored credentials; never read from settings.yml)`,
+        },
+        {
+          title: "AUTHENTICATION",
+          body: [
+            `When ${API_KEY_ENV} is empty or unset, workbench judge uses the stored TypeSafe credential.`,
+            `Run \`workbench auth login typesafe\` to store a key, or \`workbench auth logout typesafe\` to remove it.`,
+          ].join("\n"),
+        },
+        {
+          title: "EXIT CODES",
+          body: `${EXIT_CODES.pass} pass, ${EXIT_CODES.revise} revise, ${EXIT_CODES.escalate} escalate, ${EXIT_CODES.error} error, ${EXIT_CODES.usage} usage error`,
+        },
+      ],
+    },
+    (command) =>
+      command
+        .flags({
+          rubric: {
+            type: "string",
+            required: true,
+            description: RUBRIC_FLAG_DESCRIPTION,
+          },
+          state: {
+            type: "string",
+            multiple: true,
+            required: true,
+            description: "File sent to Jev as state (can be repeated)",
+          },
+        })
+        .action(async (ctx) => {
+          const deps: JudgeDeps = { ...defaultJudgeDeps(), ...overrides }
+          const result = await runJudge(
+            { rubric: ctx.flags.rubric, states: ctx.flags.state },
+            deps
+          )
+          ctx.exitCode(EXIT_CODES[result.verdict])
+          return result
+        })
+        .print((result) => formatResult(result))
+  )
 }
 
 export function buildJevRequest(jev: JevConfig, states: StateFile[]): JevRequest {
@@ -214,7 +216,10 @@ function verdictFor(score: number, thresholds: JevConfig["thresholds"]): Verdict
   return "escalate"
 }
 
-export async function runJudge(options: JudgeOptions, deps: JudgeDeps = DEFAULT_DEPS): Promise<JudgeResult> {
+export async function runJudge(
+  options: { rubric: string; states: readonly string[] },
+  deps: JudgeDeps = defaultJudgeDeps()
+): Promise<JudgeResult> {
   const apiKey = resolveApiKey(deps)
 
   const rubric = loadRubric(options.rubric, deps.rubricsDir)
@@ -306,47 +311,4 @@ function formatResult(result: JudgeResult): string {
     )
   }
   return lines.join("\n")
-}
-
-export function printJudgeHelp(log: (message: string) => void = DEFAULT_DEPS.log): void {
-  log(`workbench judge - Score state files against a rubric with TypeSafe Jev
-
-USAGE:
-  workbench judge --rubric <name> --state <file> [--state <file>...] [--json]
-
-OPTIONS:
-  --rubric <name>   Rubric in ${RUBRICS_DIR}/<name>.yml (must define a jev block).
-                    The path is relative to the current directory, so run from the repo root.
-  --state <file>    File sent to Jev as state (can be repeated)
-  --json            Print the result as JSON
-  --help            Display this help message
-
-ENVIRONMENT:
-  ${API_KEY_ENV}  Jev API key (overrides stored credentials; never read from settings.yml)
-
-AUTHENTICATION:
-  When ${API_KEY_ENV} is empty or unset, workbench judge uses the stored TypeSafe credential.
-  Run \`workbench auth login typesafe\` to store a key, or \`workbench auth logout typesafe\` to remove it.
-
-EXIT CODES:
-  ${EXIT_CODES.pass} pass, ${EXIT_CODES.revise} revise, ${EXIT_CODES.escalate} escalate, ${EXIT_CODES.error} error
-`)
-}
-
-export async function runJudgeCommand(argv: string[], overrides: Partial<JudgeDeps> = {}): Promise<number> {
-  const deps: JudgeDeps = { ...DEFAULT_DEPS, ...overrides }
-  try {
-    const options = parseJudgeArgs(argv)
-    if (options.help) {
-      printJudgeHelp(deps.log)
-      return EXIT_CODES.pass
-    }
-    const result = await runJudge(options, deps)
-    deps.log(options.json ? JSON.stringify(result) : formatResult(result))
-    return EXIT_CODES[result.verdict]
-  } catch (error) {
-    const hint = error instanceof CliArgsError ? `\n${JUDGE_ARGUMENT_HINT}` : ""
-    deps.error(`error: ${(error as Error).message}${hint}`)
-    return EXIT_CODES.error
-  }
 }

@@ -1,0 +1,94 @@
+import { existsSync } from "node:fs"
+import { defineCommand } from "crustjs"
+import { checkAuth, checkRepoRoot } from "../utils/gh.ts"
+import { showMainMenu } from "../screens/mainMenu.ts"
+import { createInitProgress, executeInit, runInitFlow, type InitState } from "./init.ts"
+import { buildSetupRepos } from "./initialise.ts"
+import { setupFlags, toSetupOptions, type SetupOptions } from "./flags.ts"
+import type { CommandIO } from "./io.ts"
+import { detectMode } from "../theme"
+import { runWorkbenchTui } from "../tui/session.ts"
+
+export async function runNonInteractiveSetup(
+  options: SetupOptions,
+  io: CommandIO
+): Promise<number> {
+  if (!options.org) {
+    io.stderr("organization is required (--org)")
+    return 1
+  }
+
+  const hasRepos =
+    options.codeRepositories.length > 0 || options.resourceRepositories.length > 0
+  if (!hasRepos) {
+    io.stderr("at least one repository required")
+    return 1
+  }
+
+  if (existsSync(".workbench/config.yaml")) {
+    io.stderr(".workbench/ already exists")
+    return 1
+  }
+
+  checkAuth()
+
+  const { codeRepos, resourceRepos, branches } = buildSetupRepos(options)
+  const state: InitState = {
+    selectedOrg: options.org,
+    codeRepos,
+    resourceRepos,
+    branches,
+    pm: options.pm,
+  }
+
+  const result = await executeInit(state, createInitProgress(io))
+  if (!result.success) {
+    io.stderr(result.error?.message || "Initialization failed")
+    return 1
+  }
+
+  return 0
+}
+
+export function createSetupCommand() {
+  return defineCommand(
+    "setup",
+    {
+      description: "Set up an existing workbench repository",
+      examples: [
+        "workbench setup",
+        "workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend",
+        "workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm linear",
+      ],
+    },
+    (command) =>
+      command
+        .flags({ ...setupFlags })
+        .action(async (ctx) => {
+          const options = toSetupOptions(ctx.flags)
+          if (!options.tui) {
+            const exitCode = await runNonInteractiveSetup(options, ctx)
+            if (exitCode !== 0) {
+              ctx.exitCode(exitCode)
+            }
+            return
+          }
+          await detectMode()
+          await runWorkbenchTui(
+            (renderer) => {
+              checkAuth()
+              checkRepoRoot()
+              const isInitialized = existsSync(".workbench/config.yaml")
+              const launchMainMenu = (initialized: boolean): void => {
+                showMainMenu(renderer, initialized, {
+                  onInit: () => runInitFlow(renderer, launchMainMenu, options.pm),
+                  onExit: () => renderer.destroy(),
+                })
+              }
+              launchMainMenu(isInitialized)
+            },
+            { command: "setup", signal: ctx.signal }
+          )
+        })
+  )
+}

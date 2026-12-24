@@ -20,18 +20,14 @@ export function checkAuth(): void {
   try {
     execSync("gh auth status", { stdio: "pipe" })
   } catch {
-    console.error("Error: gh CLI is not authenticated. Run `gh auth login` first.")
-    process.exit(1)
+    throw new Error("gh CLI is not authenticated. Run `gh auth login` first.")
   }
 }
 
 export function checkRepoRoot(): void {
   const cwd = process.cwd()
   if (!existsSync(join(cwd, "projects")) || !existsSync(join(cwd, "resources"))) {
-    console.error(
-      "Error: Not a valid workbench repo root (missing projects/ or resources/ directory)."
-    )
-    process.exit(1)
+    throw new Error("Not a valid workbench repo root (missing projects/ or resources/ directory).")
   }
 }
 

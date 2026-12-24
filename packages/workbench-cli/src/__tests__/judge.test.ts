@@ -2,15 +2,14 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { CliArgsError } from "../args.ts"
+import { captureExecute } from "crustjs/testing"
+import { buildApp } from "../app.ts"
 import {
   API_KEY_ENV,
   buildJevRequest,
   EXIT_CODES,
   JEV_ENDPOINT,
   JEV_MODEL,
-  parseJudgeArgs,
-  runJudgeCommand,
   scoreAnswers,
   type JevAnswer,
   type JudgeDeps,
@@ -99,8 +98,6 @@ function harness(
         calls.push({ url, init })
         return response()
       },
-      log: (message) => stdout.push(message),
-      error: (message) => stderr.push(message),
     },
   }
 }
@@ -115,6 +112,13 @@ function answersResponse(score: number, noul: number): () => Response {
 
 function sampleArgs(...extra: string[]): string[] {
   return ["--rubric", "sample", "--state", statePath, ...extra]
+}
+
+async function runJudge(run: Harness, argv: string[]): Promise<number> {
+  const result = await captureExecute(buildApp({ judge: run.deps }), ["judge", ...argv])
+  if (result.stdout) run.stdout.push(result.stdout.trimEnd())
+  if (result.stderr) run.stderr.push(result.stderr.trimEnd())
+  return result.exitCode
 }
 
 describe("loadRubric validation", () => {
@@ -134,24 +138,32 @@ describe("loadRubric validation", () => {
   }
 })
 
-describe("parseJudgeArgs", () => {
-  test("requires --rubric", () => {
-    expect(() => parseJudgeArgs(["--state", "a.md"])).toThrow(CliArgsError)
+describe("judge framework parsing", () => {
+  test("requires --rubric with a usage error", async () => {
+    const run = harness(answersResponse(9, 1))
+    expect(await runJudge(run, ["--state", statePath])).toBe(EXIT_CODES.usage)
+    expect(run.stderr[0]).toContain("--rubric")
   })
 
-  test("requires at least one --state", () => {
-    expect(() => parseJudgeArgs(["--rubric", "plan"])).toThrow(CliArgsError)
+  test("requires at least one --state with a usage error", async () => {
+    const run = harness(answersResponse(9, 1))
+    expect(await runJudge(run, ["--rubric", "sample"])).toBe(EXIT_CODES.usage)
+    expect(run.stderr[0]).toContain("--state")
   })
 
-  test("collects repeated --state flags", () => {
-    expect(parseJudgeArgs(["--rubric", "plan", "--state", "a.md", "--state", "b.md"]).states).toEqual([
-      "a.md",
-      "b.md",
-    ])
+  test("rejects unknown flags with a usage error", async () => {
+    const run = harness(answersResponse(9, 1))
+    expect(await runJudge(run, ["--bogus"])).toBe(EXIT_CODES.usage)
+    expect(run.stderr[0]).toContain("Unknown flag")
   })
 
-  test("rejects unknown flags", () => {
-    expect(() => parseJudgeArgs(["--bogus"])).toThrow(CliArgsError)
+  test("collects repeated --state flags into an array", async () => {
+    const run = harness(answersResponse(9, 1))
+    expect(await runJudge(run, ["--rubric", "sample", "--state", statePath, "--state", statePath])).toBe(
+      EXIT_CODES.pass
+    )
+    const body = JSON.parse(run.calls[0].init.body as string)
+    expect(body.state).toHaveLength(2)
   })
 })
 
@@ -222,27 +234,27 @@ describe("scoreAnswers", () => {
   })
 })
 
-describe("runJudgeCommand", () => {
+describe("judge command via framework", () => {
   test("returns 0 for pass", async () => {
     const run = harness(answersResponse(9, 1))
-    expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.pass)
+    expect(await runJudge(run, sampleArgs())).toBe(EXIT_CODES.pass)
     expect(run.stdout[0]).toContain("verdict: pass")
   })
 
   test("returns 10 for revise", async () => {
     const run = harness(answersResponse(5, 0.5))
-    expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.revise)
+    expect(await runJudge(run, sampleArgs())).toBe(EXIT_CODES.revise)
   })
 
   test("returns 20 for escalate", async () => {
     const run = harness(answersResponse(0, 0))
-    expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.escalate)
+    expect(await runJudge(run, sampleArgs())).toBe(EXIT_CODES.escalate)
   })
 
   test("returns 1 without calling the API when the key is missing", async () => {
     const run = harness(answersResponse(9, 1), {})
 
-    expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.error)
+    expect(await runJudge(run, sampleArgs())).toBe(EXIT_CODES.error)
     expect(run.stderr[0]).toContain(API_KEY_ENV)
     expect(run.stderr[0]).toContain("workbench auth login typesafe")
     expect(run.calls).toHaveLength(0)
@@ -255,7 +267,7 @@ describe("runJudgeCommand", () => {
       return "stored-key"
     })
 
-    expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.pass)
+    expect(await runJudge(run, sampleArgs())).toBe(EXIT_CODES.pass)
     const headers = run.calls[0].init.headers as Record<string, string>
     expect(headers.Authorization).toBe(`Bearer ${API_KEY}`)
     expect(resolverCalls).toBe(0)
@@ -265,7 +277,7 @@ describe("runJudgeCommand", () => {
     for (const envValue of ["", "   "]) {
       const run = harness(answersResponse(9, 1), { [API_KEY_ENV]: envValue }, () => "stored-key")
 
-      expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.pass)
+      expect(await runJudge(run, sampleArgs())).toBe(EXIT_CODES.pass)
       const headers = run.calls[0].init.headers as Record<string, string>
       expect(headers.Authorization).toBe("Bearer stored-key")
     }
@@ -276,7 +288,7 @@ describe("runJudgeCommand", () => {
       throw new Error("credentials file has loose permissions")
     })
 
-    expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.error)
+    expect(await runJudge(run, sampleArgs())).toBe(EXIT_CODES.error)
     expect(run.stderr[0]).toContain("loose permissions")
     expect(run.calls).toHaveLength(0)
   })
@@ -284,14 +296,14 @@ describe("runJudgeCommand", () => {
   test("returns 1 for a rubric without a jev block", async () => {
     const run = harness(answersResponse(9, 1))
 
-    expect(await runJudgeCommand(["--rubric", "plain", "--state", statePath], run.deps)).toBe(EXIT_CODES.error)
+    expect(await runJudge(run, ["--rubric", "plain", "--state", statePath])).toBe(EXIT_CODES.error)
     expect(run.stderr[0]).toContain("no jev block")
   })
 
   test("returns 1 for an unreadable state file", async () => {
     const run = harness(answersResponse(9, 1))
 
-    expect(await runJudgeCommand(["--rubric", "sample", "--state", join(workDir, "missing.md")], run.deps)).toBe(
+    expect(await runJudge(run, ["--rubric", "sample", "--state", join(workDir, "missing.md")])).toBe(
       EXIT_CODES.error
     )
     expect(run.calls).toHaveLength(0)
@@ -300,7 +312,7 @@ describe("runJudgeCommand", () => {
   test("returns 1 for HTTP 401", async () => {
     const run = harness(() => Response.json({ detail: "Invalid API key" }, { status: 401 }))
 
-    expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.error)
+    expect(await runJudge(run, sampleArgs())).toBe(EXIT_CODES.error)
     expect(run.stderr[0]).toContain("HTTP 401")
     expect(run.stderr[0]).toContain("Invalid API key")
   })
@@ -308,21 +320,21 @@ describe("runJudgeCommand", () => {
   test("adds a hint for a 400 token limit error", async () => {
     const run = harness(() => Response.json({ detail: "max_tokens_exceeded" }, { status: 400 }))
 
-    expect(await runJudgeCommand(sampleArgs(), run.deps)).toBe(EXIT_CODES.error)
+    expect(await runJudge(run, sampleArgs())).toBe(EXIT_CODES.error)
     expect(run.stderr[0]).toContain("judge the review report")
   })
 
   test("prints JSON with --json", async () => {
     const run = harness(answersResponse(9, 1))
 
-    await runJudgeCommand(sampleArgs("--json"), run.deps)
+    await runJudge(run, sampleArgs("--json"))
     expect(Object.keys(JSON.parse(run.stdout[0]))).toEqual(["verdict", "score", "confidence", "answers"])
   })
 
   test("sends the key, endpoint, model, questions and state contents", async () => {
     const run = harness(answersResponse(9, 1))
 
-    await runJudgeCommand(sampleArgs(), run.deps)
+    await runJudge(run, sampleArgs())
     const [call] = run.calls
     const headers = call.init.headers as Record<string, string>
     const body = JSON.parse(call.init.body as string)
@@ -338,8 +350,9 @@ describe("runJudgeCommand", () => {
   test("prints usage and returns 0 for --help", async () => {
     const run = harness(answersResponse(9, 1))
 
-    expect(await runJudgeCommand(["--help"], run.deps)).toBe(0)
-    expect(run.stdout[0]).toContain("workbench judge --rubric")
+    expect(await runJudge(run, ["--help"])).toBe(0)
+    expect(run.stdout[0]).toContain("workbench judge")
+    expect(run.stdout[0]).toContain("--rubric")
     expect(run.stdout[0]).toContain("workbench auth login")
   })
 })

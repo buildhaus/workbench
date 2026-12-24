@@ -23,7 +23,7 @@ export function showMainMenu(
   const existing = renderer.root.getRenderable(SCREEN_ID)
   if (existing) {
     existing.visible = false
-    renderer.root.remove(SCREEN_ID)
+    renderer.root.remove(existing)
   }
 
   const container = new BoxRenderable(renderer, {
@@ -106,6 +106,6 @@ function showAlreadyInitializedMessage(renderer: CliRenderer, container: BoxRend
   container.add(msg)
 
   setTimeout(() => {
-    container.remove(msgId)
+    container.remove(msg)
   }, 2000)
 }
