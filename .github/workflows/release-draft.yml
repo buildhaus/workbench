@@ -1,0 +1,67 @@
+name: Release draft
+
+on:
+  push:
+    branches:
+      - main
+  # Refreshes the draft on demand. publish.yml also starts this after each release.
+  workflow_dispatch:
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    # Shared with publish.yml: a draft update that overlaps a release could turn it back into a draft.
+    concurrency:
+      group: github-release
+      queue: max
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main  # queued runs must draft the latest main, not the commit that queued them
+          fetch-depth: 0  # the previous version comes from the tags
+
+      - name: Label the merged PR if it came from a fork
+        if: github.event_name == 'push'
+        run: |
+          fork_prs=$(gh api "repos/{owner}/{repo}/commits/$GITHUB_SHA/pulls" \
+            --jq '.[] | select(.merged_at and .head.repo.full_name != .base.repo.full_name) | .number')
+          for pr_number in $fork_prs; do
+            .github/scripts/label-pr.sh "$pr_number"
+          done
+
+      - name: Resolve the versions
+        id: versions
+        run: |
+          head=$(git rev-parse HEAD)
+          previous_tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          if [[ "$(git rev-parse "$previous_tag^{commit}")" == "$head" ]]; then
+            echo "main is already released as $previous_tag, so there is nothing to draft."
+            exit 0
+          fi
+
+          # Until the version is bumped, show the next patch as a placeholder.
+          next_version=$(jq -r .version packages/workbench-cli/package.json)
+          if git rev-parse --verify --quiet "refs/tags/v$next_version" > /dev/null; then
+            IFS=. read -r major minor patch <<< "$next_version"
+            next_version="$major.$minor.$((patch + 1))"
+          fi
+
+          {
+            echo "head=$head"
+            echo "previous_tag=$previous_tag"
+            echo "next_version=$next_version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Update the draft release
+        if: steps.versions.outputs.next_version
+        uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7  # v8.0.0
+        with:
+          from: ${{ steps.versions.outputs.previous_tag }}
+          version: ${{ steps.versions.outputs.next_version }}
+          commitish: ${{ steps.versions.outputs.head }}

@@ -11,7 +11,7 @@ fi
 echo "This will:"
 echo "  1. Bump the $RELEASE_TYPE version number"
 echo "  2. Push main with the newly created tag to origin"
-echo "  3. Trigger a release action"
+echo "  3. Publish to npm and JSR, then publish the GitHub release"
 echo ""
 read -r -p "Do you want to continue? [y/N] " confirm
 
