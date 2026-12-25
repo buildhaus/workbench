@@ -14,7 +14,7 @@ If `Instructions` is not supplied (for example, when called directly via `/docum
 
 ## Steps
 
-1. Load the workbench-context skill for pathway detection and PM configuration (`skill({ id: 'workbench-context' })`), then load the configured PM skill.
+1. Complete startup bootstrapping.
 2. Retrieve the issue using the provided issue ID, including its description and labels.
 3. Fetch all documents linked to the issue by retrieving the issue's document list and each document's full content. Use the latest `Ticket:` document as the ticket content, the latest `Research:`, `Plan:` and `Execution Notes:` documents as context, and the issue description as original context. Do not read local `thoughts/` files as inputs.
 4. If an instructions path is configured, read that file. If it is configured but cannot be read, stop and report `failed` naming the path.
