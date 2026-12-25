@@ -192,15 +192,12 @@ Source lives in `src/`. The entry point is `src/index.ts`.
 
 ## Releases
 
-Releases are tag-driven and publish to both npm and JSR automatically. Maintainers run:
+Maintainers can release in two ways. Both publish to npm, JSR and [GitHub Releases](https://github.com/buildhaus/workbench/releases), which has the version history:
 
-```bash
-npm run release:patch   # 0.1.x
-npm run release:minor   # 0.x.0
-npm run release:major   # x.0.0
-```
+- **Release script:** run `./scripts/release.sh patch` (or `minor`, or `major`).
+- **GitHub:** merge a PR that sets the new version in `package.json` and `jsr.json`, then publish the draft release.
 
-See [GitHub Releases](https://github.com/buildhaus/workbench/releases) for the version history.
+Release notes are grouped by PR label, which is set from the PR title. See [CONTRIBUTING.md](../../CONTRIBUTING.md#releases) for the full steps.
 
 ## Contributing
 

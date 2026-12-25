@@ -1,0 +1,12 @@
+change-template: '- $CHANGE_TITLE ($CHANGE_REFERENCE)'
+change-title-escapes: '\<*_&@'
+categories:
+  - title: Features
+    exclusive: true
+    when:
+      label: enhancement
+  - title: Fixes
+    when:
+      label: bug
+  - title: Other
+template: '$CHANGES'

@@ -58,15 +58,49 @@ bun run src/index.ts --help
 
 ## Releases
 
-Releases are tag-driven. Maintainers run one of:
+Release notes are kept in a draft [GitHub release](https://github.com/buildhaus/workbench/releases) that is updated each time a PR merges to `main`. Every merged PR is listed by title.
+
+### How PRs are grouped
+
+A PR's title sets its label, and the label sets its group:
+
+| Title starts with | Label | Group |
+|---|---|---|
+| `feat:`, or Add, Introduce, Implement, Support, Enable, Ship, Enhance, Improve, Automate, Create, Allow | `enhancement` | Features |
+| `fix:`, or Fix, Resolve, Correct, Prevent, Restore, Harden | `bug` | Fixes |
+| anything else | none | Other |
+
+PRs from this repository are labelled when they open, and PRs from forks when they merge. To correct a group, change the label. An existing `enhancement` or `bug` label is never replaced. If you change a PR's title after it has been labelled, the label doesn't change, so update it by hand if the group is now wrong. If the PR has already merged, the draft picks up the change at the next merge, or when you run the **Release draft** workflow.
+
+### Making a release
+
+Maintainers can release in either of two ways. Both publish to [npm](https://www.npmjs.com/package/@buildhaus/workbench), [JSR](https://jsr.io/@buildhaus/workbench) and GitHub Releases. The draft is called `vNext` until the version bump merges, and must not be published under that name.
+
+**With the release script.** From `packages/workbench-cli`, on an up-to-date `main`:
 
 ```bash
-npm run release:patch   # 0.1.x
-npm run release:minor   # 0.x.0
-npm run release:major   # x.0.0
+./scripts/release.sh patch   # or minor, or major
 ```
 
-This bumps the version, commits, and tags. Pushing the tag triggers the publish workflow, which publishes to both [npm](https://www.npmjs.com/package/@buildhaus/workbench) and [JSR](https://jsr.io/@buildhaus/workbench).
+This bumps the version, commits, tags and pushes. Once npm and JSR have succeeded, the GitHub release is published. Its notes are regenerated, so any edits you made to the draft are lost.
+
+**From GitHub.** Use this way if you want to edit the notes. You must be a member of the JSR `buildhaus` scope.
+
+1. Merge a PR that sets the new version in both `packages/workbench-cli/package.json` and `packages/workbench-cli/jsr.json`. Edit the files by hand: the `npm version` scripts also create a tag.
+2. Wait for the draft to change from `vNext` to the new version, then edit the notes if you need to. The next merge to `main` overwrites your edits.
+3. Publish the draft without changing its tag. This creates the tag, which starts the npm and JSR publish.
+
+If you publish before the version PR merges, the publish workflow fails and nothing reaches npm or JSR. Delete the release and its tag, then start again.
+
+### If a release fails
+
+1. **Only the `github-release` job failed.** Choose **Re-run failed jobs**.
+2. **It failed before npm accepted the version.**
+   - If the GitHub release is already public, delete it.
+   - Delete the tag on GitHub and locally: `git push origin --delete v<version>` and `git tag -d v<version>`. A leftover local tag would be pushed again by `release.sh`, which uses `--tags`.
+   - Merge the fix, then tag the updated `main` with the same version and push only that tag: `git tag v<version> && git push origin v<version>`.
+   - Don't run `release.sh` again for this version, because it bumps the version.
+3. **npm accepted the version, but JSR failed.** Keep the tag, because npm won't accept the same version twice. **Re-run failed jobs** won't work either, because it repeats the npm step. From the tagged commit, in `packages/workbench-cli`, run `bunx jsr publish --allow-slow-types`. Then, if the GitHub release isn't public yet, set the draft's tag and name to that version and publish it.
 
 ## Reporting bugs
 
