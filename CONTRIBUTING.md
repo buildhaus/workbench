@@ -48,6 +48,19 @@ bun run src/index.ts --help
 ./dist/index.js --help
 ```
 
+## Documentation site
+
+The user documentation lives in `docs/`, a self-contained [Astro Starlight](https://starlight.astro.build) site with its own dependencies and lockfile. Building it needs Node 22.23.4 or later (the CLI itself uses Bun). Contributor documentation stays in `CONTRIBUTING.md`, not on the site.
+
+```bash
+cd docs
+npm install
+npm run dev    # local preview with hot reload
+npm run build  # production build; also checks internal links
+```
+
+The site builds under the `/workbench` base path and is deployed to GitHub Pages by `.github/workflows/docs.yml`. A pull request that touches `docs/` runs the build and the internal link check, and a broken internal link fails the check.
+
 ## Submitting a pull request
 
 1. Fork the repo and create a branch from `main`.
