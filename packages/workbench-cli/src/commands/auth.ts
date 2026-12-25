@@ -1,4 +1,4 @@
-import { defineCommand, type CrustCommandContext } from "crustjs"
+import { CrustError, defineCommand, type CrustCommandContext } from "crustjs"
 import { INTERACTIVE_TTY_ERROR, promptSecret, promptSelection, type ServiceChoice } from "../auth/prompt.ts"
 import { findService, listServices, type ServiceDefinition } from "../auth/registry.ts"
 import {
@@ -216,7 +216,7 @@ function resolveNamedService(name: string): ServiceDefinition {
     const available = listServices()
       .map((candidate) => `${candidate.displayName} (${candidate.name})`)
       .join(", ")
-    throw new Error(`Unknown service "${name}". Available services: ${available}`)
+    throw new CrustError("VALIDATION", `Unknown service "${name}". Available services: ${available}`)
   }
   return service
 }

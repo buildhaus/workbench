@@ -18,13 +18,14 @@ export async function runNonInteractiveSetup(
   io: CommandIO
 ): Promise<number> {
   if (!options.org) {
-    io.stderr("organization is required (--org)")
-    return 1
+    throw new CrustError("VALIDATION", "organization is required (--org)")
   }
 
   if (!hasRepositories(options)) {
-    io.stderr("at least one repository required")
-    return 1
+    throw new CrustError(
+      "VALIDATION",
+      "at least one repository required (--code-repository or --resource-repository)"
+    )
   }
 
   if (existsSync(".workbench/config.yaml")) {

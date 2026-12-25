@@ -221,7 +221,7 @@ describe("auth login", () => {
 
   test("errors for unknown services and lists available ones", async () => {
     await withHarness(async (h) => {
-      expect(await runAuth(h, ["login", "mystery"])).toBe(EXIT_CODES.error)
+      expect(await runAuth(h, ["login", "mystery"])).toBe(2)
       expect(h.stderr.join("\n")).toContain("Unknown service")
       expect(h.stderr.join("\n")).toContain("TypeSafe (typesafe)")
       expect(h.control.promptCalls).toBe(0)
@@ -295,7 +295,7 @@ describe("auth logout", () => {
 
   test("errors for unknown services and lists available ones", async () => {
     await withHarness(async (h) => {
-      expect(await runAuth(h, ["logout", "mystery"])).toBe(EXIT_CODES.error)
+      expect(await runAuth(h, ["logout", "mystery"])).toBe(2)
       expect(h.stderr.join("\n")).toContain("TypeSafe (typesafe)")
     })
   })

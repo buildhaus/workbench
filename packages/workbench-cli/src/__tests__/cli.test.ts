@@ -406,7 +406,7 @@ describe("setup --no-tui", () => {
           "--code-repository",
           "https://example.invalid/x",
         ])
-        expect(result.exitCode).toBe(1)
+        expect(result.exitCode).toBe(2)
         expect(result.stderr).toContain("organization is required (--org)")
         expect(readdirSync(cwd)).toEqual([])
       })
@@ -419,8 +419,10 @@ describe("setup --no-tui", () => {
     async () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["setup", "--no-tui", "--org", "probe"])
-        expect(result.exitCode).toBe(1)
-        expect(result.stderr).toContain("at least one repository required")
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain(
+          "at least one repository required (--code-repository or --resource-repository)"
+        )
         expect(readdirSync(cwd)).toEqual([])
       })
     },
