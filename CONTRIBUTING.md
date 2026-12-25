@@ -82,7 +82,7 @@ Maintainers can release in either of two ways. Both publish to [npm](https://www
 ./scripts/release.sh patch   # or minor, or major
 ```
 
-This bumps the version, commits, tags and pushes. Once npm and JSR have succeeded, the GitHub release is published. Its notes are regenerated, so any edits you made to the draft are lost. If only the `github-release` job fails, choose **Re-run failed jobs**.
+This bumps the version, commits, tags and pushes. Once npm and JSR have succeeded, the GitHub release is published. Its notes are regenerated, so any edits you made to the draft are lost.
 
 **From GitHub.** Use this way if you want to edit the notes. You must be a member of the JSR `buildhaus` scope.
 
@@ -91,6 +91,16 @@ This bumps the version, commits, tags and pushes. Once npm and JSR have succeede
 3. Publish the draft without changing its tag. This creates the tag, which starts the npm and JSR publish.
 
 If you publish before the version PR merges, the publish workflow fails and nothing reaches npm or JSR. Delete the release and its tag, then start again.
+
+### If a release fails
+
+1. **Only the `github-release` job failed.** Choose **Re-run failed jobs**.
+2. **It failed before npm accepted the version.**
+   - If the GitHub release is already public, delete it.
+   - Delete the tag on GitHub and locally: `git push origin --delete v<version>` and `git tag -d v<version>`. A leftover local tag would be pushed again by `release.sh`, which uses `--tags`.
+   - Merge the fix, then tag the updated `main` with the same version and push only that tag: `git tag v<version> && git push origin v<version>`.
+   - Don't run `release.sh` again for this version, because it bumps the version.
+3. **npm accepted the version, but JSR failed.** Keep the tag, because npm won't accept the same version twice. **Re-run failed jobs** won't work either, because it repeats the npm step. From the tagged commit, in `packages/workbench-cli`, run `bunx jsr publish --allow-slow-types`. Then, if the GitHub release isn't public yet, set the draft's tag and name to that version and publish it.
 
 ## Reporting bugs
 
