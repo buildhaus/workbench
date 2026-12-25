@@ -4,8 +4,8 @@ import { loadRubric } from "../utils/rubric.ts"
 
 const REPO_ROOT = join(import.meta.dir, "../../../..")
 const RUBRICS_DIR = join(REPO_ROOT, ".workbench/workflow/rubrics")
-const SHIPPED_RUBRICS = ["ticket", "research", "plan", "code"]
-const TARGETS = ["Ticket", "Research", "Plan", "code"]
+const SHIPPED_RUBRICS = ["ticket", "research", "plan", "code", "docs"]
+const TARGETS = ["Ticket", "Research", "Plan", "code", "docs"]
 const SCORE_LEVELS = 10
 
 function uniqueIds(items: Array<{ id: string }>): boolean {

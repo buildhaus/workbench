@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { load } from "js-yaml"
 import {
+  DOCUMENTATION_STEP_AGENT,
   isProjectManagement,
   PM_BACKENDS,
+  removeDocumentationStep,
   serializeSettings,
   type ProjectManagement,
 } from "../utils/config.ts"
@@ -158,6 +160,169 @@ describe("serializeSettings", () => {
 
   test("throws on a non-mapping document", () => {
     expect(() => serializeSettings("- linear", "linear")).toThrow("expected a YAML mapping")
+  })
+})
+
+const SETTINGS_WITH_DOCUMENTATION_STEP = `project_management: github-issues
+orchestrator:
+  escalation:
+    escalate_on_blocking: true
+workflow:
+  max_review_rounds: 2
+  steps:
+  - name: ticket
+    agent: ticketer
+    enabled: true
+    manual_review: false
+    status: open
+  - name: execute
+    agent: executer
+    enabled: true
+    manual_review: false
+    condition: the issue requires code, configuration, workflow or script changes, not documentation only
+    status: implemented
+    review:
+      agent: reviewer
+      rubric: code
+      status: reviewed
+  - name: document
+    agent: documenter
+    enabled: true
+    manual_review: false
+    instructions: docs/documentation-instructions.md
+    status: documented
+    review:
+      agent: reviewer
+      rubric: docs
+      status: docs-reviewed
+  - name: commit
+    agent: committer
+    enabled: true
+    manual_review: false
+`
+
+describe("removeDocumentationStep", () => {
+  test("removes the documenter step and the execute condition, preserving step order and other keys", () => {
+    const original = toDocument(SETTINGS_WITH_DOCUMENTATION_STEP)
+    const updated = toDocument(removeDocumentationStep(SETTINGS_WITH_DOCUMENTATION_STEP))
+    const originalSteps = (original.workflow as {
+      steps: Array<{ name: string; agent: string; condition?: string }>
+    }).steps
+    const updatedSteps = (updated.workflow as {
+      steps: Array<{ name: string; agent: string; condition?: string }>
+    }).steps
+
+    expect(updated.project_management).toBe(original.project_management)
+    expect(updated.orchestrator).toEqual(original.orchestrator)
+    expect(updatedSteps.map((step) => step.name)).toEqual(["ticket", "execute", "commit"])
+    expect(updatedSteps.some((step) => step.agent === DOCUMENTATION_STEP_AGENT)).toBe(false)
+    expect(updatedSteps.find((step) => step.name === "execute")?.condition).toBeUndefined()
+    const expectedSteps = originalSteps
+      .filter((step) => step.name !== "document")
+      .map((step) => {
+        if (step.name !== "execute") {
+          return step
+        }
+        const { condition: _condition, ...rest } = step
+        return rest
+      })
+    expect(updatedSteps).toEqual(expectedSteps)
+    expect(Object.keys(updated)).toEqual(Object.keys(original))
+  })
+
+  test("removes the execute condition even when the documenter step is absent", () => {
+    const withoutDocumenter = `project_management: github-issues
+workflow:
+  steps:
+  - name: execute
+    agent: executer
+    condition: the issue requires code, configuration, workflow or script changes, not documentation only
+    status: implemented
+  - name: commit
+    agent: committer
+`
+    const updated = toDocument(removeDocumentationStep(withoutDocumenter))
+    const steps = (updated.workflow as {
+      steps: Array<{ name: string; condition?: string; status?: string }>
+    }).steps
+
+    expect(steps.map((step) => step.name)).toEqual(["execute", "commit"])
+    expect(steps[0].condition).toBeUndefined()
+    expect(steps[0].status).toBe("implemented")
+  })
+
+  test("returns the input unchanged when the document has no workflow", () => {
+    expect(removeDocumentationStep(EXISTING_SETTINGS)).toBe(EXISTING_SETTINGS)
+  })
+
+  test("keeps a different execute condition when removing the documenter step", () => {
+    const template = `project_management: github-issues
+workflow:
+  steps:
+  - name: execute
+    agent: executer
+    condition: only when complexity is high
+    status: implemented
+  - name: document
+    agent: documenter
+    status: documented
+  - name: commit
+    agent: committer
+`
+    const updated = toDocument(removeDocumentationStep(template))
+    const steps = (updated.workflow as {
+      steps: Array<{ name: string; condition?: string }>
+    }).steps
+
+    expect(steps.map((step) => step.name)).toEqual(["execute", "commit"])
+    expect(steps[0].condition).toBe("only when complexity is high")
+  })
+
+  test("returns the input unchanged when the only execute condition is not ours", () => {
+    const template = `project_management: github-issues
+workflow:
+  steps:
+  - name: execute
+    agent: executer
+    condition: only when complexity is high
+    status: implemented
+  - name: commit
+    agent: committer
+`
+    expect(removeDocumentationStep(template)).toBe(template)
+  })
+
+  test("returns the input unchanged when the workflow has no documenter step or execute condition", () => {
+    const withoutDocumenter = `project_management: github-issues
+workflow:
+  max_review_rounds: 2
+  steps:
+  - name: ticket
+    agent: ticketer
+    status: open
+`
+    expect(removeDocumentationStep(withoutDocumenter)).toBe(withoutDocumenter)
+  })
+
+  test("returns the input unchanged when steps are absent or not a list", () => {
+    const noSteps = "project_management: github-issues\nworkflow:\n  judge: none\n"
+    const nonListSteps = "project_management: github-issues\nworkflow:\n  steps: none\n"
+
+    expect(removeDocumentationStep(noSteps)).toBe(noSteps)
+    expect(removeDocumentationStep(nonListSteps)).toBe(nonListSteps)
+  })
+
+  test("returns the input unchanged when the document is empty", () => {
+    expect(removeDocumentationStep("")).toBe("")
+    expect(removeDocumentationStep("  \n")).toBe("  \n")
+  })
+
+  test("throws on corrupt YAML", () => {
+    expect(() => removeDocumentationStep("orchestrator: [unclosed")).toThrow()
+  })
+
+  test("throws on a non-mapping document", () => {
+    expect(() => removeDocumentationStep("- linear")).toThrow("expected a YAML mapping")
   })
 })
 
