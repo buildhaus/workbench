@@ -20,7 +20,7 @@ Before resolving the flow, retrieve the issue by the provided issue ID and read 
 
 ## Workflow Resolution
 
-1. Read the `workflow` key from `.workbench/settings.yml`. The shipped settings file contains the default flow, which can be edited in place.
+1. Read the `workflow` key from `.workbench/settings.yml`. The shipped settings file starts from the default flow with this repository's `document` step and documentation-only `execute` condition added; it can be edited in place, and `--init` removes those additions for new workbenches.
 2. If the key is absent, use the Default Flow below. Deleting only part of the section is not merged with the Default Flow; the remaining configuration is resolved and Flow Validation applies.
 3. Apply field defaults: `max_review_rounds: 2`, `log_review_documents: true`, `judge: none`, and for every step `enabled: true`, `manual_review: false`, `condition: ""` (an absent, empty or whitespace-only condition makes the step unconditional), and `review.agent: reviewer` when `review` is present.
 
@@ -28,7 +28,7 @@ The result is the **resolved flow**: the ordered list of steps. Each workflow st
 
 ### Default Flow
 
-This is the canonical default. It reproduces the classic flow `ticket -> research -> plan -> execute -> review -> commit` and is mirrored in the shipped `.workbench/settings.yml` and `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts`.
+This is the canonical default. It reproduces the classic flow `ticket -> research -> plan -> execute -> review -> commit` and is mirrored in `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts`. This repository's `.workbench/settings.yml` extends it with the `document` step and the documentation-only `execute` condition, which `--init` removes.
 
 <!-- workbench:default-workflow:start -->
 ```yaml
@@ -371,5 +371,5 @@ PM document detail: create a new PM document on every orchestrator run using the
 To change workflow behavior:
 
 1. For one project, change the `workflow` section in `.workbench/settings.yml`.
-2. For the shipped default, change the Default Flow block in this file, then update `.workbench/settings.yml` and `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts` to match; the drift tests in `packages/workbench-cli/src/__tests__/workflow.test.ts` enforce parity. Keep its statuses aligned with the PM status lifecycle.
+2. For the shipped default, change the Default Flow block in this file, then update `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts` to match; the drift tests in `packages/workbench-cli/src/__tests__/workflow.test.ts` enforce parity. Update `.workbench/settings.yml` too, keeping only this repository's `document` step and documentation-only `execute` condition on top of the default. Keep its statuses aligned with the PM status lifecycle.
 3. Keep `/implement` command wrappers generic: no step names, no status lists, no sequence outside this skill.

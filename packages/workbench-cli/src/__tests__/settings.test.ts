@@ -255,6 +255,43 @@ workflow:
     expect(removeDocumentationStep(EXISTING_SETTINGS)).toBe(EXISTING_SETTINGS)
   })
 
+  test("keeps a different execute condition when removing the documenter step", () => {
+    const template = `project_management: github-issues
+workflow:
+  steps:
+  - name: execute
+    agent: executer
+    condition: only when complexity is high
+    status: implemented
+  - name: document
+    agent: documenter
+    status: documented
+  - name: commit
+    agent: committer
+`
+    const updated = toDocument(removeDocumentationStep(template))
+    const steps = (updated.workflow as {
+      steps: Array<{ name: string; condition?: string }>
+    }).steps
+
+    expect(steps.map((step) => step.name)).toEqual(["execute", "commit"])
+    expect(steps[0].condition).toBe("only when complexity is high")
+  })
+
+  test("returns the input unchanged when the only execute condition is not ours", () => {
+    const template = `project_management: github-issues
+workflow:
+  steps:
+  - name: execute
+    agent: executer
+    condition: only when complexity is high
+    status: implemented
+  - name: commit
+    agent: committer
+`
+    expect(removeDocumentationStep(template)).toBe(template)
+  })
+
   test("returns the input unchanged when the workflow has no documenter step or execute condition", () => {
     const withoutDocumenter = `project_management: github-issues
 workflow:

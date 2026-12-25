@@ -67,6 +67,9 @@ export function isProjectManagement(value: string): value is ProjectManagement {
 
 export const DOCUMENTATION_STEP_AGENT = "documenter"
 
+const DOCUMENTATION_ONLY_CONDITION =
+  "the issue requires code, configuration, workflow or script changes, not documentation only"
+
 /** Mirrors the Default Flow block in .workbench/workflow/skills/implement/SKILL.md; workflow.test.ts catches drift. */
 const DEFAULT_WORKFLOW = {
   max_review_rounds: 2,
@@ -115,17 +118,17 @@ export function removeDocumentationStep(existingYaml: string): string {
   }
   const steps = workflow.steps as unknown[]
   const hasDocumentationStep = steps.some(isDocumentationStep)
-  const hasExecuteCondition = steps.some(
-    (step) => isMapping(step) && step.agent === "executer" && "condition" in step
-  )
-  if (!hasDocumentationStep && !hasExecuteCondition) {
+  const hasDocumentationCondition = steps.some(isDocumentationConditionStep)
+  if (!hasDocumentationStep && !hasDocumentationCondition) {
     return existingYaml
   }
   return dump({
     ...existing,
     workflow: {
       ...workflow,
-      steps: steps.filter((step) => !isDocumentationStep(step)).map(withoutExecuteCondition),
+      steps: steps
+        .filter((step) => !isDocumentationStep(step))
+        .map(withoutDocumentationCondition),
     },
   })
 }
@@ -134,8 +137,16 @@ function isDocumentationStep(step: unknown): boolean {
   return isMapping(step) && step.agent === DOCUMENTATION_STEP_AGENT
 }
 
-function withoutExecuteCondition(step: unknown): unknown {
-  if (!isMapping(step) || step.agent !== "executer" || !("condition" in step)) {
+function isDocumentationConditionStep(step: unknown): step is Record<string, unknown> {
+  return isMapping(step) && step.agent === "executer" && isDocumentationCondition(step.condition)
+}
+
+function isDocumentationCondition(value: unknown): boolean {
+  return typeof value === "string" && value.trim() === DOCUMENTATION_ONLY_CONDITION
+}
+
+function withoutDocumentationCondition(step: unknown): unknown {
+  if (!isDocumentationConditionStep(step)) {
     return step
   }
   const { condition: _condition, ...rest } = step
