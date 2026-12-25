@@ -2,8 +2,6 @@ name: CI — workbench-cli
 
 on:
   pull_request:
-    branches:
-      - main
     paths:
       - 'packages/workbench-cli/**'
 
