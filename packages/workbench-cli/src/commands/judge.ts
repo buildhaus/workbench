@@ -78,7 +78,7 @@ export function createJudgeCommand(overrides: Partial<JudgeDeps> = {}) {
   return defineCommand(
     "judge",
     {
-      description: `Score state files against a rubric with TypeSafe Jev. ${RUBRIC_FLAG_DESCRIPTION}`,
+      description: "Score state files against a rubric with TypeSafe Jev",
       sections: [
         {
           title: "ENVIRONMENT",
