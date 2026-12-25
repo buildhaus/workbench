@@ -70,7 +70,7 @@ A PR's title sets its label, and the label sets its group:
 | `fix:`, or Fix, Resolve, Correct, Prevent, Restore, Harden | `bug` | Fixes |
 | anything else | none | Other |
 
-PRs from this repository are labelled when they open, and PRs from forks when they merge. To correct a group, change the label. An existing `enhancement` or `bug` label is never replaced. If the PR has already merged, the draft picks up the change at the next merge, or when you run the **Release draft** workflow.
+PRs from this repository are labelled when they open, and PRs from forks when they merge. To correct a group, change the label. An existing `enhancement` or `bug` label is never replaced. If you change a PR's title after it has been labelled, the label doesn't change, so update it by hand if the group is now wrong. If the PR has already merged, the draft picks up the change at the next merge, or when you run the **Release draft** workflow.
 
 ### Making a release
 
