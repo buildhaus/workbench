@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { INTERACTIVE_TTY_ERROR } from "../auth/prompt.ts"
@@ -75,6 +75,15 @@ function makeGitRepo(dir: string, files: Record<string, string>, env: Record<str
   }
   gitIn(dir, ["add", "."], env)
   gitIn(dir, ["commit", "-m", "initial"], env)
+}
+
+async function waitFor(predicate: () => boolean, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (predicate()) return
+    await Bun.sleep(20)
+  }
+  throw new Error("Timed out waiting for condition")
 }
 
 async function inTempDir(run: (cwd: string) => Promise<void>): Promise<void> {
@@ -291,6 +300,52 @@ describe("non-interactive TUI guard", () => {
         expect(result.exitCode).toBe(1)
         expect(result.stderr).toContain("--no-tui")
         expect(readdirSync(cwd)).toEqual([])
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
+describe("TUI Ctrl+C", () => {
+  test(
+    "second Ctrl+C restores the terminal and exits 0 while a clone is running",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const fakeBin = mkdtempSync(join(tmpdir(), "workbench-fake-git-"))
+        const gitScript = join(fakeBin, "git")
+        writeFileSync(gitScript, "#!/bin/sh\nsleep 30\n")
+        chmodSync(gitScript, 0o755)
+        let output = ""
+        const proc = Bun.spawn([process.execPath, INDEX_TS, "init"], {
+          cwd,
+          env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH ?? ""}` },
+          terminal: {
+            columns: 80,
+            rows: 24,
+            data(_terminal, data) {
+              output += Buffer.from(data).toString()
+            },
+          },
+        })
+        try {
+          await waitFor(() => output.includes("Source Repository"), 10_000)
+          proc.terminal.write("\r")
+          await waitFor(() => output.includes("Name Your Workbench"), 10_000)
+          proc.terminal.write("\r")
+          await waitFor(() => output.includes("Cloning"), 10_000)
+          proc.terminal.write("\x03")
+          await Bun.sleep(50)
+          proc.terminal.write("\x03")
+          const exitCode = await Promise.race([
+            proc.exited,
+            Bun.sleep(2_000).then(() => "timeout" as const),
+          ])
+          expect(exitCode).toBe(0)
+          expect(readdirSync(cwd)).toEqual([])
+        } finally {
+          proc.kill()
+          rmSync(fakeBin, { recursive: true, force: true })
+        }
       })
     },
     SPAWN_TIMEOUT_MS

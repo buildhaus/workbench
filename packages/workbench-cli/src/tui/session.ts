@@ -16,11 +16,15 @@ export async function runWorkbenchTui(
 ): Promise<void> {
   let cleanupChrome: (() => void) | undefined
   let removeFatalHandlers: (() => void) | undefined
+  let cancelled = false
 
   try {
     await runTui(
       async (renderer) => {
-        cleanupChrome = installChrome(renderer)
+        cleanupChrome = installChrome(renderer, () => {
+          cancelled = true
+          renderer.destroy()
+        })
 
         const onFatal = () => {
           renderer.destroy()
@@ -41,6 +45,8 @@ export async function runWorkbenchTui(
         signal: options.signal,
       }
     )
+    // The terminal is restored. Exit so that work still in progress stops too.
+    if (cancelled) process.exit(0)
   } catch (error) {
     if (isNonInteractiveError(error)) {
       throw new Error(
@@ -61,7 +67,7 @@ function isNonInteractiveError(error: unknown): boolean {
   )
 }
 
-function installChrome(renderer: CliRenderer): () => void {
+function installChrome(renderer: CliRenderer, onCancel: () => void): () => void {
   const versionBadge = new TextRenderable(renderer, {
     id: "version-badge",
     content: `v${readPackageVersion()}`,
@@ -81,7 +87,7 @@ function installChrome(renderer: CliRenderer): () => void {
       if (ctrlCTimer !== null) {
         clearTimeout(ctrlCTimer)
         ctrlCTimer = null
-        renderer.destroy()
+        onCancel()
       } else {
         ctrlCNode = new TextRenderable(renderer, {
           id: "ctrl-c-prompt",
