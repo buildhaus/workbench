@@ -45,23 +45,24 @@ jobs:
             exit 0
           fi
 
-          # Until the version is bumped, show the next patch as a placeholder.
-          next_version=$(jq -r .version packages/workbench-cli/package.json)
-          if git rev-parse --verify --quiet "refs/tags/v$next_version" > /dev/null; then
-            IFS=. read -r major minor patch <<< "$next_version"
-            next_version="$major.$minor.$((patch + 1))"
+          # Until the version is bumped, the draft is called vNext.
+          version=$(jq -r .version packages/workbench-cli/package.json)
+          release_name="v$version"
+          if git rev-parse --verify --quiet "refs/tags/$release_name" > /dev/null; then
+            release_name="vNext"
           fi
 
           {
             echo "head=$head"
             echo "previous_tag=$previous_tag"
-            echo "next_version=$next_version"
+            echo "release_name=$release_name"
           } >> "$GITHUB_OUTPUT"
 
       - name: Update the draft release
-        if: steps.versions.outputs.next_version
+        if: steps.versions.outputs.release_name
         uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7  # v8.0.0
         with:
           from: ${{ steps.versions.outputs.previous_tag }}
-          version: ${{ steps.versions.outputs.next_version }}
+          tag: ${{ steps.versions.outputs.release_name }}
+          name: ${{ steps.versions.outputs.release_name }}
           commitish: ${{ steps.versions.outputs.head }}

@@ -74,7 +74,7 @@ PRs from this repository are labelled when they open, and PRs from forks when th
 
 ### Making a release
 
-Maintainers can release in either of two ways. Both publish to [npm](https://www.npmjs.com/package/@buildhaus/workbench), [JSR](https://jsr.io/@buildhaus/workbench) and GitHub Releases.
+Maintainers can release in either of two ways. Both publish to [npm](https://www.npmjs.com/package/@buildhaus/workbench), [JSR](https://jsr.io/@buildhaus/workbench) and GitHub Releases. The draft is called `vNext` until the version bump merges, and must not be published under that name.
 
 **With the release script.** From `packages/workbench-cli`, on an up-to-date `main`:
 
@@ -87,7 +87,7 @@ This bumps the version, commits, tags and pushes. Once npm and JSR have succeede
 **From GitHub.** Use this way if you want to edit the notes. You must be a member of the JSR `buildhaus` scope.
 
 1. Merge a PR that sets the new version in both `packages/workbench-cli/package.json` and `packages/workbench-cli/jsr.json`. Edit the files by hand: the `npm version` scripts also create a tag.
-2. Wait for the draft to show the new version, then edit the notes if you need to. The next merge to `main` overwrites your edits.
+2. Wait for the draft to change from `vNext` to the new version, then edit the notes if you need to. The next merge to `main` overwrites your edits.
 3. Publish the draft without changing its tag. This creates the tag, which starts the npm and JSR publish.
 
 If you publish before the version PR merges, the publish workflow fails and nothing reaches npm or JSR. Delete the release and its tag, then start again.
