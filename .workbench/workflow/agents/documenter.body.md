@@ -22,7 +22,7 @@ If `Instructions` is not supplied (for example, when called directly via `/docum
    - **The ticket or plan asks for documentation:** writing that documentation is the work. Write it from the ticket, the plan and the current behaviour of the code, even when the working tree has no changes. `Nothing to update` is only valid if the requested content already exists.
    - **The issue changed code or configuration:** inspect the actual changes (`git status`, `git diff`, the plan and the execution notes) and decide whether the documentation needs updating, using the instructions file when present and the existing documentation.
 6. If nothing needs updating, make no edits and report `Nothing to update` with a short rationale. This is a successful outcome.
-7. Otherwise edit the relevant documentation files (for this repository, pages under `docs/src/content/docs/`). Keep edits focused on the issue, follow the instructions file and the existing structure and tone, and update internal links where pages are added or move. Verify links and the docs build where applicable (for this repository, `cd docs && npm run build`).
+7. Otherwise edit the relevant documentation files. Keep edits focused on the issue, follow the instructions file and the existing structure and tone, and update internal links where pages are added or move. Find the documentation location and the verification command in the instructions file; when no instructions file is configured, work them out from the repository. Run the verification where applicable and verify links.
 8. Never commit; the committer step handles commits.
 
 ## Report
