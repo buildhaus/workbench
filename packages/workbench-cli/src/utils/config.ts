@@ -65,6 +65,8 @@ export function isProjectManagement(value: string): value is ProjectManagement {
   return (PM_BACKENDS as readonly string[]).includes(value)
 }
 
+export const DOCUMENTATION_STEP_AGENT = "documenter"
+
 /** Mirrors the Default Flow block in .workbench/workflow/skills/implement/SKILL.md; workflow.test.ts catches drift. */
 const DEFAULT_WORKFLOW = {
   max_review_rounds: 2,
@@ -79,6 +81,8 @@ const DEFAULT_WORKFLOW = {
       agent: "executer",
       enabled: true,
       manual_review: false,
+      condition:
+        "the issue requires code, configuration, workflow or script changes, not documentation only",
       status: "implemented",
       review: { agent: "reviewer", rubric: "code", status: "reviewed" },
     },
@@ -101,13 +105,41 @@ export function writeSettings(pm: ProjectManagement): void {
   writeFileSync(path, serializeSettings(existing, pm))
 }
 
+/** Remove the documentation step from an existing settings document, preserving every other key, step and their order. */
+export function removeDocumentationStep(existingYaml: string): string {
+  const existing = parseSettings(existingYaml)
+  if (existing === null) {
+    return existingYaml
+  }
+  const workflow = existing.workflow
+  if (!isMapping(workflow) || !Array.isArray(workflow.steps)) {
+    return existingYaml
+  }
+  const steps = workflow.steps as unknown[]
+  if (!steps.some(isDocumentationStep)) {
+    return existingYaml
+  }
+  return dump({
+    ...existing,
+    workflow: { ...workflow, steps: steps.filter((step) => !isDocumentationStep(step)) },
+  })
+}
+
+function isDocumentationStep(step: unknown): boolean {
+  return isMapping(step) && step.agent === DOCUMENTATION_STEP_AGENT
+}
+
 function parseSettings(existingYaml: string | null): Record<string, unknown> | null {
   if (!existingYaml || existingYaml.trim() === "") {
     return null
   }
   const parsed = load(existingYaml)
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+  if (!isMapping(parsed)) {
     throw new Error("Invalid .workbench/settings.yml: expected a YAML mapping")
   }
-  return parsed as Record<string, unknown>
+  return parsed
+}
+
+function isMapping(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }

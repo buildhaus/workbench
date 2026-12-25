@@ -2,7 +2,7 @@
 #
 # Fields:
 #   name         rubric name; must equal the file name
-#   target       what is reviewed: Ticket | Research | Plan (latest document of that type) or code
+#   target       what is reviewed: Ticket | Research | Plan (latest document of that type), code, or docs (working-tree documentation changes)
 #   description  one-line purpose
 #   checklist    reviewer checks; findings reference the check `id`
 #   jev          optional; used only when `workflow.judge` is `jev`

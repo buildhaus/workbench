@@ -1,0 +1,64 @@
+# Workbench review rubric. See plan.yml for the field reference.
+# Jev questions are asked against the review report, not the raw diff.
+name: docs
+target: docs
+description: Checks that the documentation changes cover the user-facing changes and follow the repository's instructions.
+checklist:
+  - id: decision-justified
+    check: Documentation was updated where needed, or `Nothing to update` is justified against the changes.
+  - id: user-facing-covered
+    check: Every user-facing change in the ticket or plan is covered in the documentation.
+  - id: accuracy
+    check: The documentation matches the implemented behaviour and contains no incorrect or stale claims.
+  - id: instructions-followed
+    check: The documentation follows the repository's instructions file and the existing structure and tone.
+  - id: links-and-format
+    check: Internal links resolve and the applicable documentation checks pass.
+jev:
+  thresholds:
+    pass: 0.75
+    revise: 0.45
+  questions:
+    - id: decision_justified
+      type: noul
+      weight: 3
+      instructions: According to the review report, is the documentation decision (updated or "Nothing to update") justified against the changes?
+      criteria:
+        "true": The report justifies the documentation decision from the changes.
+        "false": The report gives no valid justification or the decision contradicts the changes.
+    - id: user_facing_covered
+      type: score
+      weight: 3
+      instructions: According to the review report, how completely do the documentation changes cover the user-facing changes?
+      criteria:
+        - No user-facing change is documented.
+        - Very few user-facing changes are documented.
+        - A minority of user-facing changes are documented.
+        - Some user-facing changes are documented, with major gaps.
+        - About half of the user-facing changes are documented.
+        - Most user-facing changes are documented, with notable gaps.
+        - Most user-facing changes are documented, with minor gaps.
+        - Nearly all user-facing changes are documented.
+        - All user-facing changes are documented, with minor inaccuracies.
+        - All user-facing changes are documented accurately.
+    - id: accuracy
+      type: noul
+      weight: 2
+      instructions: Is the documentation accurate against the implemented behaviour?
+      criteria:
+        "true": The report finds no inaccurate or stale documentation.
+        "false": The report finds at least one inaccurate or stale documentation claim.
+    - id: instructions_followed
+      type: noul
+      weight: 2
+      instructions: Does the documentation follow the repository's instructions file and existing structure and tone?
+      criteria:
+        "true": The documentation follows the instructions and existing conventions.
+        "false": The documentation ignores the instructions or existing conventions.
+    - id: links_and_format
+      type: noul
+      weight: 1
+      instructions: Do internal links resolve and do the applicable documentation checks pass?
+      criteria:
+        "true": The report shows links resolving and applicable checks passing.
+        "false": The report shows broken links or a failing check.
