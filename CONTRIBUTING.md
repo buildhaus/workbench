@@ -66,8 +66,8 @@ A PR's title sets its label, and the label sets its group:
 
 | Title starts with | Label | Group |
 |---|---|---|
-| `feat:`, or Add, Introduce, Implement, Support, Enable | `enhancement` | Features |
-| `fix:`, or Fix, Resolve | `bug` | Fixes |
+| `feat:`, or Add, Introduce, Implement, Support, Enable, Ship, Enhance, Improve, Automate, Create, Allow | `enhancement` | Features |
+| `fix:`, or Fix, Resolve, Correct, Prevent, Restore, Harden | `bug` | Fixes |
 | anything else | none | Other |
 
 PRs from this repository are labelled when they open, and PRs from forks when they merge. To correct a group, change the label. An existing `enhancement` or `bug` label is never replaced. If the PR has already merged, the draft picks up the change at the next merge, or when you run the **Release draft** workflow.

@@ -8,8 +8,8 @@ shopt -s nocasematch
 readonly FEATURE_LABEL="enhancement"
 readonly FIX_LABEL="bug"
 readonly WORD_END='([^[:alnum:]_]|$)'
-readonly FEATURE_TITLE="^(feat(\([^)]*\))?!?:|(add|introduce|implement|support|enable)s?$WORD_END)"
-readonly FIX_TITLE="^(fix(\([^)]*\))?!?:|(fix(es)?|resolves?)$WORD_END)"
+readonly FEATURE_TITLE="^(feat(\([^)]*\))?!?:|(add|introduce|implement|support|enable|ship|enhance|improve|automate|create|allow)s?$WORD_END)"
+readonly FIX_TITLE="^(fix(\([^)]*\))?!?:|(fix(es)?|(resolve|correct|prevent|restore|harden)s?)$WORD_END)"
 
 pr_number="$1"
 
