@@ -61,8 +61,6 @@ const EXPECTED_DEFAULT_WORKFLOW = {
       agent: "executer",
       enabled: true,
       manual_review: false,
-      condition:
-        "the issue requires code, configuration, workflow or script changes, not documentation only",
       status: "implemented",
       review: { agent: "reviewer", rubric: "code", status: "reviewed" },
     },
@@ -204,27 +202,60 @@ workflow:
 `
 
 describe("removeDocumentationStep", () => {
-  test("removes only the documenter step, preserving step order and other keys", () => {
+  test("removes the documenter step and the execute condition, preserving step order and other keys", () => {
     const original = toDocument(SETTINGS_WITH_DOCUMENTATION_STEP)
     const updated = toDocument(removeDocumentationStep(SETTINGS_WITH_DOCUMENTATION_STEP))
-    const originalSteps = (original.workflow as { steps: Array<{ name: string }> }).steps
-    const updatedSteps = (updated.workflow as { steps: Array<{ name: string; agent: string }> }).steps
+    const originalSteps = (original.workflow as {
+      steps: Array<{ name: string; agent: string; condition?: string }>
+    }).steps
+    const updatedSteps = (updated.workflow as {
+      steps: Array<{ name: string; agent: string; condition?: string }>
+    }).steps
 
     expect(updated.project_management).toBe(original.project_management)
     expect(updated.orchestrator).toEqual(original.orchestrator)
     expect(updatedSteps.map((step) => step.name)).toEqual(["ticket", "execute", "commit"])
     expect(updatedSteps.some((step) => step.agent === DOCUMENTATION_STEP_AGENT)).toBe(false)
-    expect(updatedSteps.filter((step) => step.name !== "document")).toEqual(
-      originalSteps.filter((step) => step.name !== "document")
-    )
+    expect(updatedSteps.find((step) => step.name === "execute")?.condition).toBeUndefined()
+    const expectedSteps = originalSteps
+      .filter((step) => step.name !== "document")
+      .map((step) => {
+        if (step.name !== "execute") {
+          return step
+        }
+        const { condition: _condition, ...rest } = step
+        return rest
+      })
+    expect(updatedSteps).toEqual(expectedSteps)
     expect(Object.keys(updated)).toEqual(Object.keys(original))
+  })
+
+  test("removes the execute condition even when the documenter step is absent", () => {
+    const withoutDocumenter = `project_management: github-issues
+workflow:
+  steps:
+  - name: execute
+    agent: executer
+    condition: the issue requires code, configuration, workflow or script changes, not documentation only
+    status: implemented
+  - name: commit
+    agent: committer
+`
+    const updated = toDocument(removeDocumentationStep(withoutDocumenter))
+    const steps = (updated.workflow as {
+      steps: Array<{ name: string; condition?: string; status?: string }>
+    }).steps
+
+    expect(steps.map((step) => step.name)).toEqual(["execute", "commit"])
+    expect(steps[0].condition).toBeUndefined()
+    expect(steps[0].status).toBe("implemented")
   })
 
   test("returns the input unchanged when the document has no workflow", () => {
     expect(removeDocumentationStep(EXISTING_SETTINGS)).toBe(EXISTING_SETTINGS)
   })
 
-  test("returns the input unchanged when the workflow has no documenter step", () => {
+  test("returns the input unchanged when the workflow has no documenter step or execute condition", () => {
     const withoutDocumenter = `project_management: github-issues
 workflow:
   max_review_rounds: 2

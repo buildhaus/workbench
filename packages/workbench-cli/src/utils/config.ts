@@ -81,8 +81,6 @@ const DEFAULT_WORKFLOW = {
       agent: "executer",
       enabled: true,
       manual_review: false,
-      condition:
-        "the issue requires code, configuration, workflow or script changes, not documentation only",
       status: "implemented",
       review: { agent: "reviewer", rubric: "code", status: "reviewed" },
     },
@@ -105,7 +103,7 @@ export function writeSettings(pm: ProjectManagement): void {
   writeFileSync(path, serializeSettings(existing, pm))
 }
 
-/** Remove the documentation step from an existing settings document, preserving every other key, step and their order. */
+/** Remove the documentation step and the documentation-only execute condition from an existing settings document, preserving every other key, step and their order. */
 export function removeDocumentationStep(existingYaml: string): string {
   const existing = parseSettings(existingYaml)
   if (existing === null) {
@@ -116,17 +114,32 @@ export function removeDocumentationStep(existingYaml: string): string {
     return existingYaml
   }
   const steps = workflow.steps as unknown[]
-  if (!steps.some(isDocumentationStep)) {
+  const hasDocumentationStep = steps.some(isDocumentationStep)
+  const hasExecuteCondition = steps.some(
+    (step) => isMapping(step) && step.agent === "executer" && "condition" in step
+  )
+  if (!hasDocumentationStep && !hasExecuteCondition) {
     return existingYaml
   }
   return dump({
     ...existing,
-    workflow: { ...workflow, steps: steps.filter((step) => !isDocumentationStep(step)) },
+    workflow: {
+      ...workflow,
+      steps: steps.filter((step) => !isDocumentationStep(step)).map(withoutExecuteCondition),
+    },
   })
 }
 
 function isDocumentationStep(step: unknown): boolean {
   return isMapping(step) && step.agent === DOCUMENTATION_STEP_AGENT
+}
+
+function withoutExecuteCondition(step: unknown): unknown {
+  if (!isMapping(step) || step.agent !== "executer" || !("condition" in step)) {
+    return step
+  }
+  const { condition: _condition, ...rest } = step
+  return rest
 }
 
 function parseSettings(existingYaml: string | null): Record<string, unknown> | null {

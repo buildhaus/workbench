@@ -55,7 +55,6 @@ steps:
     agent: executer
     enabled: true
     manual_review: false
-    condition: the issue requires code, configuration, workflow or script changes, not documentation only
     status: implemented
     review:
       agent: reviewer

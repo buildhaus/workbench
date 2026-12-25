@@ -499,6 +499,16 @@ workflow:
     enabled: true
     manual_review: false
     status: open
+  - name: execute
+    agent: executer
+    enabled: true
+    manual_review: false
+    condition: the issue requires code, configuration, workflow or script changes, not documentation only
+    status: implemented
+    review:
+      agent: reviewer
+      rubric: code
+      status: reviewed
   - name: document
     agent: documenter
     enabled: true
@@ -532,10 +542,13 @@ workflow:
           readFileSync(join(probe, ".workbench/settings.yml"), "utf-8")
         ) as {
           orchestrator?: unknown
-          workflow?: { steps: Array<{ name: string; agent: string }> }
+          workflow?: { steps: Array<{ name: string; agent: string; condition?: string }> }
         }
         expect(settings.workflow?.steps.some((step) => step.agent === "documenter")).toBe(false)
-        expect(settings.workflow?.steps.map((step) => step.name)).toEqual(["ticket", "commit"])
+        expect(settings.workflow?.steps.map((step) => step.name)).toEqual(["ticket", "execute", "commit"])
+        expect(
+          settings.workflow?.steps.find((step) => step.name === "execute")?.condition
+        ).toBeUndefined()
         expect(settings.orchestrator).toEqual({ escalation: { escalate_on_blocking: true } })
         expect(existsSync(join(probe, ".workbench/workflow/agents/documenter.body.md"))).toBe(true)
 

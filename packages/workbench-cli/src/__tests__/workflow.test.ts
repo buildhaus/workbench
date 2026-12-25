@@ -224,19 +224,27 @@ describe("settings schema: workflow", () => {
   }
 })
 
-function withoutDocumenterStep(flow: Workflow): Workflow {
+function asDefaultFlow(flow: Workflow): Workflow {
   return {
     ...flow,
-    steps: flow.steps.filter((step) => step.agent !== "documenter"),
+    steps: flow.steps
+      .filter((step) => step.agent !== "documenter")
+      .map((step) => {
+        if (step.agent !== "executer") {
+          return step
+        }
+        const { condition: _condition, ...rest } = step
+        return rest
+      }),
   }
 }
 
 describe("default workflow parity", () => {
-  test("the shipped settings workflow matches the implement skill default flow after removing the documentation step", async () => {
+  test("the shipped settings workflow matches the implement skill default flow after removing the documentation additions", async () => {
     const shipped = await readShippedWorkflow()
 
     expect(shipped).toBeDefined()
-    expect(withoutDocumenterStep(shipped as Workflow)).toEqual(await readDefaultFlow())
+    expect(asDefaultFlow(shipped as Workflow)).toEqual(await readDefaultFlow())
   })
 
   test("the init default workflow matches the implement skill default flow", async () => {
@@ -298,32 +306,28 @@ describe("implement skill default flow", () => {
     }
   })
 
-  test("only the execute step declares a condition", async () => {
-    const flows = [await readDefaultFlow(), await readShippedWorkflow(), initDefaultWorkflow()]
+  test("the implement skill default flow and init default declare no conditions", async () => {
+    const flows = [await readDefaultFlow(), initDefaultWorkflow()]
 
     for (const flow of flows) {
       expect(flow).toBeDefined()
       for (const step of flow!.steps) {
-        if (step.name === "execute") {
-          expect(step.condition?.trim()).toBeTruthy()
-        } else {
-          expect(step.condition).toBeUndefined()
-        }
+        expect(step.condition).toBeUndefined()
       }
     }
   })
 
-  test("the execute condition matches across the implement skill, shipped settings and init default", async () => {
-    const conditionOf = (flow: Workflow | undefined) =>
-      flow?.steps.find((step) => step.name === "execute")?.condition
-    const conditions = [
-      conditionOf(await readDefaultFlow()),
-      conditionOf(await readShippedWorkflow()),
-      conditionOf(initDefaultWorkflow()),
-    ]
+  test("only the shipped settings declare the execute condition, on the execute step alone", async () => {
+    const flow = await readShippedWorkflow()
 
-    expect(conditions[0]).toBeTruthy()
-    expect(new Set(conditions).size).toBe(1)
+    expect(flow).toBeDefined()
+    for (const step of flow!.steps) {
+      if (step.name === "execute") {
+        expect(step.condition?.trim()).toBeTruthy()
+      } else {
+        expect(step.condition).toBeUndefined()
+      }
+    }
   })
 
   test("pins today's agents and statuses", async () => {
