@@ -43,7 +43,3 @@ The site describes the behaviour on `main`. When a change is unreleased (the ver
 Pages that are still placeholders show a `caution` block saying the page is not written yet (`:::caution[Coming soon]`). Replace a placeholder with real content only when the change supplies that content, and do not remove a placeholder for an unrelated change.
 
 Internal links must resolve. Use paths under the `/workbench` base path (or relative page links) and check that linked pages exist. Run `cd docs && npm run build` from the repository root; the build runs `starlight-links-validator` and fails on a broken internal link.
-
-## Keep changes focused
-
-Edit only the pages relevant to the issue, keep the existing structure and tone, and never commit. If nothing needs updating, report `Nothing to update` with a short rationale instead of making an unnecessary edit.
