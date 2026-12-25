@@ -1,7 +1,17 @@
 import { describe, expect, test } from "bun:test"
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { load } from "js-yaml"
 import { INTERACTIVE_TTY_ERROR } from "../auth/prompt.ts"
 
 const INDEX_TS = join(import.meta.dir, "..", "index.ts")
@@ -459,6 +469,94 @@ describe("init --no-tui", () => {
         expect(
           gitIn(probe, ["show", "--name-only", "--pretty=format:", "HEAD"], env)
         ).toContain(".workbench/config.yaml")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "removes docs and the documentation step from the new workbench",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const env = gitEnv(cwd)
+        const origin = join(cwd, "origin")
+        makeGitRepo(
+          origin,
+          {
+            "README.md": "# origin\n",
+            "docs/index.md": "# docs\n",
+            "docs/src/content/docs/index.md": "# site\n",
+            ".workbench/workflow/agents/documenter.body.md": "Documenter body\n",
+            ".workbench/settings.yml": `project_management: github-issues
+orchestrator:
+  escalation:
+    escalate_on_blocking: true
+workflow:
+  max_review_rounds: 2
+  steps:
+  - name: ticket
+    agent: ticketer
+    enabled: true
+    manual_review: false
+    status: open
+  - name: execute
+    agent: executer
+    enabled: true
+    manual_review: false
+    condition: the issue requires code, configuration, workflow or script changes, not documentation only
+    status: implemented
+    review:
+      agent: reviewer
+      rubric: code
+      status: reviewed
+  - name: document
+    agent: documenter
+    enabled: true
+    manual_review: false
+    instructions: docs/documentation-instructions.md
+    status: documented
+    review:
+      agent: reviewer
+      rubric: docs
+      status: docs-reviewed
+  - name: commit
+    agent: committer
+    enabled: true
+    manual_review: false
+`,
+          },
+          env
+        )
+
+        const result = await runCli(
+          cwd,
+          ["init", "--no-tui", "--name", "probe", "--source", `file://${origin}`],
+          env
+        )
+
+        const probe = join(cwd, "probe")
+        expect(result.exitCode).toBe(0)
+        expect(existsSync(join(probe, "docs"))).toBe(false)
+
+        const settings = load(
+          readFileSync(join(probe, ".workbench/settings.yml"), "utf-8")
+        ) as {
+          orchestrator?: unknown
+          workflow?: { steps: Array<{ name: string; agent: string; condition?: string }> }
+        }
+        expect(settings.workflow?.steps.some((step) => step.agent === "documenter")).toBe(false)
+        expect(settings.workflow?.steps.map((step) => step.name)).toEqual(["ticket", "execute", "commit"])
+        expect(
+          settings.workflow?.steps.find((step) => step.name === "execute")?.condition
+        ).toBeUndefined()
+        expect(settings.orchestrator).toEqual({ escalation: { escalate_on_blocking: true } })
+        expect(existsSync(join(probe, ".workbench/workflow/agents/documenter.body.md"))).toBe(true)
+
+        expect(gitIn(probe, ["status", "--porcelain"], env).trim()).toBe("")
+        expect(gitIn(probe, ["log", "-1", "--pretty=%s"], env).trim()).toBe("Source Import")
+        const committed = gitIn(probe, ["show", "--name-only", "--pretty=format:", "HEAD"], env)
+        expect(committed).toContain(".workbench/config.yaml")
+        expect(committed).not.toContain("docs/")
       })
     },
     SPAWN_TIMEOUT_MS

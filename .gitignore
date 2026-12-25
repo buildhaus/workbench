@@ -1,6 +1,7 @@
-
 .DS_Store
 package-lock.json
+!docs/package-lock.json
 thoughts/
 node_modules
 dist/
+.astro/

@@ -20,7 +20,7 @@ Before resolving the flow, retrieve the issue by the provided issue ID and read 
 
 ## Workflow Resolution
 
-1. Read the `workflow` key from `.workbench/settings.yml`. The shipped settings file contains the default flow, which can be edited in place.
+1. Read the `workflow` key from `.workbench/settings.yml`. The shipped settings file starts from the default flow with this repository's `document` step and documentation-only `execute` condition added; it can be edited in place, and `--init` removes those additions for new workbenches.
 2. If the key is absent, use the Default Flow below. Deleting only part of the section is not merged with the Default Flow; the remaining configuration is resolved and Flow Validation applies.
 3. Apply field defaults: `max_review_rounds: 2`, `log_review_documents: true`, `judge: none`, and for every step `enabled: true`, `manual_review: false`, `condition: ""` (an absent, empty or whitespace-only condition makes the step unconditional), and `review.agent: reviewer` when `review` is present.
 
@@ -28,7 +28,7 @@ The result is the **resolved flow**: the ordered list of steps. Each workflow st
 
 ### Default Flow
 
-This is the canonical default. It reproduces the classic flow `ticket -> research -> plan -> execute -> review -> commit` and is mirrored in the shipped `.workbench/settings.yml` and `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts`.
+This is the canonical default. It reproduces the classic flow `ticket -> research -> plan -> execute -> review -> commit` and is mirrored in `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts`. This repository's `.workbench/settings.yml` extends it with the `document` step and the documentation-only `execute` condition, which `--init` removes.
 
 <!-- workbench:default-workflow:start -->
 ```yaml
@@ -88,6 +88,7 @@ Validate the resolved flow before any dispatch. Hard-stop when any of the follow
 - no step is enabled
 - a step declares `review` without `review.rubric`
 - a referenced agent body file does not exist
+- a step declares `instructions` whose file does not exist
 
 On failure, stop with:
 
@@ -146,7 +147,7 @@ Use the issue's `status-ticket` label to decide where to start:
 
 A step may declare an optional `condition`: a freeform natural-language string describing when the step should run (for example `"only when complexity is high"`). `/implement` evaluates conditions itself at forward dispatch time; no separate evaluator agent is used.
 
-- **Configuration**: `condition` is optional on any step, including the first enabled step and the terminal/last enabled step. Absent, empty or whitespace-only means the step is unconditional. Conditions on disabled steps are ignored and never evaluated. Direct stage commands (`/ticket`, `/research`, `/plan`, `/execute`, `/review`, `/commit`) ignore conditions; only `/implement` enforces them. `/revert` and the reverter are unchanged.
+- **Configuration**: `condition` is optional on any step, including the first enabled step and the terminal/last enabled step. Absent, empty or whitespace-only means the step is unconditional. Conditions on disabled steps are ignored and never evaluated. Direct stage commands (`/ticket`, `/research`, `/plan`, `/execute`, `/document`, `/review`, `/commit`) ignore conditions; only `/implement` enforces them. `/revert` and the reverter are unchanged.
 - **Evaluation**: conditions are evaluated fresh on every `/implement` dispatch, before announcing or spawning the step's agent. Skip results are not persisted beyond the normal run summary and `Implementation Report:` document.
 - **Context**: evaluation uses exactly the condition text, the issue title, the issue description, the issue labels and the latest `Ticket:` PM document where relevant. Fetch the latest `Ticket:` document lazily via the PM skill's Fetching Documents operation, once per run and only when at least one enabled step has a non-empty condition, and fall back to the issue description when no `Ticket:` document exists. Never fetch parent issues, sub-issues, `Research:` or `Plan:` documents for evaluation.
 - **Fail-open**: skip the step only when the condition is clearly not satisfied. If the condition is ambiguous, unevaluable or context is missing, run the step; do not escalate for ambiguous conditions.
@@ -187,7 +188,7 @@ Before points 1-9, apply the **condition gate** (forward dispatch only): when a 
 For each step that passes the condition gate, the orchestrator must:
 
 1. Announce step start to the user, including the step name, position in the workflow, selected agent, and current `status-ticket` label state.
-2. Spawn the step's `agent` (or the review agent for a review gate), with a prompt containing the issue ID. Dispatch mechanics (tool, parameters, and how the spawned agent is identified) are harness-specific and live in each harness's command definition.
+2. Spawn the step's `agent` (or the review agent for a review gate), with a prompt containing the issue ID. When the step declares `instructions`, include `Instructions: {path}` in the prompt. Dispatch mechanics (tool, parameters, and how the spawned agent is identified) are harness-specific and live in each harness's command definition.
 3. Read the agent's freeform text output.
 4. If questions are present in the output, handle them per the question handling policy, then resume the same agent session. Repeat question handling until the agent signals completion or an unresolved blocker/failure.
 5. Infer outcome as one of:
@@ -215,10 +216,12 @@ When a step declares `review`, run its review gate after the step's agent succee
    - `Rubric: {review.rubric}` (always required, so the reviewer never falls back to its `code` default)
    - `Round: {N}`
    - `Post review document: yes|no` (from `log_review_documents`)
+   - `Instructions: {path}` when the producing step declares `instructions`
 3. Parse the reviewer's header block (`Verdict`, `Step`, `Round`). A missing or invalid header means the review step `failed`.
    - 3a. **Jev judge** — only when `workflow.judge` is `jev` **and** the rubric (`.workbench/workflow/rubrics/{rubric}.yml`) has a `jev` block:
-     - write the reviewer's report to a temp file; for rubrics whose `target` is not `code`, also write the reviewed document to a temp file
-     - for rubrics whose `target` is not `code`, also write what the document is checked against, so Jev can judge coverage: the latest `Ticket:` document (or the issue description when none exists); for target `Ticket`, the issue description
+     - write the reviewer's report to a temp file; for rubrics whose `target` is not `code` or `docs`, also write the reviewed document to a temp file
+     - for rubrics whose `target` is not `code` or `docs`, also write what the document is checked against, so Jev can judge coverage: the latest `Ticket:` document (or the issue description when none exists); for target `Ticket`, the issue description
+     - for `code` and `docs` targets, judge the review report alone, matching the "Jev questions are asked against the review report" model in those rubrics
      - from the repository root (rubric paths are relative to it), first check that `workbench` is on PATH (`command -v workbench`) and that `TYPESAFE_API_KEY` is set; if either is missing, the review step `failed` with a message naming what is missing
      - run `workbench judge --rubric {rubric} --state {files…} --json` from the repository root
      - map the exit code: `0` → `pass`, `10` → `revise`, `20` → `escalate`, `1` or `2` → the review step `failed` with the stderr message
@@ -280,7 +283,7 @@ When an enabled step sets `manual_review: true`, run the manual gate after the s
 - Stage agents never set status. The orchestrator sets it after each successful step, review verdict and revision, as defined in the Status Model and the Review Gate.
 - Use the PM skill's Label Preservation Protocol, and make sure the new status label exists first, because custom statuses and `needs-revision` may not exist yet. For GitHub, apply its Ensure-Label-Exists Protocol; for Linear, the protocol includes the check.
 - Before setting status after any step, re-read the issue labels. If the status is now `decomposed` (for example, the ticket step decomposed the issue), stop with the decomposed message and set nothing.
-- Stage agents called directly (`/ticket`, `/research`, `/plan`, `/execute`, `/review`) do not change status.
+- Stage agents called directly (`/ticket`, `/research`, `/plan`, `/execute`, `/document`, `/review`) do not change status.
 
 ## Question Handling Policy
 
@@ -368,5 +371,5 @@ PM document detail: create a new PM document on every orchestrator run using the
 To change workflow behavior:
 
 1. For one project, change the `workflow` section in `.workbench/settings.yml`.
-2. For the shipped default, change the Default Flow block in this file, then update `.workbench/settings.yml` and `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts` to match; the drift tests in `packages/workbench-cli/src/__tests__/workflow.test.ts` enforce parity. Keep its statuses aligned with the PM status lifecycle.
+2. For the shipped default, change the Default Flow block in this file, then update `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts` to match; the drift tests in `packages/workbench-cli/src/__tests__/workflow.test.ts` enforce parity. Update `.workbench/settings.yml` too, keeping only this repository's `document` step and documentation-only `execute` condition on top of the default. Keep its statuses aligned with the PM status lifecycle.
 3. Keep `/implement` command wrappers generic: no step names, no status lists, no sequence outside this skill.

@@ -180,6 +180,11 @@
                 "type": "string",
                 "default": ""
               },
+              "instructions": {
+                "description": "Repository-relative path to a file of repository-specific instructions passed to the step's agent.",
+                "type": "string",
+                "minLength": 1
+              },
               "status": {
                 "description": "Status set on success. Must not be needs-revision or decomposed.",
                 "type": "string",

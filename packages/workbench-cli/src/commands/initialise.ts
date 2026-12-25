@@ -1,4 +1,4 @@
-import { existsSync } from "fs"
+import { existsSync, readFileSync, writeFileSync } from "fs"
 import type { CliRenderer } from "@opentui/core"
 import { defineCommand } from "crustjs"
 import { runCommand } from "../utils/spawn.ts"
@@ -10,7 +10,11 @@ import { showExecutingScreen } from "../screens/executing.ts"
 import { showSourceInput } from "../screens/initSourceInput.ts"
 import { showRemotePrompt } from "../screens/initRemotePrompt.ts"
 import { showRemoteNameInput } from "../screens/initRemoteNameInput.ts"
-import { writeSourceConfig, type ProjectManagement } from "../utils/config.ts"
+import {
+  removeDocumentationStep,
+  writeSourceConfig,
+  type ProjectManagement,
+} from "../utils/config.ts"
 import { createInitProgress, executeInit, type InitProgress, type InitState } from "./init.ts"
 import { buildRepoFromUrl } from "../utils/repo.ts"
 import type { Repo } from "../screens/repoSelect.ts"
@@ -72,13 +76,31 @@ export async function executeCleanup(
   progress: InitProgress
 ): Promise<void> {
   const { onLine } = progress
-  const targets = ["packages", ".github", "LICENSE", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md"]
+  const targets = [
+    "packages",
+    ".github",
+    "LICENSE",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
+    "docs",
+  ]
 
   onLine("--- Cleaning up CLI-specific files ---", true, false)
   for (const target of targets) {
     try {
       await runCommand("rm", ["-rf", target], () => {})
     } catch {}
+  }
+
+  const settingsPath = ".workbench/settings.yml"
+  if (existsSync(settingsPath)) {
+    const before = readFileSync(settingsPath, "utf-8")
+    const after = removeDocumentationStep(before)
+    if (after !== before) {
+      writeFileSync(settingsPath, after)
+      onLine("Removed the documentation step from .workbench/settings.yml", false, false)
+    }
   }
 }
 

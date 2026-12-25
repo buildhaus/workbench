@@ -2,7 +2,7 @@
  * Test-only structural checker for the subset of JSON Schema used by
  * `.workbench/schemas/settings.json`. It is not a general validator: it supports
  * `type`, `properties`, `required`, `additionalProperties: false`, `enum`,
- * `pattern`, `minimum`, `minItems` and `items`, which is all the schema uses.
+ * `pattern`, `minimum`, `minLength`, `minItems` and `items`, which is all the schema uses.
  */
 export interface SchemaNode {
   type?: "object" | "array" | "string" | "integer" | "boolean"
@@ -12,6 +12,7 @@ export interface SchemaNode {
   enum?: unknown[]
   pattern?: string
   minimum?: number
+  minLength?: number
   minItems?: number
   items?: SchemaNode
   [key: string]: unknown
@@ -39,6 +40,9 @@ export function schemaErrors(value: unknown, schema: SchemaNode, path = "$"): st
   }
   if (schema.minimum !== undefined && typeof value === "number" && value < schema.minimum) {
     errors.push(`${path}: must be >= ${schema.minimum}`)
+  }
+  if (schema.minLength !== undefined && typeof value === "string" && value.length < schema.minLength) {
+    errors.push(`${path}: must have at least ${schema.minLength} characters`)
   }
   if (Array.isArray(value)) {
     errors.push(...arrayErrors(value, schema, path))
