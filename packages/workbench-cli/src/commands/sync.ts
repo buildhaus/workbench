@@ -2,9 +2,29 @@ import { createInterface } from "readline"
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, statSync } from "fs"
 import { join, dirname } from "path"
 import { tmpdir } from "os"
+import { defineCommand } from "crustjs"
 import { load } from "js-yaml"
 import { runCommand } from "../utils/spawn.ts"
 import { readConfig, type WorkbenchConfig } from "../utils/config.ts"
+
+export function createSyncCommand() {
+  return defineCommand(
+    "sync",
+    {
+      description: "Sync workbench files from the source repository",
+    },
+    (command) =>
+      command.action(async (ctx) => {
+        const result = await executeSync()
+        if (!result.success) {
+          if (result.error) {
+            ctx.stderr(result.error)
+          }
+          ctx.exitCode(1)
+        }
+      })
+  )
+}
 
 // --- Types ---
 export interface SyncResult {
@@ -70,7 +90,7 @@ export async function executeSync(): Promise<SyncResult> {
   if (!existsSync(".workbench/config.yaml")) {
     return {
       success: false,
-      error: "Error: No .workbench/config.yaml found. Run `workbench --init` first to initialise a workbench."
+      error: "Error: No .workbench/config.yaml found. Run `workbench init` first to initialise a workbench."
     }
   }
 

@@ -37,7 +37,7 @@ export function createSpinner(renderer: CliRenderer, label: string): Spinner {
         intervalId = null
       }
       node.visible = false
-      renderer.root.remove(node.id)
+      renderer.root.remove(node)
     },
   }
 }

@@ -23,7 +23,7 @@ function luminance(hex: string): number {
  */
 export async function detectTerminalMode(): Promise<"light" | "dark"> {
   if (!process.stdout.isTTY || !process.stdin.isTTY) return "dark"
-  const detector = new TerminalPalette(process.stdin, process.stdout)
+  const detector = new TerminalPalette({ stdin: process.stdin, stdout: process.stdout })
   try {
     const supported = await detector.detectOSCSupport(OSC_TIMEOUT_MS)
     if (!supported) return "dark"

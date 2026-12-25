@@ -15,7 +15,7 @@ export function showInitSetupPrompt(
 ): void {
   const existing = renderer.root.getRenderable(SCREEN_ID)
   if (existing) {
-    renderer.root.remove(SCREEN_ID)
+    renderer.root.remove(existing)
   }
 
   const container = new BoxRenderable(renderer, {
@@ -40,7 +40,7 @@ export function showInitSetupPrompt(
 
   const options = [
     { name: "yes", description: "Run the setup wizard", value: "yes" },
-    { name: "no", description: "Set up later with workbench --tui", value: "no" },
+    { name: "no", description: "Set up later with workbench setup", value: "no" },
   ]
 
   const select = new SelectRenderable(renderer, {

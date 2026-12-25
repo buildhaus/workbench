@@ -221,7 +221,7 @@ When a step declares `review`, run its review gate after the step's agent succee
      - for rubrics whose `target` is not `code`, also write what the document is checked against, so Jev can judge coverage: the latest `Ticket:` document (or the issue description when none exists); for target `Ticket`, the issue description
      - from the repository root (rubric paths are relative to it), first check that `workbench` is on PATH (`command -v workbench`) and that `TYPESAFE_API_KEY` is set; if either is missing, the review step `failed` with a message naming what is missing
      - run `workbench judge --rubric {rubric} --state {files…} --json` from the repository root
-     - map the exit code: `0` → `pass`, `10` → `revise`, `20` → `escalate`, `1` → the review step `failed` with the stderr message
+     - map the exit code: `0` → `pass`, `10` → `revise`, `20` → `escalate`, `1` or `2` → the review step `failed` with the stderr message
      - the judge verdict replaces the reviewer's verdict
      - if the judge says `revise` but the reviewer listed no findings, use the low-scoring question answers as the findings
      - record the judge score and confidence in the run report

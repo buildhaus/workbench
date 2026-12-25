@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { INTERACTIVE_TTY_ERROR } from "../auth/prompt.ts"
@@ -77,6 +77,15 @@ function makeGitRepo(dir: string, files: Record<string, string>, env: Record<str
   gitIn(dir, ["commit", "-m", "initial"], env)
 }
 
+async function waitFor(predicate: () => boolean, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (predicate()) return
+    await Bun.sleep(20)
+  }
+  throw new Error("Timed out waiting for condition")
+}
+
 async function inTempDir(run: (cwd: string) => Promise<void>): Promise<void> {
   const cwd = mkdtempSync(join(tmpdir(), "workbench-cli-"))
   try {
@@ -99,7 +108,7 @@ describe("invalid --pm value", () => {
     async () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, [
-          "--init",
+          "init",
           "--no-tui",
           "--name",
           "probe",
@@ -107,7 +116,7 @@ describe("invalid --pm value", () => {
           "jira",
         ])
 
-        expect(result.exitCode).toBe(1)
+        expect(result.exitCode).toBe(2)
         expect(result.stderr).toContain("github-issues")
         expect(result.stderr).toContain("linear")
         expect(readdirSync(cwd)).toEqual([])
@@ -119,19 +128,19 @@ describe("invalid --pm value", () => {
 
 describe("argument errors", () => {
   test(
-    "exits 1 with the two-line diagnostic for an unknown option",
+    "exits 2 for an unknown flag",
     async () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["--nope"])
-        expect(result.exitCode).toBe(1)
-        expect(result.stderr).toBe("error: Unknown option '--nope'\nRun `workbench --help` for usage.\n")
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain('Unknown flag "--nope"')
       })
     },
     SPAWN_TIMEOUT_MS
   )
 
   test(
-    "writes nothing to stdout for an unknown option",
+    "writes nothing to stdout for an unknown flag",
     async () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["--nope"])
@@ -142,22 +151,36 @@ describe("argument errors", () => {
   )
 
   test(
-    "reports a missing option value in the same shape",
+    "exits 2 for a missing flag value",
     async () => {
       await inTempDir(async (cwd) => {
-        const result = await runCli(cwd, ["--name"])
-        expect(result.stderr).toBe("error: Option '--name <value>' argument missing\nRun `workbench --help` for usage.\n")
+        const result = await runCli(cwd, ["init", "--name"])
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain("--name")
       })
     },
     SPAWN_TIMEOUT_MS
   )
 
   test(
-    "reports an unexpected positional in the same shape",
+    "exits 2 for an unknown command",
     async () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["foo"])
-        expect(result.stderr).toBe("error: Unexpected argument 'foo'. This command does not take positional arguments\nRun `workbench --help` for usage.\n")
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain('Unknown command "foo"')
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "exits 2 for an unexpected positional on init",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["init", "foo", "--no-tui"])
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain("foo")
       })
     },
     SPAWN_TIMEOUT_MS
@@ -189,11 +212,12 @@ describe("--version", () => {
   )
 
   test(
-    "takes precedence over --init and writes nothing",
+    "fails with a usage error when combined with a removed form",
     async () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["--version", "--init"])
-        expect(result.stdout).toBe(`${PACKAGE_VERSION}\n`)
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain('Unknown flag "--init"')
         expect(readdirSync(cwd)).toEqual([])
       })
     },
@@ -205,7 +229,8 @@ describe("--version", () => {
     async () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["--help", "--version"])
-        expect(result.stdout).toContain("USAGE:")
+        expect(result.exitCode).toBe(0)
+        expect(result.stdout).toContain("Usage:")
       })
     },
     SPAWN_TIMEOUT_MS
@@ -223,9 +248,130 @@ describe("--help", () => {
     },
     SPAWN_TIMEOUT_MS
   )
+
+  test(
+    "bare workbench prints help and exits 0",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, [])
+        expect(result.exitCode).toBe(0)
+        expect(result.stdout).toContain("workbench - Initialize a development workbench")
+        expect(result.stdout).toContain("Commands:")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
 })
 
-describe("standalone setup guard", () => {
+describe("removed root forms", () => {
+  test.each([["--init"], ["--sync"], ["--tui"], ["--org", "probe"]])(
+    "rejects %j with exit code 2 and no stdout",
+    async (...argv: string[]) => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, argv)
+        expect(result.exitCode).toBe(2)
+        expect(result.stdout).toBe("")
+        expect(result.stderr).toContain("Unknown flag")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
+describe("non-interactive TUI guard", () => {
+  test(
+    "init without a terminal fails and writes nothing",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["init"])
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toContain("--no-tui")
+        expect(readdirSync(cwd)).toEqual([])
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "setup without a terminal fails and writes nothing",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["setup"])
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toContain("--no-tui")
+        expect(readdirSync(cwd)).toEqual([])
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
+describe("TUI Ctrl+C", () => {
+  test(
+    "second Ctrl+C restores the terminal and exits 0 while a clone is running",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const fakeBin = mkdtempSync(join(tmpdir(), "workbench-fake-git-"))
+        const gitScript = join(fakeBin, "git")
+        writeFileSync(gitScript, "#!/bin/sh\nsleep 30\n")
+        chmodSync(gitScript, 0o755)
+        let output = ""
+        const proc = Bun.spawn([process.execPath, INDEX_TS, "init"], {
+          cwd,
+          env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH ?? ""}` },
+          terminal: {
+            columns: 80,
+            rows: 24,
+            data(_terminal, data) {
+              output += Buffer.from(data).toString()
+            },
+          },
+        })
+        try {
+          await waitFor(() => output.includes("Source Repository"), 10_000)
+          proc.terminal.write("\r")
+          await waitFor(() => output.includes("Name Your Workbench"), 10_000)
+          proc.terminal.write("\r")
+          await waitFor(() => output.includes("Cloning"), 10_000)
+          proc.terminal.write("\x03")
+          await Bun.sleep(50)
+          proc.terminal.write("\x03")
+          const exitCode = await Promise.race([
+            proc.exited,
+            Bun.sleep(2_000).then(() => "timeout" as const),
+          ])
+          expect(exitCode).toBe(0)
+          expect(readdirSync(cwd)).toEqual([])
+        } finally {
+          proc.kill()
+          rmSync(fakeBin, { recursive: true, force: true })
+        }
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
+describe("setup TUI flag validation", () => {
+  test.each([
+    ["--org", "probe"],
+    ["--code-repository", "https://example.invalid/x"],
+    ["--resource-repository", "https://example.invalid/y"],
+  ])(
+    "rejects %j without --no-tui with exit code 2",
+    async (...argv: string[]) => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["setup", ...argv])
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain("only work with --no-tui")
+        expect(readdirSync(cwd)).toEqual([])
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
+describe("setup --no-tui", () => {
   test(
     "refuses to run when .workbench/config.yaml already exists",
     async () => {
@@ -234,6 +380,8 @@ describe("standalone setup guard", () => {
         writeFileSync(join(cwd, ".workbench/config.yaml"), "source:\n  repository: x\n  branch: main\n")
 
         const result = await runCli(cwd, [
+          "setup",
+          "--no-tui",
           "--org",
           "probe",
           "--code-repository",
@@ -247,9 +395,42 @@ describe("standalone setup guard", () => {
     },
     SPAWN_TIMEOUT_MS
   )
+
+  test(
+    "requires --org",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, [
+          "setup",
+          "--no-tui",
+          "--code-repository",
+          "https://example.invalid/x",
+        ])
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain("organization is required (--org)")
+        expect(readdirSync(cwd)).toEqual([])
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "requires at least one repository",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["setup", "--no-tui", "--org", "probe"])
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain(
+          "at least one repository required (--code-repository or --resource-repository)"
+        )
+        expect(readdirSync(cwd)).toEqual([])
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
 })
 
-describe("--init --no-tui", () => {
+describe("init --no-tui", () => {
   test(
     "setup declined leaves a clean tree with config in the Source Import commit",
     async () => {
@@ -267,7 +448,7 @@ describe("--init --no-tui", () => {
 
         const result = await runCli(
           cwd,
-          ["--init", "--no-tui", "--name", "probe", "--source", `file://${origin}`],
+          ["init", "--no-tui", "--name", "probe", "--source", `file://${origin}`],
           env
         )
 
@@ -303,7 +484,7 @@ describe("--init --no-tui", () => {
         const result = await runCli(
           cwd,
           [
-            "--init",
+            "init",
             "--no-tui",
             "--name",
             "probe",
@@ -336,13 +517,14 @@ describe("--init --no-tui", () => {
 
 describe("auth", () => {
   test(
-    "with no subcommand prints help and exits non-zero",
+    "with no subcommand prints help and exits 0",
     async () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["auth"], isolatedHomeEnv(cwd))
-        expect(result.exitCode).toBe(1)
-        expect(result.stdout).toContain("workbench auth login")
-        expect(result.stdout).toContain("workbench auth logout")
+        expect(result.exitCode).toBe(0)
+        expect(result.stdout).toContain("Store credentials for external services")
+        expect(result.stdout).toContain("login")
+        expect(result.stdout).toContain("logout")
       })
     },
     SPAWN_TIMEOUT_MS
@@ -354,7 +536,7 @@ describe("auth", () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["auth", "--help"], isolatedHomeEnv(cwd))
         expect(result.exitCode).toBe(0)
-        expect(result.stdout).toContain("workbench auth login")
+        expect(result.stdout).toContain("Store credentials for external services")
         expect(result.stdout).toContain("typesafe")
       })
     },
@@ -367,7 +549,7 @@ describe("auth", () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["auth", "login", "--help"], isolatedHomeEnv(cwd))
         expect(result.exitCode).toBe(0)
-        expect(result.stdout).toContain("workbench auth login")
+        expect(result.stdout).toContain("Store credentials for a service")
       })
     },
     SPAWN_TIMEOUT_MS
@@ -379,19 +561,19 @@ describe("auth", () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["auth", "logout", "--help"], isolatedHomeEnv(cwd))
         expect(result.exitCode).toBe(0)
-        expect(result.stdout).toContain("workbench auth logout")
+        expect(result.stdout).toContain("Remove stored credentials for a service")
       })
     },
     SPAWN_TIMEOUT_MS
   )
 
   test(
-    "exits 1 for an unknown auth flag with a usage hint",
+    "exits 2 for an unknown auth flag",
     async () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["auth", "login", "--bogus"], isolatedHomeEnv(cwd))
-        expect(result.exitCode).toBe(1)
-        expect(result.stderr).toContain("Run `workbench auth --help` for usage.")
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain("Unknown flag")
       })
     },
     SPAWN_TIMEOUT_MS
@@ -403,7 +585,7 @@ describe("auth", () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["--help"], isolatedHomeEnv(cwd))
         expect(result.exitCode).toBe(0)
-        expect(result.stdout).toContain("workbench auth login")
+        expect(result.stdout).toContain("Store credentials for external services")
       })
     },
     SPAWN_TIMEOUT_MS
@@ -456,11 +638,12 @@ describe("judge", () => {
   )
 
   test(
-    "exits 1 for an unknown flag",
+    "exits 2 for an unknown flag",
     async () => {
       await inTempDir(async (cwd) => {
         const result = await runCli(cwd, ["judge", "--bogus"])
-        expect(result.exitCode).toBe(1)
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain("Unknown flag")
       })
     },
     SPAWN_TIMEOUT_MS
