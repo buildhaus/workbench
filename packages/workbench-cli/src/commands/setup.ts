@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { defineCommand } from "crustjs"
+import { CrustError, defineCommand } from "crustjs"
 import { checkAuth, checkRepoRoot } from "../utils/gh.ts"
 import { showMainMenu } from "../screens/mainMenu.ts"
 import { createInitProgress, executeInit, runInitFlow, type InitState } from "./init.ts"
@@ -8,6 +8,10 @@ import { setupFlags, toSetupOptions, type SetupOptions } from "./flags.ts"
 import type { CommandIO } from "./io.ts"
 import { detectMode } from "../theme"
 import { runWorkbenchTui } from "../tui/session.ts"
+
+function hasRepositories(options: SetupOptions): boolean {
+  return options.codeRepositories.length > 0 || options.resourceRepositories.length > 0
+}
 
 export async function runNonInteractiveSetup(
   options: SetupOptions,
@@ -18,9 +22,7 @@ export async function runNonInteractiveSetup(
     return 1
   }
 
-  const hasRepos =
-    options.codeRepositories.length > 0 || options.resourceRepositories.length > 0
-  if (!hasRepos) {
+  if (!hasRepositories(options)) {
     io.stderr("at least one repository required")
     return 1
   }
@@ -72,6 +74,12 @@ export function createSetupCommand() {
               ctx.exitCode(exitCode)
             }
             return
+          }
+          if (options.org || hasRepositories(options)) {
+            throw new CrustError(
+              "VALIDATION",
+              "--org, --code-repository and --resource-repository only work with --no-tui. Add --no-tui, or remove them to use the menu."
+            )
           }
           await detectMode()
           await runWorkbenchTui(

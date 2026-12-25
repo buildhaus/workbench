@@ -352,6 +352,25 @@ describe("TUI Ctrl+C", () => {
   )
 })
 
+describe("setup TUI flag validation", () => {
+  test.each([
+    ["--org", "probe"],
+    ["--code-repository", "https://example.invalid/x"],
+    ["--resource-repository", "https://example.invalid/y"],
+  ])(
+    "rejects %j without --no-tui with exit code 2",
+    async (...argv: string[]) => {
+      await inTempDir(async (cwd) => {
+        const result = await runCli(cwd, ["setup", ...argv])
+        expect(result.exitCode).toBe(2)
+        expect(result.stderr).toContain("only work with --no-tui")
+        expect(readdirSync(cwd)).toEqual([])
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
 describe("setup --no-tui", () => {
   test(
     "refuses to run when .workbench/config.yaml already exists",

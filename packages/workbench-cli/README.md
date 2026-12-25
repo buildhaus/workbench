@@ -92,6 +92,8 @@ workbench setup
 | `--pm <github-issues\|linear>` | Project management backend written to `.workbench/settings.yml` | `github-issues` |
 | `--tui`, `--no-tui` | Run interactively; `--no-tui` requires `--org` and at least one repository | `--tui` |
 
+`--org`, `--code-repository` and `--resource-repository` only work with `--no-tui`; without it, `workbench setup` fails with a usage error instead of opening the menu. `--pm` sets the default choice in the menu.
+
 ## Authentication
 
 Store credentials for external services with `workbench auth`:
