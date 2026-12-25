@@ -94,3 +94,12 @@ jobs:
       # PRs merged while this release was publishing need a new draft.
       - name: Refresh the draft release
         run: gh workflow run release-draft.yml --ref main
+
+  # Separate from publish so that a failed docs deployment can be retried without publishing to npm or JSR again.
+  docs:
+    needs: publish
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
