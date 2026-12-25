@@ -46,7 +46,7 @@ export interface SetupFlagValues {
   "resource-repository": readonly string[]
   "code-branch": string
   "resource-branch": string
-  pm: string
+  pm: ProjectManagement
   tui: boolean
 }
 
@@ -67,8 +67,7 @@ export function toSetupOptions(flags: SetupFlagValues): SetupOptions {
     resourceRepositories: flags["resource-repository"],
     codeBranch: flags["code-branch"],
     resourceBranch: flags["resource-branch"],
-    // Validated against PM_BACKENDS by the flag's choices.
-    pm: flags.pm as ProjectManagement,
+    pm: flags.pm,
     tui: flags.tui,
   }
 }
