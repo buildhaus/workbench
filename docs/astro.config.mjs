@@ -9,11 +9,13 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "Workbench",
+      social: [{ icon: "github", label: "GitHub", href: "https://github.com/buildhaus/workbench" }],
       plugins: [starlightLinksValidator()],
       customCss: ["./src/styles/custom.css"],
       components: {
         Footer: "./src/components/Footer.astro",
         PageTitle: "./src/components/PageTitle.astro",
+        Search: "./src/components/Search.astro",
         SiteTitle: "./src/components/SiteTitle.astro",
       },
       sidebar: [

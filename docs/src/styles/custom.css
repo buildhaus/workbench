@@ -10,6 +10,18 @@
   --sl-text-h4: 1.0625rem;
 }
 
+/* GitHub link: the same colour as the header controls beside it. */
+:is(.social-icons, .small-screen-links) a {
+  color: var(--sl-color-gray-1);
+}
+:is(.social-icons, .small-screen-links) a:hover {
+  color: var(--sl-color-white);
+}
+/* On small screens the link is in the header, so leave it out of the menu. */
+.mobile-preferences .social-icons {
+  display: none;
+}
+
 /* Sections: a clear break before each topic. */
 .sl-markdown-content > h2:not(:first-child) {
   margin-top: 3.5rem;
