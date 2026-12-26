@@ -1,0 +1,182 @@
+---
+// Starlight's footer, with Google Analytics and its cookie banner on the published site.
+import Default from "@astrojs/starlight/components/Footer.astro"
+
+const googleAnalyticsId = "G-7E5V9J6VGY"
+
+// GitHub Actions builds the published site, so local previews and builds aren't counted.
+const isPublishedBuild = process.env.GITHUB_ACTIONS === "true"
+---
+
+<Default><slot /></Default>
+
+{
+  isPublishedBuild && (
+    <cookie-consent data-analytics-id={googleAnalyticsId} data-pagefind-ignore="all">
+      <button type="button" class="settings" data-settings>
+        Cookie settings
+      </button>
+      <section class="banner" aria-label="Cookie consent" tabindex="-1" data-banner popover="manual">
+        <p>
+          We'd like to use Google Analytics cookies to see how this manual is used. They're only set
+          if you accept.
+        </p>
+        <div class="actions">
+          <button type="button" data-choice="declined">
+            Decline
+          </button>
+          <button type="button" data-choice="accepted">
+            Accept
+          </button>
+        </div>
+      </section>
+    </cookie-consent>
+  )
+}
+
+<script>
+  type Choice = "accepted" | "declined"
+
+  const storageKey = "workbench-docs-analytics-consent"
+
+  function readChoice(): string | null {
+    try {
+      return localStorage.getItem(storageKey)
+    } catch {
+      return null
+    }
+  }
+
+  function saveChoice(choice: Choice) {
+    try {
+      localStorage.setItem(storageKey, choice)
+    } catch {
+      // Storage is blocked, so the choice lasts for this page only.
+    }
+  }
+
+  function startAnalytics(id: string) {
+    const page = window as any
+    page[`ga-disable-${id}`] = false
+    if (page.gtag) return
+
+    page.dataLayer = page.dataLayer || []
+    page.gtag = function () {
+      page.dataLayer.push(arguments)
+    }
+    page.gtag("js", new Date())
+    page.gtag("config", id)
+
+    const script = document.createElement("script")
+    script.async = true
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${id}`
+    document.head.append(script)
+  }
+
+  function stopAnalytics(id: string) {
+    ;(window as any)[`ga-disable-${id}`] = true
+    for (const name of ["_ga", `_ga_${id.replace("G-", "")}`]) {
+      const expired = `${name}=; Max-Age=0; path=/`
+      document.cookie = expired
+      document.cookie = `${expired}; domain=${location.hostname}`
+    }
+  }
+
+  class CookieConsent extends HTMLElement {
+    connectedCallback() {
+      const id = this.dataset.analyticsId!
+      const banner = this.querySelector<HTMLElement>("[data-banner]")!
+      const settings = this.querySelector<HTMLButtonElement>("[data-settings]")!
+
+      const choice = readChoice()
+      if (choice === "accepted") startAnalytics(id)
+      if (choice !== "accepted" && choice !== "declined") banner.showPopover()
+
+      settings.addEventListener("click", () => {
+        banner.showPopover()
+        banner.focus()
+      })
+
+      for (const button of this.querySelectorAll<HTMLButtonElement>("[data-choice]")) {
+        button.addEventListener("click", () => {
+          const newChoice = button.dataset.choice as Choice
+          saveChoice(newChoice)
+          if (newChoice === "accepted") startAnalytics(id)
+          else stopAnalytics(id)
+          banner.hidePopover()
+          settings.focus({ preventScroll: true })
+        })
+      }
+    }
+  }
+
+  customElements.define("cookie-consent", CookieConsent)
+</script>
+
+<style>
+  cookie-consent {
+    display: block;
+    margin-top: 1.5rem;
+  }
+  button {
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--sl-text-sm);
+  }
+  .settings {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--sl-color-gray-3);
+    text-decoration: underline;
+  }
+  .settings:hover {
+    color: var(--sl-color-white);
+  }
+  /* A popover sits above the sidebars, which would otherwise cover the banner. */
+  .banner {
+    position: fixed;
+    inset: auto 1rem 1rem;
+    width: auto;
+    max-width: 42rem;
+    margin-inline: auto;
+    padding: 1rem 1.25rem;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    background-color: var(--sl-color-bg-nav);
+    color: var(--sl-color-text);
+    box-shadow: var(--sl-shadow-lg);
+    font-size: var(--sl-text-sm);
+    line-height: 1.6;
+  }
+  .banner:popover-open {
+    display: flex;
+  }
+  .banner p {
+    flex: 1 1 18rem;
+    margin: 0;
+  }
+  .actions {
+    display: flex;
+    gap: 0.75rem;
+  }
+  .actions button {
+    border: 1px solid var(--sl-color-gray-3);
+    border-radius: 0.375rem;
+    padding: 0.375rem 1rem;
+    background: none;
+    color: var(--sl-color-white);
+  }
+  .actions button:hover {
+    background-color: var(--sl-color-gray-6);
+  }
+  @media print {
+    cookie-consent {
+      display: none;
+    }
+  }
+</style>
