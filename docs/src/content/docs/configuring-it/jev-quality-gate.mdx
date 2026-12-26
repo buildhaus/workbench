@@ -138,8 +138,6 @@ The state files depend on the rubric's `target`:
 | `Ticket` | The reviewer's report, the `Ticket:` document and the issue description. |
 | `Research`, `Plan` and other document targets | The reviewer's report, the reviewed document (the latest document of that type) and the comparison document (the latest `Ticket:` document, or the issue description when none exists). |
 
-The root README summarises this more briefly; the table above describes the current behaviour.
-
 `workbench judge` reads each state file as text and sends:
 
 - a `POST` to `https://api.typesafe.ai/v1/systemone` with `Authorization: Bearer <key>` and `Content-Type: application/json`;
