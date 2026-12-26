@@ -542,7 +542,7 @@ Any of these stops the run immediately and runs no subsequent agent:
 | A blocking question is escalated and cannot be resolved | A critical or blocking decision needs you | Answer the pending decision, then rerun. |
 | `status-ticket` is `decomposed` | The issue is an epic split into sub-issues | Run `/implement` on each sub-issue individually; see [Decomposed issues](#decomposed-issues). |
 | `status-ticket` validation fails | Multiple or invalid status labels | Fix the status label; see [Invalid or unexpected statuses](#invalid-or-unexpected-statuses). |
-| Stop-step validation fails | Unknown stop step, or a stop point earlier than the current progression | Use a valid stop step; see [Stop-step validation failed](#stop-step-validation-failed). |
+| Stop-step validation fails | Unknown stop step, or a stop point at or before the current progression | Use a valid stop step; see [Stop-step validation failed](#stop-step-validation-failed). |
 | A review verdict is `escalate` | The reviewer escalated | Address the findings and rerun; see [Review escalation and needs-revision](#review-escalation-and-needs-revision). |
 | A review requests revision after `max_review_rounds` revisions in the run | The revision budget for this run was used | Address the findings and rerun; the budget resets each run. |
 

@@ -454,8 +454,8 @@ Restrict permissions with `chmod 600 <path>`, or fix or remove the file, when th
 | [`0`](#exit-0-success) | Success | All |
 | [`1`](#exit-1-runtime-error-or-abort) | Runtime error or abort | All |
 | [`2`](#exit-2-usage-or-validation-error) | Usage or validation error | All |
-| `10` | Judge revise: the score falls below the revise threshold | `judge` |
-| `20` | Judge escalate: the score falls below the escalate threshold | `judge` |
+| `10` | Judge revise: the score is below the `pass` threshold but not below the `revise` threshold | `judge` |
+| `20` | Judge escalate: the score is below the `revise` threshold | `judge` |
 
 ### Exit 0: success
 

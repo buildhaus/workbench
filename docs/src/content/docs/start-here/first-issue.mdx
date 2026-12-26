@@ -198,7 +198,7 @@ A workflow step can set `manual_review: true` to pause for your explicit approva
 /implement 42 plan
 ```
 
-Stop-step names are case-insensitive and validated before any agent runs. A stop point earlier than the current status fails fast with an error.
+Stop-step names are case-insensitive and validated before any agent runs. A stop point at or before the current status fails fast with an error.
 
 To resume, run `/implement 42` again. It picks up from the issue's status label, so `status:planned` resumes at `execute`. A run that stops because a step is blocked or a review escalates resumes the same way: address what was asked, then run `/implement 42` again. If you get stuck, see [Troubleshooting](/workbench/reference/troubleshooting/).
 

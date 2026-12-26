@@ -155,7 +155,7 @@ Under the hood, each slash command is powered by a dedicated sub-agent:
 ```
 
 `/implement` accepts an optional stop-step: an enabled step name from the workflow, or `review`.
-Input is case-insensitive, normalized to lowercase, and must not be earlier than the issue's current status progression.
+Input is case-insensitive, normalized to lowercase, and its stop point must be later than the issue's current status progression.
 
 ### Configuring the workflow
 

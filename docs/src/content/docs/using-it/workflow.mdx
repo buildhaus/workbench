@@ -202,7 +202,7 @@ The optional second argument is the name of an enabled step or the alias `review
 | `/implement 54 execute` | `implemented` (before review) |
 | `/implement 54 review` | `reviewed` |
 
-The argument is case-insensitive, normalised to lowercase and validated before any agent runs, and it must not be earlier than the issue's current progression. See [Slash commands](/workbench/using-it/slash-commands/#implement) for the full reference.
+The argument is case-insensitive, normalised to lowercase and validated before any agent runs, and its stop point must be later than the issue's current progression. See [Slash commands](/workbench/using-it/slash-commands/#implement) for the full reference.
 
 :::tip[Need to go backwards?]
 To roll an issue back to an earlier state, use `/revert`; it is user-invoked and never run by `/implement`. See [Reverting an issue](/workbench/using-it/reverting-an-issue/).

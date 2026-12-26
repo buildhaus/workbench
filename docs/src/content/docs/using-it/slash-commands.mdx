@@ -67,7 +67,7 @@ Resumes from the issue's current status label and runs the remaining enabled wor
 **Arguments**
 
 - `issue-id` (required) — the issue to drive.
-- `stop-step` (optional) — the name of an enabled step or the alias `review`. It is case-insensitive, normalised to lowercase, validated before any agent runs, and must not be earlier than the issue's current progression.
+- `stop-step` (optional) — the name of an enabled step or the alias `review`. It is case-insensitive, normalised to lowercase, validated before any agent runs, and its stop point must be later than the issue's current progression.
 
 With the default flow, `plan` stops after `planned`, `execute` stops after `implemented` (before review), and `review` stops after `reviewed`.
 
