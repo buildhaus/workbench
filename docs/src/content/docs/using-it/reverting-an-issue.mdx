@@ -1,0 +1,297 @@
+---
+title: Reverting an issue
+description: Roll an issue back to an earlier workflow state, or to where it started, with /revert.
+---
+
+import { CardGrid, LinkCard, Steps, TabItem, Tabs } from "@astrojs/starlight/components"
+
+`/revert` rolls an issue back to an earlier workflow state, or to its original state when no state is given. It does this by:
+
+- removing the artefacts later steps produced
+- resetting code when the target precedes code implementation
+- restoring or removing the status label
+
+```text
+/revert 54              # back to the original state
+/revert 54 researched   # back to an earlier status
+```
+
+:::caution[A revert is destructive]
+It always presents a complete plan and waits for explicit confirmation (`Proceed with this revert?`) before changing anything. Anything other than an affirmative confirmation cancels with no changes.
+:::
+
+## When to use /revert
+
+Use it to:
+
+- **Go back to a previous status** after later steps have run, for example after a review asks for changes and you would rather return to an earlier step.
+- **Discard later step documents and local copies** and re-run from a clean state.
+- **Return an issue to its original state**, before any workflow artefacts.
+- **Remove already-produced artefacts** for an issue with no status label (with an omitted state).
+
+It is not for moving forward. To continue the workflow use `/implement`; to sync managed files use [`workbench sync`](/workbench/using-it/syncing-updates/).
+
+A few rules always apply:
+
+- `/revert` is user-invoked only and never run by `/implement`. It is outside the orchestrator and is unaffected by step conditions.
+- Reverting when nothing would change is a no-op (the target equals the current status, or reverting to original when no artefacts exist).
+- It never modifies the issue title or description.
+
+## Examples
+
+```text
+/revert <issue-id> [state] [owner/repo]
+```
+
+**Arguments**
+
+- `issue-id` (required) — the issue to revert. Claude Code normalises it to uppercase, for example `pap-123` → `PAP-123`.
+- `state` (optional) — case-insensitive and normalised to lowercase, validated by the reverter against the issue's resolved flow. Omitted means revert to the original state.
+- `owner/repo` (optional, for GitHub Issues) — any argument containing `/` is treated as `owner/repo`.
+
+Extra or unrecognised arguments fail with `Usage: /revert <issue-id> [state] [owner/repo]` and do not spawn the agent. The wrapper does not validate `state`.
+
+```text
+/revert 54
+/revert 54 reviewed
+/revert 54 reviewed buildhaus/workbench
+/revert PAP-1234 researched
+```
+
+The three reverts below are illustrations for the default flow; the reverter derives the actual steps, statuses and artefacts from the resolved flow.
+
+### Reverting reviewed to implemented
+
+`/revert 54 implemented`, from `reviewed`:
+
+- Keeps code, commits and execution-step artefacts.
+- Deletes review-gate artefacts (the `Review:` document(s) and local review copies).
+- Sets `status:implemented`.
+
+### Reverting to an earlier status
+
+`/revert 54 researched`:
+
+- Deletes plan, execution and review artefacts and reports.
+- Resets to the parent of the earliest `Delivers` commit.
+- Sets `status:researched`.
+
+### Reverting to the original state
+
+`/revert 54`, with no state:
+
+- Deletes all workbench documents including `Ticket:` documents.
+- Deletes all `thoughts/` copies for the issue.
+- Resets code.
+- Removes all status labels.
+- Leaves the original title/description, non-status labels, human comments and dependency markers.
+
+### GitHub Issues and Linear
+
+<Tabs syncKey="pm">
+<TabItem label="GitHub Issues">
+
+Issue IDs are numeric, such as `54`, and Workbench needs `owner/repo`. It resolves the repository from the invocation input (`/revert`'s optional `owner/repo`), then from the current repository, then by asking you for `owner/repo`:
+
+```text
+/revert 54 reviewed buildhaus/workbench
+```
+
+See [GitHub Issues](/workbench/configuring-it/github-issues/) for setup and status-label detail.
+
+</TabItem>
+<TabItem label="Linear">
+
+Identifiers such as `PAP-1234` are unique across the workspace, so no repository is needed.
+
+Linear does not support document deletion, so `/revert` stops before changing anything and reports the limitation. See [Linear](/workbench/configuring-it/linear/) for setup and status-label detail.
+
+</TabItem>
+</Tabs>
+
+## What /revert deletes, resets and keeps
+
+| Artefact | On reverting | Notes |
+|---|---|---|
+| Project management documents | Deletes documents from reverted status points, no-status steps and orchestrator artefacts | Keep artefacts at or before the target and `Original PRD:` documents |
+| Local `thoughts/` files | Deletes files matching the reverted steps' patterns for the exact issue ID | Only existing files; other issues untouched |
+| Code and commits | Resets only when the target precedes code implementation | Kept at or after the code-producing step's status point |
+| Status label | Restores the target status label, or removes all status labels for original | Non-status labels always preserved |
+| Always kept | Issue title and description, non-status labels, human comments, dependency markers, `Original PRD:` documents | Never deleted or edited |
+
+The sections below give the exact rules for each.
+
+### Project management documents
+
+**What it deletes**
+
+- The workbench documents belonging to the reverted status points, including `(part N)` follow-up titles and multi-comment split parts. It uses the PM skill's deletion mechanics: a full-body, paginated listing, with each follow-up or split part deleted separately.
+- On every actual revert, orchestrator-produced artefacts (the `Implementation Report:` document) and the non-code artefacts of steps without a status.
+- When reverting to original, every step's artefacts, including the `Ticket:` document(s) and their local copies.
+
+Artefacts belonging to steps whose status point lies at or before the target are kept.
+
+**What it never deletes**
+
+- `Original PRD:` documents
+- document types not attributable to a step or orchestrator artefact
+- dependency marker comments (`workbench:blocked-by` / `workbench:blocks`)
+- human comments
+
+It never updates or edits existing documents. Deletion is the documented append-only exception for `/revert`, and no new document is posted.
+
+:::note[Linear cannot delete documents]
+On Linear, document deletion is not supported, so `/revert` stops before deleting anything, reports the limitation clearly and makes no changes (no document, label, description or relation mutation).
+:::
+
+### Local files
+
+- It deletes files under `thoughts/` from the directories and naming patterns declared by the reverted steps' agent bodies, scoped to the exact `{issue_id}_` prefix (so `88` never matches `880`).
+- It deletes only files that exist. Files belonging to other issues are untouched.
+- It includes the ticket's local copy when reverting to original.
+
+In the default flow the shipped agent bodies declare `thoughts/tickets/`, `thoughts/research/`, `thoughts/plans/`, `thoughts/executions/` and `thoughts/reviews/`, but the reverter derives the patterns at run time rather than from a fixed list.
+
+### Code and commits
+
+The reverter identifies the code-producing step(s) from the agent bodies. In the default flow the `execute` step produces code and the `commit` step records it, and a commit-making step's commits attach to the code-producing step.
+
+**When code is kept.** The working tree and commits are untouched when the target is at or after the code-producing step's `status` point (in the default flow, target `implemented` or later).
+
+**When code is reverted.** Code is reverted when the target is original or strictly before that `status` point:
+
+1. **Find the issue's commits.** The reverter looks for commits reachable from `HEAD` on the current branch whose message contains an exact `Delivers {issue_id}` trailer line. For numeric GitHub IDs it accepts `Delivers #{issue_id}`. Matching is exact, so `88` never matches `880`, and `Relates to` or other reference styles are never treated as issue commits.
+2. **Reset to the commit before them.** If at least one exists, the base commit is the first parent of the earliest such commit. `git reset --hard <base>` resets to that base and discards every commit after it, including interleaved non-issue commits. Every discarded commit is listed in the plan.
+3. **Or discard uncommitted changes.** If no issue-associated commit exists on the current branch, there is no base commit. If tracked working-tree changes exist, they are discarded with `git reset --hard HEAD`, only after confirmation.
+
+**Untracked files.** `git reset --hard` does not remove them. Untracked files from `git status --porcelain` are listed in the plan and deleted only when you explicitly confirm each path. It never runs an unscoped `git clean`.
+
+**What it never touches.** It never touches `projects/` or `resources/` submodules, never creates or switches branches, never commits and never pushes.
+
+:::caution[More than one code-producing step]
+The plan warns prominently, lists every discarded commit and requires explicit confirmation; declining cancels with no changes.
+:::
+
+### Status label
+
+- **For a state target** — the label is ensured (created if absent), the current `status:` label(s) are removed and the target status label is added, preserving all non-status labels.
+- **For original (omitted state)** — all status labels are removed and none is added; all non-status labels are preserved. The ensure-label step is skipped since no label is applied.
+
+The status label is set last; if an earlier action fails, the target status is not set.
+
+### What is always kept
+
+- The issue title and description (never modified).
+- Non-status labels.
+- Human comments.
+- Dependency markers (`workbench:blocked-by` / `workbench:blocks`).
+- `Original PRD:` documents.
+- Artefacts at or before the target state.
+- Code and commits at or after the code-producing step's status point.
+
+`/revert` also posts no new project management document or comment, and writes no new local file.
+
+## How a revert runs
+
+In short: the reverter checks the target, shows you a plan, waits for your confirmation, and only then makes changes.
+
+### Target and state validation
+
+The reverter validates the issue's current status and the requested target before building any plan. Any invalid input makes no changes.
+
+| Current state | What `/revert` accepts |
+|---|---|
+| A normal status | Progression points strictly earlier than the current one, plus original. A target equal to the current status is a no-op |
+| No status label | Only original (omitted `state`). An explicit `state` is refused. Omitted state removes any agent artefacts present, or reports a no-op when none exist |
+| `needs-revision` | Progression points strictly earlier than the revised step's completion status, plus original. The revised step comes from the latest review document's `Step` header; the reverter asks which reviewed step if it cannot tell |
+| A status belonging to a disabled step | Enabled progression points strictly earlier than that step's position, plus original (only original if none lie earlier). The position comes from the full configured flow order including disabled steps |
+| `decomposed` | Refused, with no changes. The issue has sub-issues and must be reverted individually |
+| Malformed status (multiple `status:` labels or a value outside the allowed set) | Stops with the status-validation error and makes no changes |
+
+A target later than the current status, a step name, `needs-revision`, `decomposed` or any other unrecognised value is refused. The error lists the valid targets for the issue and notes that omitting the state reverts to original.
+
+The PM skill's status guard does not block an intentional backward revert: its valid-but-unexpected warning is satisfied by the explicit revert plan and confirmation.
+
+### The plan
+
+Before changing anything, `/revert` presents a complete plan. The shape is illustrative, for example:
+
+```text
+Revert issue 54 — Add widget caching (reviewed → implemented)
+Flow: default (ticket → research → plan → execute [review] → commit)
+Reverted points: reviewed (execute review gate)
+Delete documents:
+  - Review: 54 - execute (round 1) (comment 123456)
+Delete local files:
+  - thoughts/reviews/54_execute_round1_review.md
+Code and commits: kept (target is at or after implemented)
+Status label: status:reviewed → status:implemented
+Proceed with this revert?
+```
+
+The plan contains:
+
+- the issue ID and title;
+- the current status and target state (or original);
+- the resolved flow and the derived artefact mapping — which steps/points are reverted and which are kept;
+- every project management document to delete, with its title and comment/document ID;
+- every local file to delete;
+- the git base commit and the full list of commits to discard (including interleaved non-issue commits), or the no-base-commit case;
+- uncommitted/untracked working-tree warnings;
+- the label change (the target status label, or removal of all status labels for original).
+
+### Confirmation, execution and failure
+
+The reverter asks exactly **`Proceed with this revert?`** and waits. Anything other than an affirmative confirmation cancels with no changes and reports that the revert was cancelled.
+
+After confirmation it executes in this order:
+
+<Steps>
+
+1. Delete the confirmed project management documents.
+
+2. Delete the confirmed local files (explicit paths only).
+
+3. Perform the confirmed git reset, tracked-change discard and any explicitly confirmed untracked-file deletions.
+
+4. Set the status label last.
+
+</Steps>
+
+The possible outcomes are:
+
+| Outcome | What happened |
+|---|---|
+| **Completed** | The plan was confirmed and executed. The reverter prints a concise summary of what was deleted and reset and the resulting status |
+| **Cancelled** | Anything other than an affirmative confirmation; no changes |
+| **No-op** | The target equals the current status, or original with no artefacts; no changes |
+| **Failed** | An action failed. The reverter stops, reports what succeeded and what failed, and does not set the target status |
+
+A completed revert leaves the issue exactly as it would have been at the target state.
+
+The `/revert` command relays reverter questions to you and resumes it until completion. It works in a fresh session: session context may be used as supplementary evidence, but every claim is verified against project management state and git state.
+
+### Flow-agnostic behaviour
+
+`/revert` works with whatever flow you have configured, so do not treat any one list of statuses or documents as fixed. For the default flow, the progression is:
+
+```text
+original → open (ticket) → researched (research) → planned (plan) → implemented (execute) → reviewed (execute review gate)
+```
+
+The default `commit` step has no status, and its commits attach to the code-producing `execute` step.
+
+For any flow, the reverter works it out like this:
+
+- **Resolving the flow** — it reads the workflow from `.workbench/settings.yml`, falling back to the default flow when it is absent. It then reads the relevant agent bodies and derives document prefixes and markers, local file patterns and which steps change code or create commits at run time.
+- **Building the progression** — it takes the enabled steps' `status` points followed by each step's `review.status` when present, with original below the first. Steps without a status have no progression point (their non-code artefacts are removed on every actual revert).
+- **Deciding what to revert** — a status point strictly after the target is reverted; the target and earlier points are kept. A step's own agent artefacts belong to its `status` point; a review gate's artefacts belong to its `review.status` point.
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
+  <LinkCard title="Slash commands" description="Command arguments, options and examples." href="/workbench/using-it/slash-commands/" />
+  <LinkCard title="Agents" description="More on the reverter and the other agents." href="/workbench/using-it/agents/" />
+  <LinkCard title="Troubleshooting" description="Common problems and fixes." href="/workbench/reference/troubleshooting/" />
+</CardGrid>

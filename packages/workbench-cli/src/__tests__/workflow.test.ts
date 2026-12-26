@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { load } from "js-yaml"
 import { serializeSettings } from "../utils/config.ts"
@@ -19,6 +20,7 @@ interface WorkflowStep {
   enabled?: boolean
   manual_review?: boolean
   condition?: string
+  instructions?: string
   status?: string
   review?: { agent?: string; status?: string; rubric?: string }
 }
@@ -182,12 +184,27 @@ describe("settings schema: workflow", () => {
     expect(flowInvariantErrors(workflow)).toEqual([])
   })
 
+  test("accepts a step with an instructions path", async () => {
+    const schema = await readSchema()
+    const workflow: Workflow = {
+      steps: [
+        { name: "plan", agent: "planner", status: "planned", instructions: "docs/instructions.md" },
+        { name: "commit", agent: "committer" },
+      ],
+    }
+
+    expect(schemaErrors(settingsWith(workflow), schema)).toEqual([])
+    expect(flowInvariantErrors(workflow)).toEqual([])
+  })
+
   const invalidSamples: Array<[string, unknown]> = [
     ["an unknown step key", sampleWithStep({ name: "x", agent: "x", colour: "red" })],
     ["a missing agent", sampleWithStep({ name: "x" })],
     ["a non-boolean enabled", sampleWithStep({ name: "x", agent: "x", enabled: "yes" })],
     ["a non-boolean manual_review", sampleWithStep({ name: "x", agent: "x", manual_review: "yes" })],
     ["a non-string condition", sampleWithStep({ name: "x", agent: "x", condition: true })],
+    ["a non-string instructions", sampleWithStep({ name: "x", agent: "x", instructions: true })],
+    ["empty instructions", sampleWithStep({ name: "x", agent: "x", instructions: "" })],
     ["empty steps", { steps: [] }],
     ["a bad status pattern", sampleWithStep({ name: "x", agent: "x", status: "Needs Work" })],
     ["an unknown workflow key", { ...FULL_SAMPLE, colour: "red" }],
@@ -207,13 +224,62 @@ describe("settings schema: workflow", () => {
   }
 })
 
+function asDefaultFlow(flow: Workflow): Workflow {
+  return {
+    ...flow,
+    steps: flow.steps
+      .filter((step) => step.agent !== "documenter")
+      .map((step) => {
+        if (step.agent !== "executer") {
+          return step
+        }
+        const { condition: _condition, ...rest } = step
+        return rest
+      }),
+  }
+}
+
 describe("default workflow parity", () => {
-  test("the shipped settings workflow matches the implement skill default flow", async () => {
-    expect(await readShippedWorkflow()).toEqual(await readDefaultFlow())
+  test("the shipped settings workflow matches the implement skill default flow after removing the documentation additions", async () => {
+    const shipped = await readShippedWorkflow()
+
+    expect(shipped).toBeDefined()
+    expect(asDefaultFlow(shipped as Workflow)).toEqual(await readDefaultFlow())
   })
 
   test("the init default workflow matches the implement skill default flow", async () => {
     expect(initDefaultWorkflow()).toEqual(await readDefaultFlow())
+  })
+})
+
+describe("shipped documentation step", () => {
+  test("enables exactly one documenter step between execute and commit", async () => {
+    const workflow = await readShippedWorkflow()
+    const steps = workflow?.steps ?? []
+    const documents = steps.filter((step) => step.agent === "documenter")
+
+    expect(documents).toHaveLength(1)
+    const index = steps.findIndex((step) => step.agent === "documenter")
+    expect(steps[index].name).toBe("document")
+    expect(steps[index - 1]?.name).toBe("execute")
+    expect(steps[index + 1]?.name).toBe("commit")
+    expect(documents[0]).toEqual({
+      name: "document",
+      agent: "documenter",
+      enabled: true,
+      manual_review: false,
+      instructions: "docs/documentation-instructions.md",
+      status: "documented",
+      review: { agent: "reviewer", rubric: "docs", status: "docs-reviewed" },
+    })
+  })
+
+  test("references an instructions file that exists on disk", async () => {
+    const workflow = await readShippedWorkflow()
+    const documentStep = workflow?.steps.find((step) => step.agent === "documenter")
+
+    expect(documentStep?.instructions).toBeTruthy()
+    expect(existsSync(join(REPO_ROOT, documentStep!.instructions!))).toBe(true)
   })
 })
 
@@ -240,12 +306,25 @@ describe("implement skill default flow", () => {
     }
   })
 
-  test("default steps omit condition", async () => {
-    const flows = [await readDefaultFlow(), await readShippedWorkflow(), initDefaultWorkflow()]
+  test("the implement skill default flow and init default declare no conditions", async () => {
+    const flows = [await readDefaultFlow(), initDefaultWorkflow()]
 
     for (const flow of flows) {
       expect(flow).toBeDefined()
       for (const step of flow!.steps) {
+        expect(step.condition).toBeUndefined()
+      }
+    }
+  })
+
+  test("only the shipped settings declare the execute condition, on the execute step alone", async () => {
+    const flow = await readShippedWorkflow()
+
+    expect(flow).toBeDefined()
+    for (const step of flow!.steps) {
+      if (step.name === "execute") {
+        expect(step.condition?.trim()).toBeTruthy()
+      } else {
         expect(step.condition).toBeUndefined()
       }
     }

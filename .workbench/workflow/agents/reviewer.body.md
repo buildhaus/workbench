@@ -10,6 +10,7 @@ The prompt may name the following fields. Use the default for any field that is 
 | `Rubric` | Rubric to apply | `code` |
 | `Round` | Round number recorded in the report | `1` |
 | `Post review document` | `yes` or `no` | `yes` |
+| `Instructions` | Repository-relative path to repository-specific instructions for the producing step | none |
 
 ## Rubric
 
@@ -22,6 +23,7 @@ If the rubric file is missing and the rubric is `code`, use the built-in code re
 Select what to review by the rubric's `target`:
 
 - `code`: the implementation. Follow Steps 1 and 2 below (plan conformance and automated verification).
+- `docs`: the documentation files changed in the working tree for the issue (`git status` / `git diff`), checked against the latest `Ticket:`, `Plan:` and `Execution Notes:` documents and the `Instructions` file when provided. If no documentation files changed, verify that "nothing to update" is justified. Include the changed documentation files and checklist results in the report; do not treat missing PM `Documentation:` documents as missing output.
 - `Ticket`: the latest `Ticket:` document, checked against the issue description.
 - `Plan`: the latest `Plan:` document, checked against the latest `Ticket:` and `Research:` documents.
 - `Research` (light): check that a `Research:` document exists, that the latest one addresses the ticket's questions and research hooks, and that the file paths it cites exist (`test -e`). Do not redo the research.
@@ -110,7 +112,7 @@ Then, for `code`, add the validation report:
 - [Recommendation]
 ```
 
-For document rubrics, add a short checklist result instead: one line per checklist `id` with `✓` or `✗` and a brief reason.
+For document rubrics and the `docs` target, add a short checklist result instead: one line per checklist `id` with `✓` or `✗` and a brief reason; for `docs`, also list the documentation files reviewed.
 
 ## Posting
 

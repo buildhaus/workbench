@@ -1,0 +1,335 @@
+---
+title: Linear
+description: Use Linear as the home for your workflow. Connect it, see how Workbench uses issues, labels and documents, and fix common problems.
+---
+
+import { CardGrid, LinkCard, Steps, TabItem, Tabs } from "@astrojs/starlight/components"
+
+Linear is one of the two `project_management` backends. Workbench drives your issues, labels, documents and sub-issues through Linear MCP tools connected through your harness.
+
+The Linear issue is the source of truth: its description and its documents hold the workflow artefacts, and status is tracked with the `status-ticket` label group. Linear identifiers such as `PAP-1234` are unique across the workspace, so Workbench needs no repository for them.
+
+Using GitHub Issues instead? See [GitHub Issues](/workbench/configuring-it/github-issues/), or [how the two differ](#differences-from-github-issues).
+
+## Setup and authentication
+
+### Setup checklist
+
+<Steps>
+
+1. Make sure the workbench is installed and the GitHub CLI is authenticated (`gh auth login`). See [Installation](/workbench/start-here/installation/).
+
+2. Confirm your Linear workspace and the issues you will work on.
+
+3. Set `project_management: linear` in `.workbench/settings.yml`.
+
+4. In your harness, connect and authenticate the `linear` MCP server.
+
+5. Run `/ticket <issue-id>` or `/implement <issue-id>`, for example `/implement PAP-1234`.
+
+</Steps>
+
+The sections below explain each part.
+
+### Choosing the backend
+
+The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, either `linear` or `github-issues`. `github-issues` is the default that `workbench init` writes, so `linear` is an explicit choice.
+
+```yaml
+project_management: linear
+```
+
+You can set it in any of these ways:
+
+- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen, where `linear` is described as "Linear issues". Non-interactively, pass `--pm <github-issues|linear>`, which defaults to `github-issues`.
+- **`workbench setup --pm <github-issues|linear>`** — sets the default choice in the setup menu.
+- **Hand editing** — editing `.workbench/settings.yml` directly remains valid.
+
+:::note
+`workbench init` writes `project_management` when it also sets up repositories. Without repositories it finishes initialisation and prints the command to run `workbench setup`.
+:::
+
+An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear` (exit code 2) and writes nothing.
+
+### Linear MCP server and authentication
+
+All Linear project management operations use Linear MCP tools. The `linear` MCP server is preconfigured at `https://mcp.linear.app/mcp`, so you only need to sign in. Authentication is an OAuth sign-in to Linear through your harness's MCP client:
+
+<Tabs>
+<TabItem label="OpenCode">
+
+Open `/mcps`, select the `linear` server and sign in, or run:
+
+```bash
+opencode mcp auth linear
+```
+
+The server is configured under `mcp.servers` in `.opencode/opencode.json`. See [OpenCode MCP servers](https://opencode.ai/docs/mcp-servers/).
+
+</TabItem>
+<TabItem label="Claude Code">
+
+Run `/mcp`, select the server and sign in.
+
+The server is configured under `mcpServers` in `.claude/settings.json`. See [Claude Code MCP](https://code.claude.com/docs/en/mcp).
+
+</TabItem>
+</Tabs>
+
+Linear's own setup details are in [Linear MCP server](https://linear.app/docs/mcp).
+
+:::caution[Never paste a Linear token into settings]
+There is no Linear API key, token or environment variable to put in `.workbench/settings.yml`: authentication stays with the MCP connection in your harness, and `workbench auth` has no Linear service.
+:::
+
+The Linear skill has no startup checks. It relies on the `linear` MCP connection being available.
+
+### GitHub CLI prerequisite
+
+You still need the [GitHub CLI](https://cli.github.com) (`gh`), even with Linear, because the workbench repository itself is hosted on GitHub. This is separate from the Linear MCP authentication agents use at runtime.
+
+- `workbench init` uses `gh` for organisation and repository discovery and remote repository creation.
+- `workbench setup` runs `gh auth status` and fails with the message below, even when `project_management: linear`.
+
+```text
+gh CLI is not authenticated. Run `gh auth login` first.
+```
+
+Install and authenticate `gh` with `gh auth login` as in [Installation](/workbench/start-here/installation/).
+
+### Synced configuration and skill
+
+The Linear integration is the skill at `.workbench/workflow/skills/linear/SKILL.md`, linked into `.opencode` at `.opencode/skill/linear/SKILL.md` (the same file). Both harness configurations ship with the workbench.
+
+`.workbench/workflow`, `.opencode` and `.claude` are synced paths, so customisations to the skill and to the Linear MCP entries in `.opencode/opencode.json` and `.claude/settings.json` are overwritten by `workbench sync`. See [Syncing updates](/workbench/using-it/syncing-updates/).
+
+## How issues, labels and documents are used
+
+The Linear issue is the sole source of truth for the workflow: its description and its documents on Linear are the inputs agents read.
+
+- **Local files** under `thoughts/` are convenience copies only; agents do not read them as inputs.
+- **Documents** are append-only and never edited in place. Workbench uses the latest document of each type (or the latest part).
+- **Issue IDs** have the form `{PREFIX}-{NUMBER}`, such as `PAP-1234`. Write them as Linear displays them; Workbench normalises identifiers to uppercase where it handles them (for example `/context` turns `pap-123` into `PAP-123`).
+
+### Documents on the issue
+
+Workbench documents are native Linear documents attached to the issue, not comments. Each uses the title format `{Prefix}: {issue_id} - {topic}` (for example `Research: PAP-7018 - Topic Name`) and one of these prefixes:
+
+| Prefix | Comes from |
+|---|---|
+| `Ticket:` | ticket |
+| `Research:` | research |
+| `Plan:` | plan |
+| `Execution Notes:` | execute |
+| `Review:` | the review gate |
+| `Implementation Report:` | every `/implement` run |
+
+- **Follow-ups** — a follow-up document is a new document titled with `(part N)` and is complete on its own; an existing document is never updated.
+- **Literal Markdown** — document content is literal Markdown with literal newlines and special characters, not escaped sequences.
+- **Finding documents** — Workbench reads the documents attached to the issue and identifies each type by its title prefix. There are no comment markers or comment splitting on Linear, and no `Original PRD:` document type.
+- **Append-only contract** — never edit or reuse an existing document; post a new document through the workflow.
+
+:::caution[`/revert` cannot run on Linear]
+The integration does not support deleting Linear documents, so operations that need it stop before making any change. `/revert` stops before deleting anything, reports the limitation clearly and makes no changes: no document, label, description or relation mutation. See [Reverting an issue](/workbench/using-it/reverting-an-issue/).
+:::
+
+### Status labels and the status guard
+
+Status is tracked with the `status-ticket` label group in Linear. Values are always written in lowercase. The default lifecycle is:
+
+```text
+open → researched → planned → implemented → reviewed
+```
+
+- **`needs-revision`** is set by the orchestrator when a review requests changes and is valid at any point in the flow.
+- **`decomposed`** is the terminal state for a decomposed epic; no further workflow steps apply.
+- **Your own statuses** — a configured workflow extends the allowed status set with its own statuses. See [Workflow steps](/workbench/configuring-it/workflow-steps/).
+
+:::note[Status labels must live in the group]
+Before setting a status, Workbench checks the workspace for the status label and, if absent, creates it in the `status-ticket` label group. Custom workflow statuses and `needs-revision` may not exist yet. A status label outside the `status-ticket` group would not be recognised as a status.
+:::
+
+#### What the guard checks
+
+The status guard runs before workflow operations and before label updates. Workbench inspects the issue's labels for the `status-ticket` group value. No `status-ticket` value is a valid start state; exactly one allowed value is valid. Multiple `status-ticket` values or a non-canonical value is invalid and a hard stop:
+
+```text
+Status-ticket validation failed
+- Found: <values>
+- Allowed: open, researched, planned, implemented, reviewed, needs-revision, decomposed
+- Reason: multiple values | invalid value
+- Remediation: keep exactly one allowed value, or remove all to reset to start state
+```
+
+The `Allowed:` line lists the workflow's allowed statuses; the default set is shown above.
+
+A valid status that is not the one the operation expects produces a warning and waits for explicit confirmation:
+
+```text
+The `status-ticket` label is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?
+```
+
+#### How a status update treats other labels
+
+Updating status removes only the existing `status-ticket` group value in the allowed set, keeps all non-status labels and appends the new status value. For example, setting `PAP-7018` to `planned`:
+
+| Before | After |
+|---|---|
+| `["researched", "Improvement"]` | `["Improvement", "planned"]` |
+
+#### Resetting an issue by hand
+
+`/revert` does not remove status on Linear because it stops before any change. To reset an issue to the start state, keep exactly one allowed `status-ticket` value or remove all status values, as the remediation line describes, while preserving non-status labels.
+
+### Labels
+
+`Epic` is a type label, like `Feature` and `Improvement`, not a `status-ticket` label. It is a permanent marker of the issue's nature as an epic and is never removed by status transitions. `decomposed` is a `status-ticket` label and the terminal state for a decomposed epic.
+
+Before applying `Epic` or `decomposed`, Workbench verifies the label exists in the workspace and, if absent, creates it, adding `decomposed` to the `status-ticket` group so it belongs to the status group.
+
+Linear has no standard label colour or description table and no `priority:*` or `estimate:*` metadata label protocol.
+
+### Dependencies and sub-issues
+
+Linear has native issue relations and dependencies, so there are no paired comment markers and no comment-based cycle detection.
+
+- **Dependencies** — Workbench sets a dependency with `blockedBy` on the issue and reads related issues through the issue's relations.
+- **Sub-issues** — they appear as the children of a parent issue. Creating one links it to its parent with `parentId`.
+
+Sub-issues created for a decomposed epic never carry a `status-ticket` label: they start with no workflow status and you begin the workflow on each individually via `/implement`.
+
+### Issue references
+
+| Reference | Format |
+|---|---|
+| Issue URL, in documents and plans | `https://linear.app/{workspace}/issue/{issue_id}/{slug}` |
+| Trailer on the first commit | `Delivers {issue_id}`, with no `#`, for example `Delivers PAP-7018` |
+| Issue ID in a branch name | The `{PREFIX}-{NUMBER}` segment, normalised to uppercase, for example `feature/pap-7024-desc` → `PAP-7024` |
+
+The trailer creates bidirectional links in the Linear UI between the commit and the issue. It is included on the first commit only when an issue ID is associated with the changes.
+
+## Differences from GitHub Issues
+
+| | GitHub Issues | Linear |
+|---|---|---|
+| **Default backend** | Yes | No |
+| **Authentication** | The `gh` CLI and `gh auth status`, including the skill's startup checks | The preconfigured Linear MCP server with OAuth sign-in in your harness. No token in settings and no skill startup check; the workbench repository setup still uses `gh` |
+| **Issue IDs** | Numeric (`54`), unique within a repository, so `owner/repo` is needed | `{PREFIX}-{NUMBER}` (`PAP-1234`), unique across the workspace and passed on their own |
+| **Documents** | Append-only issue comments with `<!-- workbench:document:{Type} -->` markers and headings `### {Prefix}: {issue_id} - {topic}` | Native documents on the issue with the six prefixes and no markers |
+| **Long documents** | `part=N/M` splitting | No splitting |
+| **`Original PRD:`** | Supported | Not used |
+| **`/revert`** | Can delete documents | Stops before any change, because document deletion is not supported |
+| **Status labels** | `status:`-prefixed labels with standard colours | The `status-ticket` label group with lowercase values, missing status labels created in the group, and Linear-specific validation and warning wording |
+| **Dependencies** | Paired comment markers with cycle detection | Native `blockedBy` relations with no comment markers or cycle detection |
+| **Sub-issues** | The GitHub sub-issues API | `parentId`/children |
+| **Commit trailer** | `Delivers #54` | `Delivers PAP-1234` |
+| **Branch names** | `feature/{number}-{slug}` | ID extracted from `{PREFIX}-{NUMBER}` and uppercased |
+
+## Common problems
+
+### Connection and settings
+
+<details>
+<summary>The Linear MCP server is not connected or not authenticated</summary>
+
+**Cause:** Agents cannot read or update the issue.
+
+**What to do:** Connect and authenticate the `linear` MCP server in your harness and sign in again; see [Linear MCP server](https://linear.app/docs/mcp).
+
+</details>
+
+<details>
+<summary>``gh CLI is not authenticated. Run `gh auth login` first.`` when running `workbench setup` with Linear</summary>
+
+**Cause:** `workbench setup` requires `gh` authentication even when `project_management: linear`, because the workbench repository is on GitHub.
+
+**What to do:** Run `gh auth login` and retry. See [Installation](/workbench/start-here/installation/).
+
+</details>
+
+<details>
+<summary>`` No project management tool configured. Add `project_management: <tool>` to `.workbench/settings.yml` ``</summary>
+
+**Cause:** `.workbench/settings.yml` is missing `project_management`.
+
+**What to do:** Add `project_management: linear`. See [`settings.yml`](/workbench/reference/settings-yml/).
+
+</details>
+
+### Status and labels
+
+<details>
+<summary>`Status-ticket validation failed` with `Found: ...` and `Reason: multiple values | invalid value`</summary>
+
+**Cause:** The issue has multiple `status-ticket` labels or a non-canonical status value.
+
+**What to do:** Keep exactly one allowed `status-ticket` value, or remove all status values to reset the start state. See [Workflow steps](/workbench/configuring-it/workflow-steps/) and [The workflow](/workbench/using-it/workflow/).
+
+</details>
+
+<details>
+<summary>``The `status-ticket` label is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?``</summary>
+
+**Cause:** The issue is not at the expected status for the operation.
+
+**What to do:** Confirm whether to proceed, or set the status to the expected value. See [The workflow](/workbench/using-it/workflow/).
+
+</details>
+
+<details>
+<summary>Status not picked up / status label ignored</summary>
+
+**Cause:** The label is outside the `status-ticket` label group, or is not a lowercase status.
+
+**What to do:** Create or move the label into the `status-ticket` label group.
+
+</details>
+
+<details>
+<summary>A status from a custom workflow or `needs-revision` is missing from the workspace</summary>
+
+**Cause:** Workbench checks for the label and creates it in the `status-ticket` group before setting status.
+
+**What to do:** Ensure the status label lives in the `status-ticket` label group.
+
+</details>
+
+### Documents, identifiers and reverting
+
+<details>
+<summary>Passing `owner/repo` with a Linear issue, or an identifier that is not found</summary>
+
+**Cause:** Linear identifiers are unique across the workspace and take no repository; `/revert` treats any argument containing `/` as `owner/repo`.
+
+**What to do:** Use the `PREFIX-NUMBER` identifier on its own, for example `/revert PAP-1234`; see [Slash commands](/workbench/using-it/slash-commands/).
+
+</details>
+
+<details>
+<summary>A document cannot be edited, or a duplicate appears</summary>
+
+**Cause:** Documents are append-only; follow-ups are new documents with `(part N)`.
+
+**What to do:** Post a new document through the workflow; do not edit or reuse an existing document.
+
+</details>
+
+<details>
+<summary>`/revert` stops and reports that document deletion is not supported</summary>
+
+**Cause:** Linear document deletion is not supported by the integration, so `/revert` stops before making any change (no document, label, description or relation mutation).
+
+**What to do:** Use the workflow to create documents; see [Reverting an issue](/workbench/using-it/reverting-an-issue/) for revert behaviour.
+
+</details>
+
+For general problems see [Troubleshooting](/workbench/reference/troubleshooting/).
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="Your first issue" description="Walk an issue through the whole workflow." href="/workbench/start-here/first-issue/" />
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
+  <LinkCard title="Slash commands" description="Argument syntax and issue identifiers." href="/workbench/using-it/slash-commands/" />
+  <LinkCard title="GitHub Issues" description="The other backend." href="/workbench/configuring-it/github-issues/" />
+</CardGrid>

@@ -1,0 +1,19 @@
+---
+// Starlight's page title, with the page description shown beneath it as a lead-in.
+import Default from "@astrojs/starlight/components/PageTitle.astro"
+
+const { description } = Astro.locals.starlightRoute.entry.data
+---
+
+<Default><slot /></Default>
+{description && <p class="lead">{description}</p>}
+
+<style>
+  .lead {
+    margin-top: 0.75rem;
+    max-width: 42rem;
+    font-size: var(--sl-text-lg);
+    line-height: 1.6;
+    color: var(--sl-color-gray-3);
+  }
+</style>

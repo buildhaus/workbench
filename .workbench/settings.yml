@@ -23,11 +23,24 @@ workflow:
       agent: executer
       enabled: true
       manual_review: false
+      condition: >-
+        the issue requires code, configuration, workflow or script changes, not
+        documentation only
       status: implemented
       review:
         agent: reviewer
         rubric: code
         status: reviewed
+    - name: document
+      agent: documenter
+      enabled: true
+      manual_review: false
+      instructions: docs/documentation-instructions.md
+      status: documented
+      review:
+        agent: reviewer
+        rubric: docs
+        status: docs-reviewed
     - name: commit
       agent: committer
       enabled: true

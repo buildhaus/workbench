@@ -1,0 +1,29 @@
+---
+description: Updates documentation from an issue's changes. Provide an issue ID as the argument.
+---
+
+# Document Changes
+
+Thin wrapper that bootstraps context and spawns the documenter agent.
+
+## Instructions
+
+1. **Parse arguments**
+   Extract the issue ID from `$ARGUMENTS`. Normalize to uppercase (e.g., `pap-123` → `PAP-123`).
+
+2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`.
+
+3. **Spawn the documenter agent** via the Agent tool:
+   - `subagent_type`: `"claude"`
+   - Include in the prompt:
+     - The resolved pathway context block (see the Context Passing Format in AGENTS.md)
+     - `PM tool: {pm_tool}`
+     - `Read .workbench/workflow/agents/documenter.body.md and follow those instructions for issue {issue_id}.`
+
+4. **Relay questions to the user**: if the agent's output contains questions, relay them exactly. Collect the user's response and resume the agent via SendMessage with the agent ID. Repeat until the agent signals completion.
+
+5. **Report** the agent's final outcome to the user.
+
+**issue_id**
+
+$ARGUMENTS

@@ -1,0 +1,22 @@
+---
+// Starlight's search, with the GitHub link beside it on small screens.
+// Starlight shows the link in the header itself only on wide screens.
+import Default from "@astrojs/starlight/components/Search.astro"
+import SocialIcons from "@astrojs/starlight/components/SocialIcons.astro"
+---
+
+<Default />
+<div class="small-screen-links"><SocialIcons /></div>
+
+<style>
+  .small-screen-links {
+    display: flex;
+    align-items: center;
+    margin-inline-start: 0.75rem;
+  }
+  @media (min-width: 50rem) {
+    .small-screen-links {
+      display: none;
+    }
+  }
+</style>

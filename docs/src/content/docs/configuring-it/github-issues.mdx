@@ -1,0 +1,438 @@
+---
+title: GitHub Issues
+description: Use GitHub Issues as the home for your workflow. Set it up, see how Workbench uses issues, labels and comments, and fix common problems.
+---
+
+import { CardGrid, LinkCard, Steps } from "@astrojs/starlight/components"
+
+GitHub Issues is the default `project_management` backend. Workbench drives your issues, labels, comments and sub-issues through the [GitHub CLI](https://cli.github.com) (`gh`).
+
+The GitHub issue is the source of truth: its description and its document comments hold the workflow artefacts, and status is tracked with `status:` labels.
+
+Using Linear instead? See [Linear](/workbench/configuring-it/linear/).
+
+## Setup and authentication
+
+### Setup checklist
+
+<Steps>
+
+1. Run `gh auth login` and authenticate.
+
+2. Confirm GitHub Issues is enabled on the repository (Settings → Features).
+
+3. Set `project_management: github-issues` in `.workbench/settings.yml`.
+
+4. Optionally run `gh repo set-default {owner}/{repo}`.
+
+5. Run `/ticket <issue-id>` or `/implement <issue-id>`.
+
+</Steps>
+
+The sections below explain each part.
+
+### Choosing the backend
+
+The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, either `linear` or `github-issues`. `github-issues` is the default that `workbench init` writes.
+
+```yaml
+project_management: github-issues
+```
+
+You can set it in any of these ways:
+
+- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen. Non-interactively, pass `--pm <github-issues|linear>`, which defaults to `github-issues`.
+- **`workbench setup --pm <github-issues|linear>`** — sets the default choice in the setup menu.
+- **Hand editing** — editing `.workbench/settings.yml` directly remains valid.
+
+An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear` (exit code 2) and writes nothing.
+
+### `gh` CLI and authentication
+
+Install the [GitHub CLI](https://cli.github.com) (`gh`) and authenticate with `gh auth login`. Every GitHub Issues project management operation (reading and editing issues, comments, labels, sub-issues and dependencies) is performed with the `gh` CLI, so every agent that touches the issue uses your authenticated `gh` session.
+
+:::caution[Never paste a GitHub token into settings]
+There is no API key, token or GitHub-specific environment variable to put in `.workbench/settings.yml`: authentication stays with the `gh` CLI, and the `workbench auth` store is for TypeSafe/Jev only.
+:::
+
+`workbench setup` runs `gh auth status` (both interactive and non-interactive) and fails with this message when you are not signed in:
+
+```text
+gh CLI is not authenticated. Run `gh auth login` first.
+```
+
+`workbench init` does not run that check. It uses `gh` for organisation and repository discovery and for remote repository creation (`Remote creation failed` when creating the remote fails).
+
+### Startup checks
+
+Every workflow agent loads the synced GitHub Issues skill before acting on an issue. At skill load time it checks two things.
+
+**Authentication.** It runs `gh auth status` and, when that fails, stops with:
+
+```text
+GitHub CLI is not authenticated. Run `gh auth login` first.
+```
+
+This wording differs slightly from the CLI's `gh CLI is not authenticated...` message reported by `workbench setup`.
+
+**Standard GitHub Issues.** It runs `gh api repos/{owner}/{repo} --jq '.has_issues'`. When that is `false` (Issues disabled, or a GitHub Projects V2 repository) it stops with:
+
+```text
+GitHub Projects V2 is not supported by the github-issues PM skill.
+The target repo '{owner}/{repo}' has GitHub Issues disabled.
+Switch to a repo with Issues enabled, or configure a different project management tool.
+```
+
+Workbench requires standard GitHub Issues, not Projects V2. Enable Issues in the repository's Settings → Features page (`https://github.com/{owner}/{repo}/settings/features`), or configure a different `project_management` tool.
+
+### Default repository
+
+`gh repo set-default {owner}/{repo}` sets the default repository that Workbench's current-repository fallback reads through `gh repo view --json nameWithOwner --jq '.nameWithOwner'`. Without a default repository, Workbench asks you for `owner/repo`; see [Passing the repository with an issue number](#passing-the-repository-with-an-issue-number).
+
+### Synced skill
+
+The GitHub Issues integration is the skill at `.workbench/workflow/skills/github-issues/SKILL.md`, linked into `.opencode` at `.opencode/skill/github-issues/SKILL.md` (the same file).
+
+`.workbench/workflow` and `.opencode` are synced paths, so customisations to the skill are overwritten by `workbench sync`. See [Syncing updates](/workbench/using-it/syncing-updates/).
+
+## Passing the repository with an issue number
+
+GitHub issue numbers are unique only within a repository, so a bare issue number such as `54` is ambiguous without one. (Linear identifiers such as `PAP-1234` are unique across the workspace.)
+
+The simplest fix is to set a default repository once:
+
+```bash
+gh repo set-default acme/app
+```
+
+After that, use the commands without a repository:
+
+```text
+/implement 54
+```
+
+### How Workbench finds the repository
+
+Workbench resolves the repository once at agent startup and passes the `owner/repo` tuple to every subsequent `gh` command for that issue. It tries, in order:
+
+1. **Invocation input** — the `owner/repo` supplied with the command, where the command accepts it.
+2. **The current repository** — `gh repo view --json nameWithOwner --jq '.nameWithOwner'`, which returns the default repository set by `gh repo set-default {owner}/{repo}`.
+3. **Asking you** — if neither source provides `owner/repo`, Workbench asks with:
+
+   ```text
+   No repo specified. Provide as `{owner}/{repo}` or run `gh repo set-default {owner}/{repo}`
+   ```
+
+   Answer with, for example, `acme/app`.
+
+### Which commands accept `owner/repo`
+
+Only `/revert` does. Any argument containing `/` is treated as `owner/repo`:
+
+```text
+/revert 54 reviewed buildhaus/workbench
+/revert 54 acme/app
+```
+
+`/revert` fails with `Usage: /revert <issue-id> [state] [owner/repo]` for missing, extra or unrecognised arguments. See [Slash commands](/workbench/using-it/slash-commands/#revert) for the parsing rules.
+
+`/implement`, `/commit` and the other stage commands (`/ticket`, `/research`, `/plan`, `/execute`, `/review` and `/document`) use the current repository or ask.
+
+:::note
+Some older documentation shows `owner/repo` after `/implement`. Current `/implement` takes an issue ID and an optional stop-step, and only `/revert` accepts `owner/repo`. This page describes current behaviour.
+:::
+
+## How issues, labels and documents are used
+
+The GitHub issue is the sole source of truth for the workflow: its description and its document comments on GitHub are the inputs agents read.
+
+- **Local files** under `thoughts/` are convenience copies only; agents do not read them as inputs.
+- **Documents** are append-only and never edited in place. Workbench uses the latest document of each type (or the latest part).
+- **Issue IDs** are numeric, such as `54`. Write them without a `#` in commands, even though GitHub displays `#54`.
+
+### Documents as issue comments
+
+GitHub Issues has no native document type, so each Workbench document is posted as a GitHub issue comment. The comment carries the human-readable heading `### {Prefix}: {issue_id} - {topic}` and a machine-parseable marker on its own line:
+
+```text
+<!-- workbench:document:{Type} -->
+```
+
+| Prefix | Comes from | Marker |
+|---|---|---|
+| `Ticket:` | ticket | `<!-- workbench:document:Ticket -->` |
+| `Research:` | research | `<!-- workbench:document:Research -->` |
+| `Plan:` | plan | `<!-- workbench:document:Plan -->` |
+| `Execution Notes:` | execute | `<!-- workbench:document:ExecutionNotes -->` |
+| `Review:` | the review gate | `<!-- workbench:document:Review -->` |
+| `Implementation Report:` | every `/implement` run, including partial runs | `<!-- workbench:document:ImplementationReport -->` |
+| `Original PRD:` | epic decomposition | `<!-- workbench:document:OriginalPRD -->` |
+
+- **Follow-ups** — a follow-up document is a new comment titled with `(part N)` and is complete on its own; an earlier document is never updated.
+- **Large documents** — documents over 65536 characters are split across comments with markers such as `<!-- workbench:document:{Type} part=1/3 -->` (`part=N/M`). All parts share the same type and are assembled in part order.
+- **Finding documents** — Workbench reads the issue's comments and selects documents by their marker.
+
+:::caution[Leave document comments alone]
+Because documents are comments, they are visible and searchable in the issue's comment thread. Editing or deleting one by hand breaks the append-only contract and the marker. Post new documents through the workflow, or use `/revert`.
+:::
+
+**Deletion.** `/revert` is the one exception to append-only. It deletes workbench document comments (each split part and each `(part N)` follow-up is a separate comment) and never deletes human comments, dependency marker comments or `Original PRD` documents. A 404 on delete is treated as already deleted. See [Reverting an issue](/workbench/using-it/reverting-an-issue/).
+
+### Status labels and the status guard
+
+Status is tracked with `status:`-prefixed labels. The default lifecycle is:
+
+```text
+status:open → status:researched → status:planned → status:implemented → status:reviewed
+```
+
+- **`status:needs-revision`** is set by the orchestrator when a review requests changes and is valid at any point in the flow.
+- **`status:decomposed`** is the terminal state for a decomposed epic; no further workflow steps apply.
+- **Your own statuses** — a configured workflow extends the allowed status set with its own statuses. See [Workflow steps](/workbench/configuring-it/workflow-steps/).
+
+:::note[Closing an issue does not change its status]
+GitHub's issue open/closed `state` field is ignored by the status guard: the `status:` labels are the only status signal, so change the label rather than closing or reopening the issue.
+:::
+
+#### What the guard checks
+
+The status guard runs before workflow operations and before label updates. Zero `status:` labels is a valid start state; exactly one allowed value is valid. Multiple `status:` labels or a non-canonical value is invalid and a hard stop:
+
+```text
+Status-ticket validation failed
+- Found: <values from status: labels>
+- Allowed: open, researched, planned, implemented, reviewed, needs-revision, decomposed
+- Reason: multiple values | invalid value
+- Remediation: keep exactly one status: label with an allowed value, or remove all status: labels to reset to start state
+```
+
+The `Allowed:` line lists the workflow's allowed statuses; the default set is shown above.
+
+A valid status that is not the one the operation expects produces a warning and waits for explicit confirmation:
+
+```text
+The `status:` label is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?
+```
+
+`/revert` treats this warning as satisfied by its reverting plan and confirmation.
+
+#### How a status update treats other labels
+
+Updating status removes only labels matching `/^status:/` and adds `status:{new}`, leaving all non-status labels (type and metadata) in place. For example, setting an issue to `planned`:
+
+| Before | After |
+|---|---|
+| `status:researched`, `Improvement`, `priority:high` | `status:planned`, `Improvement`, `priority:high` |
+
+`/revert` to the original state removes all `status:` labels and adds none, preserving every non-status label.
+
+### Labels and colours
+
+Before applying a workbench-managed label, Workbench checks that the label exists (`gh label list --repo {owner}/{repo} --search "{label}"`) and creates it with `gh label create` when absent, using the standard colour and a `Workbench: {category}` description. Existing repository labels keep their own colours; the table shows the standard Workbench creates.
+
+| Label group | Pattern | Colour | Example |
+|---|---|---|---|
+| Status | `status:{state}` | Blue `#3172d9` | `status:researched` |
+| Priority | `priority:{level}` | Orange `#d9730d` | `priority:high` |
+| Estimate | `estimate:{n}` | Grey `#6b7280` | `estimate:3` |
+| Epic (type) | `Epic` | Purple `#8250df` | `Epic` |
+| Decomposed (status) | `status:decomposed` | Dark grey `#4a4a4a` | `status:decomposed` |
+| Needs revision (status) | `status:needs-revision` | Blue `#3172d9` | `status:needs-revision` |
+| Feature/Improvement | `Feature`, `Improvement` | Green `#0e8a16` | `Feature` |
+
+- **Type labels** (`Epic`, `Feature`, `Improvement`) and **metadata labels** (`priority:*`, `estimate:*`) do not use the `status:` prefix and are never removed by status transitions.
+- **Priority** levels are `urgent`, `high`, `medium` and `low`, and **estimates** are any integer. Both are metadata labels managed by the skill: agents read and set them, replacing the old label when it changes. Workflow steps do not read them.
+- **`Epic`** is a permanent type marker, while `status:decomposed` is a terminal status.
+
+### Dependencies and sub-issues
+
+#### Dependencies
+
+GitHub Issues has no native blocking relationship. Dependencies are tracked with paired comment markers, each on its own line within a standard issue comment:
+
+- `<!-- workbench:blocked-by:#42 -->` on the blocked issue
+- `<!-- workbench:blocks:#42 -->` on the blocking issue
+
+Before a dependency is applied, cycle detection runs and hard-stops if it finds a loop:
+
+```text
+Cycle detected: #{A} → #{B} → ... → #{A}
+Cannot set #{B} as blocker for #{A} — this would create a circular dependency.
+```
+
+#### Splitting an epic into sub-issues
+
+The ticketer can decompose epics into GitHub sub-issues. It will:
+
+1. Save the original issue body as an `Original PRD:` document comment (`### Original PRD: {issue_id}`).
+2. Replace the issue body with the epic template: `## Purpose`, `## Scope`, a `## Sub-Issues` table with columns `# | Issue | Depends On`, `## Implementation Order` and `## Notes`.
+3. Apply the `Epic` label and `status:decomposed`.
+4. Create each sub-issue and link it to the parent with the sub-issues API.
+5. Post dependency comments from the `Depends On` column of the table.
+
+Sub-issues start with no `status:` label, so the workflow begins on each individually, and the decomposed issue stops at `status:decomposed`.
+
+The repository must have sub-issues enabled. When the sub-issues API returns 404 or 422, the skill surfaces:
+
+```text
+Sub-issues API not available for this repo — enable it at https://github.com/{owner}/{repo}/settings/features
+```
+
+### Issue references
+
+| Reference | Format |
+|---|---|
+| Issue URL, in documents and plans | `https://github.com/{owner}/{repo}/issues/{number}` |
+| Trailer on the first commit | `Delivers #{number}`, for example `Delivers #42` |
+| Branch name | `feature/{number}-{slug}`, for example `feature/42-add-github-skill` |
+
+`Delivers` deliberately avoids GitHub's auto-close keywords (`Closes`, `Fixes`, `Resolves`) so closing an issue stays a manual step after review. Branch names use the bare issue number with no `#`, avoiding shell and git escaping issues.
+
+## Common problems
+
+### Authentication and settings
+
+<details>
+<summary>``GitHub CLI is not authenticated. Run `gh auth login` first.``</summary>
+
+**Cause:** The workflow agent's skill startup check found `gh auth status` failing.
+
+**What to do:** Run `gh auth login` and retry.
+
+</details>
+
+<details>
+<summary>``gh CLI is not authenticated. Run `gh auth login` first.``</summary>
+
+**Cause:** `workbench setup` found `gh` not logged in.
+
+**What to do:** Run `gh auth login` and retry. See [Installation](/workbench/start-here/installation/).
+
+</details>
+
+<details>
+<summary>`` No project management tool configured. Add `project_management: <tool>` to `.workbench/settings.yml` ``</summary>
+
+**Cause:** `.workbench/settings.yml` is missing `project_management`.
+
+**What to do:** Add the key with `github-issues` (or another tool). See [`settings.yml`](/workbench/reference/settings-yml/).
+
+</details>
+
+### Finding the repository
+
+<details>
+<summary>`GitHub Projects V2 is not supported by the github-issues PM skill.`</summary>
+
+The message continues: `The target repo '{owner}/{repo}' has GitHub Issues disabled.` / `Switch to a repo with Issues enabled, or configure a different project management tool.`
+
+**Cause:** The repository has Issues disabled or uses Projects V2.
+
+**What to do:** Enable Issues in the repository Settings → Features page, or switch `project_management`.
+
+</details>
+
+<details>
+<summary>`` No repo specified. Provide as `{owner}/{repo}` or run `gh repo set-default {owner}/{repo}` ``</summary>
+
+**Cause:** No repository supplied and no default repository.
+
+**What to do:** Run `gh repo set-default {owner}/{repo}`, pass `owner/repo` where accepted (`/revert`), or answer the prompt.
+
+</details>
+
+<details>
+<summary>Wrong repository selected: issue not found, or documents posted to another repository</summary>
+
+**Cause:** `gh repo set-default` or the current repository points at another repository.
+
+**What to do:** Run `gh repo set-default {owner}/{repo}` or confirm the prompt value.
+
+</details>
+
+### Status and labels
+
+<details>
+<summary>`Status-ticket validation failed` with `Found: ...` and `Reason: multiple values | invalid value`</summary>
+
+**Cause:** The issue has multiple `status:` labels or a non-canonical status label.
+
+**What to do:** Keep exactly one allowed `status:` label, or remove all `status:` labels to reset to the start state. See [Workflow steps](/workbench/configuring-it/workflow-steps/) and [The workflow](/workbench/using-it/workflow/).
+
+</details>
+
+<details>
+<summary>``The `status:` label is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?``</summary>
+
+**Cause:** The issue is not at the expected status for the operation.
+
+**What to do:** Confirm whether to proceed, or set the status to the expected value. See [The workflow](/workbench/using-it/workflow/).
+
+</details>
+
+<details>
+<summary>Label creation fails when setting a label</summary>
+
+**Cause:** The label does not exist and `gh label create` cannot create it (for example, missing permissions).
+
+**What to do:** Create the label in the repository, or fix the `gh` token permissions.
+
+</details>
+
+<details>
+<summary>The issue is closed but the workflow still reads a status label, or the status looks wrong</summary>
+
+**Cause:** Status is labels only; GitHub's `open`/`closed` state is ignored.
+
+**What to do:** Change the `status:` label rather than the issue state.
+
+</details>
+
+### Documents, dependencies and sub-issues
+
+<details>
+<summary>`Sub-issues API not available for this repo — enable it at https://github.com/{owner}/{repo}/settings/features`</summary>
+
+**Cause:** The repository's sub-issues feature is not enabled.
+
+**What to do:** Enable it on the linked settings page.
+
+</details>
+
+<details>
+<summary>A document cannot be edited, or a duplicate appears</summary>
+
+**Cause:** Documents are append-only comments; follow-ups are new comments with `(part N)`.
+
+**What to do:** Post a new document through the workflow or use `/revert`; do not edit comment bodies by hand.
+
+</details>
+
+<details>
+<summary>`/revert` left a comment in place</summary>
+
+**Cause:** Only workbench document comments (including split parts and `(part N)` follow-ups) are deleted; human comments, dependency markers and `Original PRD` documents are kept.
+
+**What to do:** See [Reverting an issue](/workbench/using-it/reverting-an-issue/) for what `/revert` deletes and keeps.
+
+</details>
+
+<details>
+<summary>Dependency cycle error (`Cycle detected: ...` / `Cannot set ... as blocker ...`)</summary>
+
+**Cause:** An existing dependency path creates a cycle.
+
+**What to do:** Remove the conflicting dependency.
+
+</details>
+
+For general problems see [Troubleshooting](/workbench/reference/troubleshooting/).
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="Your first issue" description="Walk an issue through the whole workflow." href="/workbench/start-here/first-issue/" />
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
+  <LinkCard title="Reverting an issue" description="What /revert deletes and keeps on an issue." href="/workbench/using-it/reverting-an-issue/" />
+  <LinkCard title="Linear" description="The other backend, and how it differs." href="/workbench/configuring-it/linear/#differences-from-github-issues" />
+</CardGrid>

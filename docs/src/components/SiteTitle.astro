@@ -1,0 +1,30 @@
+---
+// Starlight's site title, with the released version beside it.
+import Default from "@astrojs/starlight/components/SiteTitle.astro"
+// The release script bumps this version before tagging, and each tag deploys the site.
+import { version } from "../../../packages/workbench-cli/package.json"
+
+const releaseNotes = `https://github.com/buildhaus/workbench/releases/tag/v${version}`
+---
+
+<div class="title">
+  <Default><slot /></Default>
+  <a class="version" href={releaseNotes} aria-label={`Release notes for v${version}`}>v{version}</a>
+</div>
+
+<style>
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .version {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+    text-decoration: none;
+  }
+  .version:hover {
+    color: var(--sl-color-white);
+  }
+</style>

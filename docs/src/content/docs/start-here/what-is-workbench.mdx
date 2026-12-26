@@ -1,0 +1,125 @@
+---
+title: What is Workbench
+description: The problems Workbench solves, how its pieces fit together and what a workbench contains, so you can decide whether it suits your team.
+---
+
+import { CardGrid, LinkCard } from "@astrojs/starlight/components"
+import Pipeline from "../../../components/Pipeline.astro"
+
+Workbench is a mono-repo template and a structured environment for running software work through an Agentic Software Development Life Cycle (SDLC) with AI coding agents.
+
+Slash commands guide every issue through a consistent pipeline, and each command is powered by a dedicated sub-agent:
+
+<Pipeline />
+
+Ready to try it? Start with [Installation](/workbench/start-here/installation/), then [Your first issue](/workbench/start-here/first-issue/).
+
+## The problems Workbench solves
+
+### Configuration pollution
+
+In multi-repo team environments, development configuration drifts out of sync across team members: editor settings, linter rules, CI pipelines, git hooks and agent configuration. Each engineer maintains their own ad-hoc setup, which leads to inconsistent tooling and onboarding friction.
+
+**With Workbench,** all of this lives in a single mono-repo template. Engineers clone it and get a complete, consistent environment with standard tooling, pre-configured `.opencode/` commands and skills, and `.workbench/` settings.
+
+### Context loss
+
+AI coding agents lose context between sessions. Without a structured workspace, each new session starts by re-explaining the project structure, conventions and active work, which wastes time and produces inconsistent results.
+
+**With Workbench,** agents have a persistent home:
+
+- projects and resources are wired in as git submodules
+- issues and their workflow documents carry the state of active work
+- the configuration in `.workbench/` and `.opencode/` is read by agents automatically
+
+### An unstandardised Agentic SDLC
+
+Without a shared workflow, each team member interacts with AI coding agents differently: different prompts, different quality gates, different review processes. The result is uneven quality and unpredictable delivery.
+
+**With Workbench,** a pipeline of slash commands such as `/ticket`, `/research`, `/plan`, `/execute`, `/review` and `/commit` guides every issue through consistent stages. Each command is powered by a dedicated sub-agent with a specific responsibility. You run the commands; the agents carry out the structured work.
+
+## How the pieces fit together
+
+### Template
+
+Workbench is a mono-repo template that `workbench init` clones from a source repository (`buildhaus/workbench` by default). The template:
+
+- wires project repositories in as git submodules under `projects/`
+- wires resource repositories in under `resources/`
+- carries the standard configuration: `.opencode/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, `.workbench/` and `README.md`
+
+For configuration detail, see [Installation](/workbench/start-here/installation/) and the [`settings.yml`](/workbench/reference/settings-yml/) reference.
+
+### CLI
+
+The `workbench` CLI is installed separately from the workbench it creates.
+
+| Command | What it does |
+|---|---|
+| `init` and `setup` | Create and set up a workbench |
+| `sync` | Syncs managed files from the source workbench ([Syncing updates](/workbench/using-it/syncing-updates/)) |
+| `auth` | Stores credentials for external services |
+| `judge` | Scores state files against a rubric ([Jev quality gate](/workbench/configuring-it/jev-quality-gate/)) |
+
+See [CLI commands](/workbench/reference/cli-commands/) for every command and flag.
+
+### Agents and slash commands
+
+Dedicated sub-agents power the slash commands: `/ticket`, `/research`, `/plan`, `/execute`, `/document`, `/review`, `/commit`, `/implement` and `/revert`. The same workflow is available in OpenCode and Claude Code.
+
+Two commands work across steps:
+
+- **`/implement`** orchestrates the remaining steps automatically from an issue's current status.
+- **`/revert`** rolls an issue back to an earlier state.
+
+Read more in [The workflow](/workbench/using-it/workflow/), [Slash commands](/workbench/using-it/slash-commands/) and [Agents](/workbench/using-it/agents/).
+
+### Project management tool
+
+Issues live in the backend you choose with `project_management` in `.workbench/settings.yml`: `github-issues` (the default) or `linear`.
+
+The issue drives the workflow. Agents record their documents on it (ticket, research, plan, execution notes and review), and its status label tracks progress through the flow:
+
+```text
+status:open → status:researched → status:planned → status:implemented → status:reviewed
+```
+
+The orchestrator advances the status as steps complete; running a single step command on its own does not change it.
+
+Set up your backend with [GitHub Issues](/workbench/configuring-it/github-issues/) or [Linear](/workbench/configuring-it/linear/).
+
+## What a workbench contains
+
+A workbench created by `workbench init` contains:
+
+| Path | Purpose |
+|---|---|
+| `.opencode/` | OpenCode slash commands, agent definitions, skills and MCP configuration |
+| `.claude/` | Claude Code slash commands and MCP configuration; runs the same workflow as OpenCode |
+| `.workbench/` | Configuration and workflow: `settings.yml` (project management and workflow steps), `config.yaml` (source and project repositories), `schemas/` and `workflow/` (agents, skills and rubrics) |
+| `projects/` | Code repositories wired in as git submodules |
+| `resources/` | Resource and documentation repositories wired in as git submodules |
+| `scripts/` | Placeholder for helper scripts |
+| `thoughts/` | Local ticket, research and plan notes written by agents (not checked in) |
+| `AGENTS.md` | Canonical, harness-neutral agent instructions |
+| `CLAUDE.md` | Claude Code entry point that imports `AGENTS.md` and maps sub-agents |
+| `README.md` | Workbench overview and usage |
+
+### What `init` leaves out
+
+`workbench init` removes repository-only material from the clone: `packages/`, `docs/`, `.github/`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and `SECURITY.md`. It also removes the documentation step and its documentation-only `execute` condition from `.workbench/settings.yml`.
+
+A new workbench therefore starts with the default five-step flow: `ticket → research → plan → execute` (with its code review gate) `→ commit`.
+
+:::tip[Make it yours]
+Workflow steps, agents and rubrics are configurable in `.workbench/settings.yml`. For example, the Workbench repository itself adds an optional `document` step with its own documentation review gate. See [Workflow steps](/workbench/configuring-it/workflow-steps/) and [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/).
+:::
+
+## Where to go next
+
+<CardGrid>
+  <LinkCard title="Installation" description="Install the CLI and create your first workbench." href="/workbench/start-here/installation/" />
+  <LinkCard title="Your first issue" description="Walk through an issue from start to finish." href="/workbench/start-here/first-issue/" />
+  <LinkCard title="The workflow" description="Understand the steps and statuses." href="/workbench/using-it/workflow/" />
+  <LinkCard title="CLI commands" description="Reference for the workbench CLI." href="/workbench/reference/cli-commands/" />
+</CardGrid>

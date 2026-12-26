@@ -1,0 +1,212 @@
+---
+title: Your first issue
+description: Walk one issue from newly created to committed changes with /implement, following the default five-step workflow.
+---
+
+import { CardGrid, LinkCard, Steps } from "@astrojs/starlight/components"
+import Pipeline from "../../../components/Pipeline.astro"
+
+This walkthrough uses a workbench created by `workbench init`, and `/implement`, which orchestrates every step for you:
+
+<Pipeline />
+
+Command output and the exact questions you are asked vary between issues and runs, so treat the excerpts below as illustrative. You can also run each step on its own with the individual [slash commands](/workbench/using-it/slash-commands/).
+
+## Before you start
+
+Check that you have:
+
+- **A workbench** — installed, and created with `workbench init`. See [Installation](/workbench/start-here/installation/), or [What is Workbench](/workbench/start-here/what-is-workbench/) for the background.
+- **A project management tool** — connected and authenticated: [GitHub Issues](/workbench/configuring-it/github-issues/) or [Linear](/workbench/configuring-it/linear/).
+- **A harness** — OpenCode or Claude Code, to run the slash commands.
+- **The right folder** — run the commands from the workbench root.
+
+## The example issue
+
+Imagine a newly created issue in the `acme/app` repository. It has no `status:` label yet:
+
+```text
+Title: Add a --dry-run flag to the import command
+
+Description: Add a --dry-run flag to the import command so a run shows what
+would be imported without writing anything. Update the help text to mention
+the flag.
+
+Labels: none
+```
+
+This is a small, language-neutral change. Use whatever issue you are actually working on in your own repository; the steps are the same.
+
+## Run `/implement`
+
+Start the workflow by running:
+
+```text
+/implement 42
+```
+
+`/implement` reads the issue's `status:` label to decide where to begin. Because issue 42 has no label yet, it starts at the `ticket` step and continues through the remaining steps.
+
+:::note[Which repository?]
+With GitHub Issues, Workbench also needs to know which GitHub repository holds the issue. It uses the current repository, and if it cannot tell which repository the issue belongs to it asks you for `owner/repo`. For this walkthrough, answer `acme/app`.
+
+With Linear, pass the issue identifier on its own, for example `/implement PAP-1234`.
+:::
+
+## What happens at each step
+
+| Step | Agent | Status label when it finishes |
+|---|---|---|
+| `ticket` | `ticketer` | `status:open` |
+| `research` | `researcher` | `status:researched` |
+| `plan` | `planner` | `status:planned` |
+| `execute` | `executer`, then `reviewer` | `status:implemented`, then `status:reviewed` |
+| `commit` | `committer` | no status change |
+
+Status labels are how `/implement` knows where to resume. The orchestrator sets them as steps complete, while running a single stage command on its own does not change them.
+
+A workflow can include optional steps too, such as a documentation step. The generic documentation agent is available in every workbench, and the step is switched on in [configuration](/workbench/configuring-it/workflow-steps/).
+
+### Ticket
+
+*Structures the issue into a ticket, asking about scope and acceptance criteria.*
+
+`/implement` announces the step and runs the `ticketer` agent on issue 42. You may see a few questions about the problem, the expected behaviour, acceptance criteria and scope.
+
+The orchestrator answers non-critical questions itself; blocking or critical ones come to you (see [Where you may be asked for input](#where-you-may-be-asked-for-input)). It then shows a summary of the structured ticket.
+
+- **You get:** a `Ticket:` document on the issue, and a local convenience copy under `thoughts/tickets/`.
+- **Status label:** none → `status:open`
+
+### Research
+
+*Searches the codebase for the relevant code and records findings.*
+
+The `researcher` agent searches the codebase for the `import` command, its flags, help text and tests, and records what it finds and what still needs investigating.
+
+You will see the step announcement and a short summary of the areas searched and the key findings. The agent may ask a clarification question.
+
+- **You get:** a `Research:` document on the issue, and a local copy under `thoughts/research/`.
+- **Status label:** `status:open` → `status:researched`
+
+### Plan
+
+*Writes a phased implementation plan and confirms the approach with you.*
+
+The `planner` agent turns the ticket and research into a phased implementation plan and asks you to confirm the plan's structure. A question might look like this:
+
+```text
+Planner: Should the --dry-run flag go in the shared CLI options or only on the
+import command?
+
+You: Only on the import command — the other commands don't write data.
+```
+
+- **You get:** a `Plan:` document on the issue, and a local copy under `thoughts/plans/`.
+- **Status label:** `status:researched` → `status:planned`
+
+### Execute and code review
+
+*Implements the plan, then reviews the work against the plan.*
+
+The `executer` agent implements the plan, changing code in the working tree and recording execution notes. When it succeeds, `/implement` sets `status:implemented` and runs the review gate: the `reviewer` agent checks the work against the plan using the `code` rubric.
+
+What happens next depends on the review:
+
+- **It passes** — the run continues to commit.
+- **It requests revisions** — the executer is asked to fix the findings and the review runs again, up to `max_review_rounds` (default 2).
+- **It escalates, or reaches the revision cap** — the status becomes `status:needs-revision` and the run stops. See [Review gate](#review-gate) below.
+
+In short:
+
+- **You get:** `Execution Notes:` and `Review:` documents on the issue, local copies under `thoughts/executions/` and `thoughts/reviews/`, and code changes in the working tree.
+- **Status label:** `status:planned` → `status:implemented` (after implementation) → `status:reviewed` (after the review passes)
+
+### Commit
+
+*Creates conventional commits after you confirm.*
+
+The `committer` agent groups the changes into logical commits with conventional commit messages and shows you the plan, with a confirmation question such as:
+
+```text
+I plan to create 1 commit(s) with these changes. Shall I proceed?
+```
+
+The committer never commits without your explicit confirmation.
+
+- **You get:** git commits; the first one carries the `Delivers #42` trailer.
+- **Status label:** `status:reviewed` (unchanged; `commit` has no status)
+
+## What is produced along the way
+
+**On the issue**
+
+- **Documents:** `Ticket:`, `Research:`, `Plan:`, `Execution Notes:`, `Review:`, and the `Implementation Report:` created on every `/implement` run (including partial runs). Documents are append-only; follow-ups add `(part N)`. On GitHub Issues they appear as issue comments.
+- **Status labels:** `status:open`, `status:researched`, `status:planned`, `status:implemented` and `status:reviewed`, plus `status:needs-revision` when a review asks for changes. `commit` changes no status.
+
+**In your workbench**
+
+- **Local convenience copies:** under `thoughts/tickets/`, `thoughts/research/`, `thoughts/plans/`, `thoughts/executions/` and `thoughts/reviews/`. The project management tool remains the source of truth; agents read documents from the issue, not these files.
+- **Code changes** in the working tree.
+- **Git commits** created by the commit step, with conventional commit messages and `Delivers #42` on the first commit.
+
+## Where you may be asked for input
+
+### Agent questions and escalations
+
+Workflow agents may ask questions during a step. The orchestrator auto-answers non-critical questions when it is confident and within the configured limit. It escalates blocking or critical decisions to you one at a time, with concise options and a recommended default:
+
+```text
+The plan can add --dry-run to the shared option parser (affecting import and
+export) or only to the import command.
+
+1. Add --dry-run to the import command only (Recommended default)
+2. Add --dry-run to the shared option parser
+
+Which would you like?
+```
+
+You can answer with a number or describe what you prefer.
+
+### Review gate
+
+After `execute`, the reviewer checks the work against the plan and returns `pass`, `revise` or `escalate`. A `revise` sends the findings back to the executer for up to `max_review_rounds` rounds (default 2).
+
+On an `escalate` verdict, or once the revision cap is reached, the status becomes `status:needs-revision` and the run stops. To carry on:
+
+<Steps>
+
+1. Address the findings.
+
+2. Run `/implement 42` again.
+
+3. `/implement` re-runs the review first, and only asks the executer to revise if the new review still requests changes.
+
+</Steps>
+
+See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) for how gates work.
+
+### Manual review gates
+
+A workflow step can set `manual_review: true` to pause for your explicit approval. See [Manual review](/workbench/configuring-it/workflow-steps/#manual-review).
+
+## Stopping early and resuming
+
+`/implement <issue-id> [stop-step]` stops after a named enabled step, or after the code review passes when you use the `review` alias. For example, this stops after the plan step with `status:planned`:
+
+```text
+/implement 42 plan
+```
+
+Stop-step names are case-insensitive and validated before any agent runs. A stop point at or before the current status fails fast with an error.
+
+To resume, run `/implement 42` again. It picks up from the issue's status label, so `status:planned` resumes at `execute`. A run that stops because a step is blocked or a review escalates resumes the same way: address what was asked, then run `/implement 42` again. If you get stuck, see [Troubleshooting](/workbench/reference/troubleshooting/).
+
+## What next
+
+Review the commits and open a pull request. The pull request template includes a "Docs updated, or not needed" checkbox.
+
+<CardGrid>
+  <LinkCard title="The workflow" description="See how the steps fit together, then run /implement on your next issue." href="/workbench/using-it/workflow/" />
+  <LinkCard title="Reverting an issue" description="Roll an issue back with /revert if you need to." href="/workbench/using-it/reverting-an-issue/" />
+</CardGrid>

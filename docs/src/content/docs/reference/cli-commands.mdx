@@ -1,0 +1,724 @@
+---
+title: CLI commands
+description: Every workbench command, flag, exit code and error message, with examples to copy.
+---
+
+import { CardGrid, LinkCard, TabItem, Tabs } from "@astrojs/starlight/components"
+
+The `workbench` CLI creates and maintains a workbench. It is installed separately from the workbench it creates; see [Installation](/workbench/start-here/installation/).
+
+:::note[Looking for `/ticket` or `/implement`?]
+Those are harness slash commands, which drive the agent workflow. See [Slash commands](/workbench/using-it/slash-commands/).
+:::
+
+## Commands at a glance
+
+| Command | What it does |
+|---|---|
+| [`workbench init`](#workbench-init) | Creates a new workbench by cloning the source |
+| [`workbench setup`](#workbench-setup) | Sets up an existing workbench repository |
+| [`workbench sync`](#workbench-sync) | Syncs workbench files from the source repository |
+| [`workbench auth login`](#login) | Stores credentials for a service |
+| [`workbench auth logout`](#logout) | Removes stored credentials for a service |
+| [`workbench judge`](#workbench-judge) | Scores state files against a rubric with TypeSafe Jev |
+
+### Quick examples
+
+```bash
+workbench --help
+workbench --version
+workbench init
+workbench init --no-tui --name my-project
+workbench init --no-tui --name my-project --pm linear
+workbench init --no-tui --name my-project --remote --org myorg --code-repository https://github.com/myorg/api
+workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend
+workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm linear
+workbench sync
+workbench auth login typesafe
+workbench auth logout typesafe
+workbench judge --rubric plan --state plan.md --json
+```
+
+### The root command
+
+`workbench` has usage `workbench <command> [options]` and no action of its own: bare `workbench` and `workbench --help` print help and exit `0`. There is no `help` subcommand; `workbench help` fails with `Error: Unknown command "help".` and exits `2`.
+
+There is also no CLI command for workflow validation. [Flow validation](/workbench/configuring-it/workflow-steps/#flow-validation) happens inside `/implement`.
+
+## Global options
+
+### `-h`, `--help`
+
+Shows help. Available on the root, every command and every subcommand. A command with no action (`auth`, or bare `workbench`) prints its help and exits `0`. `--help` wins over `--version`: `workbench --help --version` prints help and exits `0`.
+
+### `-v`, `--version`
+
+Shows the version number. This is a root option only, not a global flag. It prints the bare installed package version on stdout and exits `0`:
+
+```text
+$ workbench --version
+0.4.0
+```
+
+The value comes from the installed package version. `0.4.0` is the current value, so your installed version may differ. Subcommands do not accept `--version` (`Error: Unknown flag "--version"`, exit `2`), and `--version` combined with a removed root form fails the same way.
+
+### `--json`
+
+Prints machine-readable JSON output, provided by the CLI framework's JSON extension. Only `judge` produces a JSON result object on stdout:
+
+  | Command | `--json` behaviour |
+  |---|---|
+  | `judge` | Single JSON result object on stdout with keys `verdict`, `score`, `confidence` and `answers`. |
+  | `init`, `setup`, `auth` | No JSON result; explicit output goes to stderr and stdout is empty. |
+  | `sync` | No JSON result; its usual progress and prompt still print on stdout as plain text. |
+
+With `--json`, framework errors are emitted as JSON objects on stderr; exit codes are unchanged. The root help describes the option as:
+
+```text
+--json prints the command's result as JSON on stdout (NDJSON for streaming commands). Explicit action and Context output goes to stderr.
+```
+
+### Removed root forms
+
+`--init`, `--sync`, `--tui` and `--org <value>` are not options on the root command. They fail with `Error: Unknown flag "<flag>"` on stderr, exit `2`, and write nothing. Use the subcommands instead: `workbench sync`, for example, replaces the former `workbench --sync`.
+
+## workbench init
+
+Clones the source workbench template into a new folder and prepares it as your workbench repository.
+
+```text
+workbench init [options]
+```
+
+[Installation](/workbench/start-here/installation/#create-a-workbench) covers the interactive walkthrough and what a workbench contains.
+
+### Examples
+
+```bash
+workbench init
+workbench init --no-tui --name my-project
+workbench init --no-tui --name my-project --source myorg/custom-wb
+workbench init --no-tui --name my-project --pm linear
+workbench init --no-tui --name my-project --remote --org myorg
+workbench init --no-tui --name my-project --remote --org myorg --code-repository https://github.com/myorg/api
+```
+
+### Flags
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--name <string>` | string | `"workbench"` | Name for the local folder |
+| `--source <string>` | string | `"buildhaus/workbench"` | Source repository to clone from |
+| `--remote` | boolean | `false` | Create a private GitHub repo and set as origin |
+| `--org <string>` | string | — | GitHub organization name |
+| `--code-repository <string>...` | string, repeatable | `[]` | Code repository URL (can be repeated) |
+| `--resource-repository <string>...` | string, repeatable | `[]` | Resource repository URL (can be repeated) |
+| `--code-branch <string>` | string | `"main"` | Branch for all code repositories |
+| `--resource-branch <string>` | string | `"main"` | Branch for all resource repositories |
+| `--pm <string>` | string, choices `github-issues`, `linear` | `"github-issues"` | Project management backend |
+| `--tui`, `--no-tui` | boolean | `true` | Run interactively (use `--no-tui` for non-interactive mode) |
+
+- **`--org`** has no default. When it is omitted, the CLI falls back to the authenticated `gh` user where an organisation is needed (creating an interactive remote in `init`, and repository setup).
+- **`--pm`** given an invalid value fails with `Invalid value for --pm. Expected one of: github-issues, linear` (exit `2`) and writes nothing. `init` records `project_management` only when setup also runs, so `workbench init --no-tui --name my-project --pm linear` on its own does not write settings.
+
+### How it runs
+
+<Tabs syncKey="cli-mode">
+<TabItem label="Interactive (default)">
+
+`init` prompts for the source repository and local folder name, clones, offers an optional private GitHub remote, then offers to run the setup wizard.
+
+- `--org` seeds the remote's organisation choice and `--pm` seeds the wizard's backend.
+- If you skip the wizard it prints `To set up your workbench later, run: workbench setup`.
+
+It requires an interactive terminal. In a non-TTY environment it fails on stderr with `workbench init requires an interactive terminal. Pass --no-tui to run non-interactively.` and exits `1`.
+
+</TabItem>
+<TabItem label="Non-interactive (--no-tui)">
+
+`init` runs with defaults or the values you provide. It first validates that:
+
+- the folder name is 1–100 characters from letters, digits, hyphens, dots and underscores, or it prints `Invalid name "<name>". Use only alphanumeric characters, hyphens, dots, and underscores.`
+- the folder does not already exist, or it prints `A folder named "<name>" already exists in the current directory.`
+
+Both messages print on stderr, exit `1`, and write nothing.
+
+</TabItem>
+</Tabs>
+
+### What it does to the clone
+
+In non-interactive mode, `init`:
+
+- clones a shallow, single-branch copy of `https://github.com/<source>.git` (or `--source` as given when it contains `://`) into `./<name>/`;
+- removes `packages`, `.github`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` and `docs`;
+- removes the documentation step (and the documentation-only `execute` condition) from `.workbench/settings.yml` when present, printing `Removed the documentation step from .workbench/settings.yml` (see [Workflow steps](/workbench/configuring-it/workflow-steps/));
+- records `source.repository` and `source.branch: main` in `.workbench/config.yaml`;
+- re-initialises git by removing `.git`, running `git init -b main`, staging everything and committing `Source Import`.
+
+### With a private remote
+
+With `--remote`, `init` creates a private GitHub repository `<org>/<name>` with `gh repo create --private` and adds it as `origin`. When `--org` is omitted it uses the authenticated `gh` user.
+
+### With or without repositories
+
+**Without `--code-repository` or `--resource-repository`**, `init` only initialises the workbench and exits `0`. It prints:
+
+- `Workbench initialised in ./<name>/`, or `Workbench initialised and remote configured in ./<name>/` with `--remote`
+- `To add a remote: git remote add origin <url>`, when no remote was created
+- `To set up your workbench, run: workbench setup`
+
+**With one or more repository flags**, setup runs in the same command. It:
+
+- writes `.workbench/config.yaml` (organisation, code and resource repositories and branches) and `.workbench/settings.yml` (records `project_management`)
+- adds the repositories as git submodules under `projects/` and `resources/`, and checks out the branches
+- commits the configuration with `(chore) configure workbench`
+
+## workbench setup
+
+Configures a workbench repository that already exists locally, for example one you cloned manually from the template. It adds your repositories as git submodules, writes `.workbench/config.yaml` and `.workbench/settings.yml`, and commits the configuration with `(chore) configure workbench`.
+
+```text
+workbench setup [options]
+```
+
+[Installation](/workbench/start-here/installation/#set-up-an-existing-workbench) covers the walkthrough.
+
+### Examples
+
+```bash
+workbench setup
+workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend
+workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm linear
+```
+
+### Flags
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--org <string>` | string | — | GitHub organization name |
+| `--code-repository <string>...` | string, repeatable | `[]` | Code repository URL (can be repeated) |
+| `--resource-repository <string>...` | string, repeatable | `[]` | Resource repository URL (can be repeated) |
+| `--code-branch <string>` | string | `"main"` | Branch for all code repositories |
+| `--resource-branch <string>` | string | `"main"` | Branch for all resource repositories |
+| `--pm <string>` | string, choices `github-issues`, `linear` | `"github-issues"` | Project management backend |
+| `--tui`, `--no-tui` | boolean | `true` | Run interactively (use `--no-tui` for non-interactive mode) |
+
+- **`--org`** has no default, and `setup --no-tui` requires it.
+- **`--pm`** sets the default choice in the interactive wizard. An invalid value fails with `Invalid value for --pm. Expected one of: github-issues, linear` (exit `2`) and writes nothing.
+
+### How it runs
+
+`setup` always runs the `gh auth status` check, even when `--pm linear` is selected.
+
+<Tabs syncKey="cli-mode">
+<TabItem label="Interactive (default)">
+
+`setup` checks, in order, that:
+
+1. it has an interactive terminal, or it fails on stderr with `workbench setup requires an interactive terminal. Pass --no-tui to run non-interactively.` and exits `1`
+2. the GitHub CLI is authenticated, or it fails with ``gh CLI is not authenticated. Run `gh auth login` first.``
+3. the current directory is a workbench root, or it fails with `Not a valid workbench repo root (missing projects/ or resources/ directory).`
+
+It then opens a main menu with `init` and `exit`. If `.workbench/config.yaml` already exists the option is marked `init (already initialized)`, and selecting it shows `Already initialized. Remove .workbench/config.yaml to re-init.`.
+
+`--org`, `--code-repository` and `--resource-repository` only work with `--no-tui`. Without it, `setup` fails with `--org, --code-repository and --resource-repository only work with --no-tui. Add --no-tui, or remove them to use the menu.` and exits `2`.
+
+</TabItem>
+<TabItem label="Non-interactive (--no-tui)">
+
+`setup` requires:
+
+- `--org`, or it fails with `organization is required (--org)`, exit `2`
+- at least one repository, or it fails with `at least one repository required (--code-repository or --resource-repository)`, exit `2`
+- no existing `.workbench/config.yaml`, or it fails with `.workbench/ already exists`, exit `1`
+
+It runs `gh auth status`, then applies the same setup as `init`: it writes `.workbench/config.yaml` (preserving any existing `source`) and `.workbench/settings.yml` (records `project_management`), adds submodules under `projects/` and `resources/`, checks out the branches, and commits `(chore) configure workbench`.
+
+</TabItem>
+</Tabs>
+
+## workbench sync
+
+Fetches the source workbench and copies the paths declared in `sync.paths` over your workbench.
+
+```bash
+workbench sync
+```
+
+It has no command-specific flags or arguments, only the global `help` and `json` options. There is no dry-run, force or branch flag; the confirmation prompt is the only gate.
+
+**It needs**
+
+- to be run from the workbench root
+- `.workbench/config.yaml` with `source.repository` and `source.branch`
+- a clean git working tree
+- a source whose `.workbench/settings.yml` declares `sync.paths`
+
+It uses git over HTTPS and does not require `gh` authentication.
+
+**After you confirm**, it clones the source shallowly at `source.branch`, copies the managed paths, and auto-commits `chore: sync workbench from <repository>@<shortSha>` when files changed. It never pushes, deletes, or modifies `.workbench/settings.yml`, `.workbench/config.yaml`, `docs/` or `thoughts/`.
+
+**Exit codes** are `0` on success or when already up to date, and `1` on any failure or a declined confirmation (`Sync aborted.`).
+
+See [Syncing updates](/workbench/using-it/syncing-updates/) for the procedure, merge rules and every message.
+
+## workbench auth
+
+Manages credentials for external services.
+
+```text
+workbench auth login [service] [options]
+workbench auth logout [service] [options]
+```
+
+It currently supports one service, TypeSafe for Jev:
+
+| Service | Display name | Auth kind | Environment override |
+|---|---|---|---|
+| `typesafe` | `TypeSafe` | `api-key` | `TYPESAFE_API_KEY` |
+
+There is no GitHub Issues or Linear credential in this store. Those backends authenticate through `gh` and the harness MCP connection (see [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/)).
+
+- `service` is optional and case-insensitive. When you omit it, the command shows a numbered list to pick from, which requires an interactive terminal.
+- The environment variable overrides the stored credential; see [Environment variables](#environment-variables).
+- Neither command has command-specific flags. `workbench auth` with no subcommand, or with `--help`, prints help and exits `0`.
+
+### Examples
+
+```bash
+workbench auth login typesafe
+workbench auth logout typesafe
+workbench auth login
+workbench auth logout
+```
+
+### Login
+
+`workbench auth login [service] [options]` stores a credential.
+
+- **It needs an interactive terminal**, even before the picker: `Authentication requires an interactive terminal (stdin is not a TTY).`, exit `1`. For non-interactive runs, supply `TYPESAFE_API_KEY` instead.
+- **Your key is not checked remotely.** It is entered with masked input (`API key for TypeSafe: `) and saved immediately. The help notes: `The secret is entered with masked input and saved immediately; no remote validation is performed.`
+
+What it prints:
+
+| Situation | Message | Exit code |
+|---|---|---|
+| New credential saved | `Saved credentials for TypeSafe` | `0` |
+| Existing credential overwritten | `Updated credentials for TypeSafe` | `0` |
+| No service name given | `Select a service to log in to:`, with a numbered picker | — |
+| Unknown service (checked before anything else) | `Unknown service "<name>". Available services: TypeSafe (typesafe)` | `2` |
+| Empty or whitespace-only key | `API key cannot be empty.` Nothing is written | `1` |
+| Cancelled with Ctrl+C or EOF | `Login cancelled. No credentials were saved.` | `1` |
+| Malformed or over-permissive credentials file (checked before prompting) | The file's [error message](#credentials-file-errors) | `1` |
+
+### Logout
+
+`workbench auth logout [service] [options]` removes a stored credential. Other stored services are left intact.
+
+| Situation | Message | Exit code |
+|---|---|---|
+| Credential removed | `Credentials removed for TypeSafe` | `0` |
+| Nothing stored for the named service | `No credentials stored for TypeSafe.` | `0` |
+| No service name, and nothing stored | `No stored credentials to remove.` No picker is shown | `0` |
+| No service name, with stored services | `Select a stored service to log out:`, with a picker | — |
+| Picker needed, but no interactive terminal | `Authentication requires an interactive terminal (stdin is not a TTY).` | `1` |
+| Picker cancelled | `Logout cancelled.` | `1` |
+| Unknown service (checked first) | `Unknown service "<name>". Available services: TypeSafe (typesafe)` | `2` |
+
+`workbench auth logout typesafe` works without an interactive terminal.
+
+## workbench judge
+
+Scores one or more state files against a rubric's `jev` questions and prints a verdict, score and confidence. It is the same command the `/implement` review gate runs when `workflow.judge` is `jev`.
+
+```text
+workbench judge [options]
+```
+
+See [Jev quality gate](/workbench/configuring-it/jev-quality-gate/) for what is sent to Jev, how answers become a score and verdict, the thresholds and the gate mapping.
+
+### Examples
+
+```bash
+workbench judge --rubric plan --state plan.md --json
+```
+
+### Flags
+
+| Flag | Required | Description |
+|---|---|---|
+| `--rubric <string>` | Yes | Rubric in `.workbench/workflow/rubrics/<name>.yml`. It must define a `jev` block. The path is relative to the current directory, so run from the repo root. |
+| `--state <string>...` | Yes | File sent to Jev as state. Can be repeated. |
+| `--json` | No | Prints machine-readable JSON output. This is a [global option](#global-options). |
+
+### Authentication
+
+`judge` uses `TYPESAFE_API_KEY` when it is set. When the variable is empty or unset, it uses the stored TypeSafe credential. Store one with `workbench auth login typesafe` and remove it with `workbench auth logout typesafe`. The key is never read from `settings.yml`.
+
+### Output
+
+Plain-text output prints `verdict:`, `score:` and `confidence:` (the score and confidence to three decimal places), then one line per question:
+
+```text
+verdict: pass
+score: 0.813
+confidence: 0.575
+quality (score, weight 3): 9 -> 1.000
+complete (noul, weight 1): 0.25 -> 0.250
+```
+
+Each question line is `<id> (<type>, weight <weight>): <raw value> -> <normalised>`.
+
+With `--json`, a single result object is printed to stdout with keys `verdict`, `score`, `confidence` and `answers`; each `answers` entry has `type`, `value`, `normalised`, `weight` and `confidence`.
+
+### Judge exit codes
+
+As printed in `workbench judge --help`:
+
+| Code | Verdict |
+|---|---|
+| `0` | pass |
+| `10` | revise |
+| `20` | escalate |
+| `1` | error: missing key, invalid or unreadable rubric, a rubric without a `jev` block, an unreadable state file, HTTP or transport errors |
+| `2` | usage error |
+
+Errors and diagnostics go to stderr.
+
+## Environment variables
+
+Workbench reads one environment variable:
+
+| Variable | Read by | Purpose |
+|---|---|---|
+| `TYPESAFE_API_KEY` | `workbench judge` | Jev API key |
+
+When it is non-empty (trimmed), it overrides the stored `typesafe` credential and the stored credential is not read. An empty or whitespace-only value, or an unset variable, falls back to the stored credential. It is never read from `.workbench/settings.yml`.
+
+:::caution
+The `/implement` review gate requires `TYPESAFE_API_KEY` in the environment even when a stored credential exists. See [Storing the key](/workbench/configuring-it/jev-quality-gate/#storing-the-key).
+:::
+
+There are no `WORKBENCH_*` variables, and no environment variable configures `init`, `setup`, `sync` or `auth`. No project management tokens or keys live in settings; `gh` and the harness MCP connection have their own authentication.
+
+## Stored credentials
+
+`workbench auth login typesafe` stores the key machine-wide in a JSON file:
+
+| Platform | Path | Permissions |
+|---|---|---|
+| Unix-like | `~/.config/workbench/credentials.json` | Directory `.config/workbench` mode `0700`, file mode `0600` |
+| Windows | `%USERPROFILE%\.config\workbench\credentials.json` | User-only ACL applied best-effort with `icacls` |
+
+:::caution[The key is not encrypted]
+The file stores the key as plain-text JSON protected by file permissions (and the Windows ACL).
+:::
+
+The directory is created if it is missing. Writes are atomic, and removing the last stored credential deletes the file while keeping the directory.
+
+Store keys through `workbench auth login typesafe` rather than editing the file by hand. For reference, the file shape is:
+
+```text
+{
+  "version": 1,
+  "services": {
+    "typesafe": { "apiKey": "..." }
+  }
+}
+```
+
+`typesafe` is the only service. The store holds no GitHub or Linear credentials.
+
+### Credentials file errors
+
+A credentials file that fails validation reports one of these messages on stderr with exit `1`:
+
+| Message | Meaning |
+|---|---|
+| `Credentials file <path> has overly permissive permissions. Restrict it with: chmod 600 <path>` | The file is readable by group or others |
+| `Credentials file <path> is not valid JSON. Fix or remove it.` | The file is not valid JSON |
+| `Credentials file <path> has an unexpected format. Expected {"version": 1, "services": { "<name>": { "apiKey": "..." } }}.` | The JSON does not match the expected shape |
+| `Credentials file <path> has an unsupported version. Expected version 1.` | The `version` field is not `1` |
+| `Cannot read credentials file <path>: <error>` | The file could not be read |
+| `Cannot create credentials directory <path>: <error>` | The credentials directory could not be created |
+| `Cannot write credentials file <path>: <error>` | The file could not be written |
+| `Cannot delete credentials file <path>: <error>` | The file could not be deleted |
+
+Restrict permissions with `chmod 600 <path>`, or fix or remove the file, when these occur.
+
+## Exit codes
+
+| Code | Meaning | Commands |
+|---|---|---|
+| [`0`](#exit-0-success) | Success | All |
+| [`1`](#exit-1-runtime-error-or-abort) | Runtime error or abort | All |
+| [`2`](#exit-2-usage-or-validation-error) | Usage or validation error | All |
+| `10` | Judge revise: the score is below the `pass` threshold but not below the `revise` threshold | `judge` |
+| `20` | Judge escalate: the score is below the `revise` threshold | `judge` |
+
+### Exit 0: success
+
+- Help: `--help`, bare `workbench`, `auth` with no subcommand
+- `--version`/`-v`
+- Successful `init`/`setup`/`sync`/`auth`
+- `auth logout` no-op, and `sync` already up to date
+- `judge` pass
+
+### Exit 1: runtime error or abort
+
+- **`init`/`setup`** — non-interactive terminal guard
+- **`init`** — validation/clone/reinit/remote failures
+- **`setup`** — existing-config refusal and `gh` auth/repo-root failures
+- **`auth`** — cancellation, empty key, non-TTY prompting and credential-store errors
+- **`sync`** — failure or declined prompt (`Sync aborted.`)
+- **`judge`** — error
+
+### Exit 2: usage or validation error
+
+- Unknown command, or unknown flag (including removed root forms and subcommand `--version`)
+- Missing flag value, missing required flag, or unexpected positional
+- Invalid `--pm` choice
+- `setup --no-tui` required flags, and flags without `--no-tui`
+- Unknown auth service
+- `judge` usage error
+
+### Output streams
+
+Normal output goes to stdout; errors and diagnostics go to stderr.
+
+- **Framework errors** print `Error: <message>` on stderr.
+- **Messages printed directly** appear without the framework prefix: `init` validation, `.workbench/ already exists`, `auth` cancellation and empty-key messages, and `sync` errors, which already include `Error: `.
+- **With `--json`**, explicit action and context output goes to stderr, and framework errors are emitted as JSON objects on stderr. Result output stays on stdout only for `judge`, and `sync` progress stays on stdout as plain text.
+
+## CLI error reference
+
+Find the message you saw and open it for the meaning and the fix. For sync messages, see [Syncing updates](/workbench/using-it/syncing-updates/#common-problems); for judge and Jev errors, see [Jev quality gate](/workbench/configuring-it/jev-quality-gate/#common-problems).
+
+### Commands and flags
+
+<details>
+<summary>`Unknown command "<name>".`</summary>
+
+**Shown as:** `Error:` prefixed on stderr, exit `2`
+
+**Cause:** Mistyped command, or `workbench help` (there is no `help` subcommand).
+
+**What to do:** Use one of `init`, `setup`, `sync`, `auth` or `judge`, or add `--help`.
+
+</details>
+
+<details>
+<summary>`Unknown flag "<flag>"`</summary>
+
+**Shown as:** `Error:` prefixed, exit `2`
+
+**Cause:** Mistyped flag, a removed root form (`--init`, `--sync`, `--tui`, `--org`), or `--version` on a subcommand.
+
+**What to do:** Use the subcommand; for the former `workbench --sync` see [Syncing updates](/workbench/using-it/syncing-updates/).
+
+</details>
+
+<details>
+<summary>Missing or unexpected arguments</summary>
+
+**Shown as** one of the following, `Error:` prefixed, exit `2`:
+
+- Missing required flag: `Missing required flag "--rubric"` / `"--state"`
+- Missing flag value: `Missing value for flag "--name"`
+- Unexpected positional: `Unexpected positional argument: "foo"`
+
+**Cause:** Required flag omitted, flag given without a value, or an extra argument.
+
+**What to do:** Check the command's usage line and add or remove the argument.
+
+</details>
+
+<details>
+<summary>`Invalid value for --pm. Expected one of: github-issues, linear`</summary>
+
+**Shown as:** `Error:` prefixed, exit `2`, writes nothing
+
+**Cause:** `--pm` given an unsupported backend.
+
+**What to do:** Pass `github-issues` or `linear`; see [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/).
+
+</details>
+
+### init and setup
+
+<details>
+<summary>`Invalid name "<name>". Use only alphanumeric characters, hyphens, dots, and underscores.`</summary>
+
+**Shown as:** `init`, stderr, exit `1`
+
+**Cause:** The folder name is invalid (1–100 characters from letters, digits, hyphens, dots and underscores).
+
+**What to do:** Choose a valid folder name.
+
+</details>
+
+<details>
+<summary>`A folder named "<name>" already exists in the current directory.`</summary>
+
+**Shown as:** `init`, stderr, exit `1`
+
+**Cause:** The target folder already exists.
+
+**What to do:** Choose another name or remove the folder.
+
+</details>
+
+<details>
+<summary>`workbench init requires an interactive terminal. Pass --no-tui to run non-interactively.`</summary>
+
+**Shown as:** `Error:` prefixed, exit `1`. `setup` reports `workbench setup requires an interactive terminal. Pass --no-tui to run non-interactively.`
+
+**Cause:** `init` or `setup` run without a terminal in interactive mode.
+
+**What to do:** Pass `--no-tui`, or run in an interactive terminal; see [Installation](/workbench/start-here/installation/).
+
+</details>
+
+<details>
+<summary>`--org, --code-repository and --resource-repository only work with --no-tui. Add --no-tui, or remove them to use the menu.`</summary>
+
+**Shown as:** `Error:` prefixed, exit `2`
+
+**Cause:** `setup` flag misuse.
+
+**What to do:** Add `--no-tui` with the required flags, or remove them to use the menu.
+
+</details>
+
+<details>
+<summary>`organization is required (--org)` and `at least one repository required (--code-repository or --resource-repository)`</summary>
+
+**Shown as:** `Error:` prefixed, exit `2`
+
+**Cause:** `setup --no-tui` missing required flags.
+
+**What to do:** Add `--org` and at least one `--code-repository` or `--resource-repository`.
+
+</details>
+
+<details>
+<summary>`.workbench/ already exists`</summary>
+
+**Shown as:** stderr without the `Error:` prefix, exit `1`
+
+**Cause:** `setup --no-tui` when `.workbench/config.yaml` exists.
+
+**What to do:** Remove `.workbench/config.yaml` to re-initialise, or use the workbench as is.
+
+</details>
+
+<details>
+<summary>`Already initialized. Remove .workbench/config.yaml to re-init.`</summary>
+
+**Shown as:** shown in the interactive `setup` menu when a configuration exists
+
+**Cause:** Selecting init from the menu on an already configured workbench.
+
+**What to do:** Remove `.workbench/config.yaml` to re-initialise, or use the workbench as is.
+
+</details>
+
+<details>
+<summary>`Not a valid workbench repo root (missing projects/ or resources/ directory).`</summary>
+
+**Shown as:** `Error:` prefixed, exit `1`
+
+**Cause:** Interactive `setup` run outside a workbench root.
+
+**What to do:** Run `setup` from the workbench root.
+
+</details>
+
+<details>
+<summary>``gh CLI is not authenticated. Run `gh auth login` first.``</summary>
+
+**Shown as:** `Error:` prefixed, exit `1`
+
+**Cause:** `setup` needs an authenticated GitHub CLI (`init` calls `gh` only for organisation and remote operations).
+
+**What to do:** Run `gh auth login`; see [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/).
+
+</details>
+
+<details>
+<summary>`gh repo create` failure (`Error:` prefixed, exit `1`)</summary>
+
+**Cause:** Creating the private remote repository failed.
+
+**What to do:** Check `gh auth login` and organisation permissions. A failed `gh repo create <org>/<name> --private` prints the underlying `gh` error (for example `Command failed: gh repo create <org>/<name> --private`); `Remote creation failed` is printed only when the error text is empty. See [Installation](/workbench/start-here/installation/) and [GitHub Issues](/workbench/configuring-it/github-issues/).
+
+</details>
+
+### auth and credentials
+
+<details>
+<summary>`Unknown service "<name>". Available services: TypeSafe (typesafe)`</summary>
+
+**Shown as:** `Error:` prefixed, exit `2`
+
+**Cause:** Unknown auth service.
+
+**What to do:** Use `typesafe`, or omit the service to pick from the list.
+
+</details>
+
+<details>
+<summary>`Authentication requires an interactive terminal (stdin is not a TTY).`</summary>
+
+**Shown as:** `Error:` prefixed, exit `1`
+
+**Cause:** `auth login` (any form) or an interactive `auth logout` run without a terminal.
+
+**What to do:** Run in an interactive terminal, or supply `TYPESAFE_API_KEY` for non-interactive runs.
+
+</details>
+
+<details>
+<summary>`API key cannot be empty.`</summary>
+
+**Shown as:** stderr, exit `1`
+
+**Cause:** The key entered at the login prompt was empty or whitespace.
+
+**What to do:** Enter a key.
+
+</details>
+
+<details>
+<summary>`Login cancelled. No credentials were saved.` and `Logout cancelled.`</summary>
+
+**Shown as:** stderr, exit `1`
+
+**Cause:** The prompt or picker was cancelled.
+
+**What to do:** Re-run the command when ready.
+
+</details>
+
+<details>
+<summary>Credentials file errors</summary>
+
+**Shown as:** `Credentials file <path> ...`, `Cannot read credentials file <path>: ...` and related messages, `Error:` prefixed, exit `1`.
+
+**Cause:** The credentials file has permissions or contents problems.
+
+**What to do:** Restrict permissions with `chmod 600 <path>`, or fix or remove the file; see [Credentials file errors](#credentials-file-errors) for each message.
+
+</details>
+
+For anything else, see [Troubleshooting](/workbench/reference/troubleshooting/).
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="Installation" description="Install the CLI and create your first workbench." href="/workbench/start-here/installation/" />
+  <LinkCard title="Syncing updates" description="The sync procedure, merge rules and messages." href="/workbench/using-it/syncing-updates/" />
+  <LinkCard title="Jev quality gate" description="Scoring, thresholds and key usage." href="/workbench/configuring-it/jev-quality-gate/" />
+  <LinkCard title="settings.yml" description="The settings reference and schema." href="/workbench/reference/settings-yml/" />
+</CardGrid>

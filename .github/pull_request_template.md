@@ -8,3 +8,4 @@
 - [ ] `bun run build` succeeds
 - [ ] `./dist/index.js --help` runs without error
 - [ ] README updated if flags or behavior changed
+- [ ] Docs updated, or not needed
