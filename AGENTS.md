@@ -74,3 +74,19 @@ PM tool: {pm_tool}
 ```
 
 And name the body file the agent must follow: `.workbench/workflow/agents/{name}.body.md`.
+
+---
+
+## Shell Temporary Directories
+
+When a shell command needs a temporary directory, do not `cd /` (or into any other external directory) to clean up — the harness treats the `cd` target as external directory access and may prompt for overly broad permissions such as `/*`.
+
+Keep the temporary directory and its cleanup inside a subshell or trap, for example:
+
+```sh
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+(cd "$TMP" && command >out.txt 2>err.txt)
+```
+
+Or run the work in a subshell and remove `$TMP` from the project directory afterwards. Never request an `always allow` pattern of `/*`.
