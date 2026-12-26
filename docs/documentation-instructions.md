@@ -21,6 +21,19 @@ Navigation and page titles are configured in `docs/astro.config.mjs`. When you a
 
 Write for engineers adopting Workbench. Use clear, direct language and **Australian English** (for example "behaviour", "organisation", "customise").
 
+## Page presentation
+
+Pages should be easy to scan. Keep to these conventions when you add or change one:
+
+- **Files** — pages are `.mdx`, so they can use Starlight components. Outside code, escape `{`, `}` and `<`, for example `\{status\}`.
+- **Opening** — the frontmatter `description` is shown under the title as the lead. Follow it with a short introduction to the topic, not a description of what the page covers.
+- **Paragraphs** — keep to one idea and about three sentences. Split longer explanations into subsections, lists or tables.
+- **Steps** — use `<Steps>` for a procedure, and `<Tabs>` for alternatives such as GitHub Issues and Linear.
+- **Tables** — use them for short values that readers compare. Do not put paragraphs in cells.
+- **Problems and error messages** — use one `<details>` block per problem: the message or symptom as the `<summary>`, then **Cause:** and **What to do:**.
+- **Asides** — keep `:::note`, `:::tip` and `:::caution` for what a reader must not miss.
+- **Links** — link a topic once, where the reader needs it, and end with about four related pages as `<LinkCard>`s.
+
 ## What counts as a user-facing change
 
 Update the site when a change affects what an engineer adopting Workbench sees or does, including:

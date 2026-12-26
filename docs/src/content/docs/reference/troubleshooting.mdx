@@ -1,0 +1,815 @@
+---
+title: Troubleshooting
+description: Something stopped, or did not do what you expected? Start from the message or symptom you can see.
+---
+
+import { CardGrid, LinkCard, Steps } from "@astrojs/starlight/components"
+
+Workbench has two layers, and they fail in different ways:
+
+- **The `workbench` CLI** (`init`, `setup`, `sync`, `auth`, `judge`). Problems are about commands, flags, terminal requirements, credentials and `gh`. Go to [CLI errors](#cli-errors).
+- **The slash commands and their agents** (`/implement`, `/ticket`, `/revert` and the others). Problems are about the issue's status label, the `Implementation Report:` and `Review:` documents, settings, agents, review gates and resume. Go to [Workflow problems](#workflow-problems).
+
+### Find your symptom
+
+| Symptom | Go to |
+|---|---|
+| A `workbench` command fails, or prints a usage error | [CLI errors](#cli-errors) or the command in [CLI commands](/workbench/reference/cli-commands/) |
+| The issue has a rejected or unexpected status label | [Invalid or unexpected statuses](#invalid-or-unexpected-statuses) |
+| `/implement` stops with a Partial report, or a validation error | [Stopped runs and resuming](#stopped-runs-and-resuming), [Workflow validation failed](#workflow-validation-failed) or [Stop-step validation failed](#stop-step-validation-failed) |
+| A review escalated, or the issue is at `needs-revision` | [Review escalation and needs-revision](#review-escalation-and-needs-revision) |
+| A step, a review gate or the documentation step did not run | [Steps that did not run, were skipped, or nothing to do](#steps-that-did-not-run-were-skipped-or-nothing-to-do) |
+| An agent stopped with `failed`, or asked a blocking question | [Agent failures and blockers](#agent-failures-and-blockers) |
+| Work is on the wrong issue or repository | [Wrong repository or issue identifier](#wrong-repository-or-issue-identifier) |
+| A sync, Jev, rubric, backend or settings problem | [Problems owned by other pages](#problems-owned-by-other-pages) |
+| Where to ask or report a problem | [Where to get help](#where-to-get-help) |
+
+## First checks
+
+Not sure where to start? Work through these in order:
+
+<Steps>
+
+1. **Identify the layer and capture the message**
+
+   Decide whether the failure is in a `workbench` CLI command or in a slash command and its agents, and note the exact command and message.
+
+2. **Run from the workbench root**
+
+   The root is the directory containing `.workbench/`. Confirm the CLI is installed and on `PATH` with `workbench --version`.
+
+3. **Note the message, stream and exit code**
+
+   Normal output goes to stdout; errors and diagnostics go to stderr, and framework CLI errors print `Error: <message>`. See [Exit codes](#exit-codes).
+
+4. **For a workflow problem, inspect the issue first**
+
+   In the project management tool, check the issue's status label, the latest `Implementation Report:` document (created on every `/implement` run, including partial runs) and the latest `Review:` document. The project management tool is the source of truth; local `thoughts/` copies are convenience copies only.
+
+5. **For a backend problem, check authentication**
+
+   Run `gh auth status` for [GitHub Issues](/workbench/configuring-it/github-issues/); for [Linear](/workbench/configuring-it/linear/), check the Linear MCP server connection and sign-in.
+
+6. **Check the settings**
+
+   Confirm `.workbench/settings.yml` has `project_management` and a valid `workflow` section. See [`settings.yml`](/workbench/reference/settings-yml/).
+
+</Steps>
+
+If none of these resolves it, collect the diagnostic details in [Where to get help](#where-to-get-help).
+
+## CLI errors
+
+These are the common `workbench` failures. Open the one that matches what you see. Every message, flag and exit code is listed in [CLI commands](/workbench/reference/cli-commands/#cli-error-reference).
+
+### Installing and running the CLI
+
+<details>
+<summary>`workbench: command not found`</summary>
+
+**Shown as:** shell message; there is no fixed CLI message
+
+**Cause:** The CLI is not installed, or its install directory is not on `PATH`.
+
+**What to do:** Install it with `npm install -g @buildhaus/workbench` (recommended), from JSR, or from a cloned repository with `bun link`, then reopen the terminal and confirm with `workbench --version`. See [Installation](/workbench/start-here/installation/) and [CLI commands](/workbench/reference/cli-commands/).
+
+</details>
+
+<details>
+<summary>`Unknown command "<name>".`</summary>
+
+**Shown as:** `Error:` prefixed on stderr, exit `2`
+
+**Cause:** Mistyped command, or `workbench help` — there is no `help` subcommand.
+
+**What to do:** Use one of `init`, `setup`, `sync`, `auth` or `judge`, or add `--help`. See [CLI commands](/workbench/reference/cli-commands/).
+
+</details>
+
+<details>
+<summary>`Unknown flag "<flag>"`</summary>
+
+**Shown as:** `Error:` prefixed, exit `2`
+
+**Cause:** A mistyped flag, a removed root form (`--init`, `--sync`, `--tui`, `--org`), or `--version` on a subcommand.
+
+**What to do:** Use the subcommand; `-v`/`--version` is a root option only, and the former `workbench --sync` is now `workbench sync`. See [CLI commands](/workbench/reference/cli-commands/) and [Syncing updates](/workbench/using-it/syncing-updates/).
+
+</details>
+
+<details>
+<summary>Missing or unexpected arguments</summary>
+
+**Shown as** one of the following, `Error:` prefixed, exit `2`:
+
+- `Missing required flag "--rubric"` or `Missing required flag "--state"`
+- `Missing value for flag "--name"`
+- `Unexpected positional argument: "foo"`
+
+**Cause:** A required flag is missing, a flag was given without a value, or there is an extra argument.
+
+**What to do:** Check the command's usage line (`workbench <command> --help`) and fix the arguments.
+
+</details>
+
+<details>
+<summary>`Invalid value for --pm. Expected one of: github-issues, linear`</summary>
+
+**Shown as:** `Error:` prefixed, exit `2`, writes nothing
+
+**Cause:** `--pm` was given an unsupported backend.
+
+**What to do:** Pass `github-issues` or `linear`. See [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/).
+
+</details>
+
+<details>
+<summary>`--org, --code-repository and --resource-repository only work with --no-tui. Add --no-tui, or remove them to use the menu.`</summary>
+
+**Shown as:** `Error:` prefixed, exit `2`
+
+**Cause:** `setup` flag misuse without `--no-tui`.
+
+**What to do:** Add `--no-tui` with the required flags, or remove the flags to use the menu. See [CLI commands](/workbench/reference/cli-commands/).
+
+</details>
+
+<details>
+<summary>`organization is required (--org)` and `at least one repository required (--code-repository or --resource-repository)`</summary>
+
+**Shown as:** `Error:` prefixed, exit `2`
+
+**Cause:** `setup --no-tui` is missing required flags.
+
+**What to do:** Add `--org` and at least one `--code-repository` or `--resource-repository`.
+
+</details>
+
+<details>
+<summary>`workbench init requires an interactive terminal. Pass --no-tui to run non-interactively.`</summary>
+
+**Shown as:** `Error:` prefixed, exit `1`. `setup` reports `workbench setup requires an interactive terminal. Pass --no-tui to run non-interactively.`
+
+**Cause:** `init` or `setup` was started in interactive mode without a terminal.
+
+**What to do:** Run it in an interactive terminal, or pass `--no-tui` with the required flags. See [Installation](/workbench/start-here/installation/).
+
+</details>
+
+### workbench init
+
+<details>
+<summary>`Invalid name "<name>". Use only alphanumeric characters, hyphens, dots, and underscores.`</summary>
+
+**Shown as:** stderr, exit `1`
+
+**Cause:** The folder name is invalid; names are 1–100 characters from letters, digits, hyphens, dots and underscores.
+
+**What to do:** Choose a valid folder name. See [Installation](/workbench/start-here/installation/).
+
+</details>
+
+<details>
+<summary>`A folder named "<name>" already exists in the current directory.`</summary>
+
+**Shown as:** stderr, exit `1`
+
+**Cause:** The target folder already exists.
+
+**What to do:** Choose another name, or remove or rename the existing folder. See [Installation](/workbench/start-here/installation/).
+
+</details>
+
+<details>
+<summary>`Invalid .workbench/settings.yml: expected a YAML mapping`, or a YAML parser error</summary>
+
+**Shown as:** stderr, exit `1`; the cloned folder remains.
+
+**Cause:** `workbench init` read or rewrote a corrupt or non-mapping source settings file during cleanup.
+
+**What to do:** Fix the source `.workbench/settings.yml` and retry; see [Settings and project management](#settings-and-project-management) below.
+
+</details>
+
+<details>
+<summary>Creating the private remote failed</summary>
+
+**Shown as:** the underlying `gh repo create` error, `Error:` prefixed, for example `Error: Command failed: gh repo create <org>/<name> --private`. `Remote creation failed` is printed only when the error text is empty. Non-interactive runs exit `1`; interactive `init` shows the error and continues.
+
+**Cause:** Creating the private remote failed (with `--remote` or the interactive remote prompt).
+
+**What to do:** Run `gh auth login` and check organisation permissions and the repository name.
+
+</details>
+
+### workbench setup
+
+<details>
+<summary>`.workbench/ already exists`</summary>
+
+**Shown as:** stderr without the `Error:` prefix, exit `1`
+
+**Cause:** `setup --no-tui` found an existing `.workbench/config.yaml`.
+
+**What to do:** Remove `.workbench/config.yaml` to re-initialise, or use the workbench as is.
+
+</details>
+
+<details>
+<summary>`Already initialized. Remove .workbench/config.yaml to re-init.`</summary>
+
+**Shown as:** shown in the interactive `setup` menu
+
+**Cause:** Selecting init from the menu on an already configured workbench.
+
+**What to do:** Remove `.workbench/config.yaml` to re-initialise, or use the workbench as is.
+
+</details>
+
+<details>
+<summary>`Not a valid workbench repo root (missing projects/ or resources/ directory).`</summary>
+
+**Shown as:** `Error:` prefixed, exit `1`
+
+**Cause:** Interactive `setup` was run outside a workbench root (`setup --no-tui` does not run this check).
+
+**What to do:** Run `setup` from the workbench root, and create `projects/` and `resources/` if needed. See [Installation](/workbench/start-here/installation/).
+
+</details>
+
+<details>
+<summary>``gh CLI is not authenticated. Run `gh auth login` first.``</summary>
+
+**Shown as:** `Error:` prefixed, exit `1`
+
+**Cause:** `workbench setup` found `gh auth status` failing — in both interactive and non-interactive mode, even with `--pm linear`, because the workbench repository is on GitHub.
+
+**What to do:** Run `gh auth login` and retry. See [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/).
+
+</details>
+
+:::note[`init` checks `gh` differently]
+`workbench init` does not run that `gh` authentication check. It uses `gh` for organisation and repository discovery and for remote creation, so `gh` failures there show up as a `gh` error or a remote creation failure rather than the `setup` message.
+
+Workflow agents check `gh` themselves and report a different string: ``GitHub CLI is not authenticated. Run `gh auth login` first.``
+:::
+
+### workbench auth
+
+`workbench auth` manages TypeSafe/Jev credentials only, and stores no GitHub or Linear credentials; those authenticate through `gh` and the harness MCP connection. `TYPESAFE_API_KEY` takes precedence over the stored credential.
+
+<details>
+<summary>`Unknown service "<name>". Available services: TypeSafe (typesafe)`</summary>
+
+**Shown as:** `Error:` prefixed, exit `2`
+
+**Cause:** Unknown service name.
+
+**What to do:** Use `typesafe`, or omit the service to pick from the list. See [CLI commands](/workbench/reference/cli-commands/).
+
+</details>
+
+<details>
+<summary>`Authentication requires an interactive terminal (stdin is not a TTY).`</summary>
+
+**Shown as:** `Error:` prefixed, exit `1`
+
+**Cause:** `auth login` (any form) or an interactive `auth logout` was run without a terminal.
+
+**What to do:** Run it in an interactive terminal, or supply `TYPESAFE_API_KEY` for non-interactive runs. See [CLI commands](/workbench/reference/cli-commands/) and [Jev quality gate](/workbench/configuring-it/jev-quality-gate/).
+
+</details>
+
+<details>
+<summary>`API key cannot be empty.`</summary>
+
+**Shown as:** stderr, exit `1`
+
+**Cause:** The key entered at the login prompt was empty or whitespace.
+
+**What to do:** Enter a key. See [Jev quality gate](/workbench/configuring-it/jev-quality-gate/).
+
+</details>
+
+<details>
+<summary>`Login cancelled. No credentials were saved.` and `Logout cancelled.`</summary>
+
+**Shown as:** stderr, exit `1`
+
+**Cause:** The prompt or picker was cancelled.
+
+**What to do:** Rerun the command when ready.
+
+</details>
+
+<details>
+<summary>`No stored credentials to remove.`</summary>
+
+**Shown as:** stdout, exit `0`
+
+**Cause:** `auth logout` with no service name and no stored credentials.
+
+**What to do:** Nothing to do; store a key with `workbench auth login typesafe` if needed.
+
+</details>
+
+<details>
+<summary>Credentials file errors</summary>
+
+**Shown as** one of the following, `Error:` prefixed, exit `1`:
+
+- `Credentials file <path> has overly permissive permissions. Restrict it with: chmod 600 <path>`
+- `Credentials file <path> is not valid JSON. Fix or remove it.`
+- `Credentials file <path> has an unexpected format. Expected {"version": 1, "services": { "<name>": { "apiKey": "..." } }}.`
+- `Credentials file <path> has an unsupported version. Expected version 1.`
+- `Cannot read credentials file <path>: <error>`
+- `Cannot create credentials directory <path>: <error>`
+- `Cannot write credentials file <path>: <error>`
+- `Cannot delete credentials file <path>: <error>`
+
+**Cause:** The credentials file has permission, syntax, shape or version problems, or the store cannot be accessed.
+
+**What to do:** Restrict permissions with `chmod 600 <path>`, or fix or remove the file. Store keys through `workbench auth login typesafe` rather than editing the file by hand. See [Stored credentials](/workbench/reference/cli-commands/#stored-credentials).
+
+</details>
+
+### Settings and project management
+
+These errors surface when `workbench init` and `workbench setup` read or write `.workbench/settings.yml`. Non-interactive commands print the message on stderr and exit `1`; interactive flows show an error naming the message.
+
+<details>
+<summary>`Invalid .workbench/settings.yml: expected a YAML mapping`</summary>
+
+**Shown as:** non-interactive, stderr, exit `1`
+
+**Cause:** The settings file parses to a non-mapping value, such as a list or scalar.
+
+**What to do:** Rewrite the file as a YAML mapping. See [`settings.yml`](/workbench/reference/settings-yml/).
+
+</details>
+
+<details>
+<summary>A YAML parser error for `.workbench/settings.yml`</summary>
+
+**Shown as:** non-interactive, stderr, exit `1`
+
+**Cause:** The settings file is not valid YAML.
+
+**What to do:** Fix the YAML syntax, or remove or regenerate the file as described in [Installation](/workbench/start-here/installation/). See [`settings.yml`](/workbench/reference/settings-yml/).
+
+</details>
+
+<details>
+<summary>``No project management tool configured. Add `project_management: <tool>` to `.workbench/settings.yml` ``</summary>
+
+**Shown as:** from the harness workflow start-up, also when the settings file is missing
+
+**Cause:** `project_management` is absent, or the settings file is missing.
+
+**What to do:** Add `project_management: github-issues` or `project_management: linear`. See [`settings.yml`](/workbench/reference/settings-yml/), [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/).
+
+</details>
+
+The last message comes from the harness workflow start-up, not the CLI.
+
+:::note[You will not see a schema validation error]
+Workbench does not load `.workbench/schemas/settings.json` at runtime. Runtime enforcement comes from `init`/`setup` settings parsing, the workflow start-up check for `project_management`, and `/implement` flow validation.
+:::
+
+### workbench sync
+
+Start with these checks, then see [Syncing updates](/workbench/using-it/syncing-updates/#common-problems) for every message:
+
+- Run from the workbench root so `.workbench/config.yaml` is found, readable, and has `source.repository` and `source.branch`.
+- Commit or stash changes so the git working tree is clean — untracked files count too.
+- Make sure the source is reachable over HTTPS at `source.branch`, and that its `.workbench/settings.yml` declares `sync.paths`.
+- Confirm the prompt. Declining prints `Sync aborted.` on stdout and exits `1`; every other sync error is printed as an `Error:` message on stderr and exits `1`.
+
+### workbench judge
+
+Exit codes `10` (revise) and `20` (escalate) are verdicts, not failures, and `0` is pass. Exit `2` is a usage error. Exit `1` is an error, which can be:
+
+- a missing `TYPESAFE_API_KEY` and no stored credential
+- an invalid or unreadable rubric, or a rubric without a `jev` block
+- an unreadable state file
+- an API or transport error
+
+The most common message is:
+
+```text
+TYPESAFE_API_KEY is not set and no stored credential was found. Export TYPESAFE_API_KEY or run `workbench auth login typesafe`; the key is never read from settings.yml.
+```
+
+See [Jev quality gate](/workbench/configuring-it/jev-quality-gate/#common-problems) for key, API and rubric problems.
+
+### Exit codes
+
+| Code | Meaning | Notes |
+|---|---|---|
+| `0` | Success | `--help`, `--version`, successful commands, `judge` pass |
+| `1` | Runtime error or abort | Terminal guard, failed command, declined prompt, `judge` error |
+| `2` | Usage or validation error | Unknown command or flag, missing or invalid flag value, unknown auth service |
+| `10` | `judge` revise verdict | Not a failure |
+| `20` | `judge` escalate verdict | Not a failure |
+
+Normal output goes to stdout; errors and diagnostics go to stderr. Framework errors print `Error: <message>` on stderr. Messages printed directly appear without the framework prefix: `init` name and folder validation, `.workbench/ already exists`, `auth` cancellation and empty-key messages, and sync errors. With `--json`, framework errors are emitted as JSON objects on stderr and exit codes are unchanged.
+
+## Workflow problems
+
+Diagnose workflow problems from the project management issue, not local files.
+
+`/implement` is the orchestrator: it validates the flow, sets status labels, runs gates, creates the `Implementation Report:` and resumes from the issue's status. Stage commands (`/ticket`, `/research`, `/plan`, `/execute`, `/review`, `/commit`, `/document`) do not set status, evaluate conditions or enforce `manual_review`. Apart from `/implement`, only a confirmed `/revert` restores or removes the status label.
+
+### Invalid or unexpected statuses
+
+Status is read from the project management issue: `status:`-prefixed labels on GitHub Issues, and the `status-ticket` label group on Linear. Zero status labels is a valid start state, and exactly one allowed value is valid.
+
+**Allowed values** are computed from every `status` and `review.status` in the configured steps (including disabled steps), plus `needs-revision` and `decomposed`. `needs-revision` is valid at any point; `decomposed` is terminal.
+
+Change labels with the backend's label UI or commands rather than editing documents or code. There is no automated status-repair command.
+
+#### Status-ticket validation failed
+
+Multiple status labels, or a status label outside the allowed set, hard-stops `/implement` before dispatch with:
+
+```text
+Status-ticket validation failed
+- Found: <values>
+- Allowed: <computed allowed set>
+- Reason: multiple values | invalid value
+- Remediation: keep exactly one allowed value, or remove all to reset to start state
+```
+
+The `Allowed:` line lists the resolved workflow's allowed set. On GitHub Issues the block reads `Found: <values from status: labels>` and `Remediation: keep exactly one status: label with an allowed value, or remove all status: labels to reset to start state`.
+
+| Cause | What to do |
+|---|---|
+| Multiple status labels on the issue | Keep exactly one allowed status label, or remove all status labels to reset to the start state, preserving non-status labels. |
+| A status label is no longer in the allowed set, for example after a step or gate was removed or the workflow changed | Reset the status to an allowed value, or restore the step or gate that declared it. |
+
+Removing or disabling a step does not change an issue's existing status label by itself. If a step's `status` or a gate's `review.status` was removed from the workflow, an issue still on that value stops at its next operation with `Reason: invalid value`.
+
+#### The status is valid but not the one expected
+
+The status guard warns and waits for explicit confirmation:
+
+```text
+The `status:` label is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?
+```
+
+On Linear the warning names the `status-ticket` label instead:
+
+```text
+The `status-ticket` label is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?
+```
+
+Confirm only if you intend to continue from that status, or set the status to the expected value first. `/revert` treats this warning as satisfied by its plan and confirmation.
+
+#### The label looks right but is ignored
+
+- **On GitHub Issues**, the issue's open or closed state is ignored for workflow status. Only the `status:` labels count, so change the label rather than closing or reopening the issue.
+- **On Linear**, only labels in the `status-ticket` group count as status. Workbench creates a missing status label in the group before setting status, and a status label outside the group is not recognised as a status.
+
+### Workflow validation failed
+
+`/implement` validates the resolved flow before any agent is dispatched and hard-stops on any failure:
+
+```text
+Workflow validation failed
+- Reason: <one line per failed rule>
+- Remediation: fix the `workflow` section in .workbench/settings.yml, or remove it to use the default flow
+```
+
+A flow is valid when:
+
+- step names are unique;
+- statuses — every `status` and `review.status` across all configured steps, including disabled steps — are unique;
+- no status is `needs-revision` or `decomposed`;
+- every enabled step other than the last enabled step has a completion status (`status` or `review.status`);
+- at least one step is enabled;
+- a step declaring `review` also declares `review.rubric`;
+- every referenced agent body file exists (step `agent` and `review.agent`, resolving `.workbench/workflow/agents/{agent}.body.md`);
+- every declared `instructions` file exists.
+
+[Workflow steps](/workbench/configuring-it/workflow-steps/#flow-validation) lists the fix for each rule. Also worth knowing:
+
+- A partial `workflow` section is not merged with the default flow: fix the section, or remove it to use the built-in default.
+- Flow validation runs inside `/implement` (and `/revert` reuses it before doing anything); there is no CLI workflow-validation command.
+- It does not check that a `review.rubric` file exists. The reviewer handles a missing rubric at run time.
+
+### Stop-step validation failed
+
+`/implement <issue-id> [stop-step]` validates the optional stop step against the resolved flow before any agent runs. On failure it stops with:
+
+```text
+Stop-step validation failed
+- Current status: <status-ticket>
+- Requested step: <normalized_stop_step>
+- Reason: requested step is earlier than current progression | unknown step
+- Allowed: <enabled step names, plus `review` when the alias applies>
+- Next valid step: <computed_next_step>
+```
+
+The cause is one of:
+
+- the named step is unknown
+- the named step is disabled (disabled steps are not valid stop-step names)
+- its stop point is at or before the issue's current progression
+
+Use a step from the `Allowed` line, use the `review` alias, or omit the stop step. `review` resolves to the first enabled step declaring `review.status`, provided no step is literally named `review`.
+
+With the default flow, `/implement 54 execute` stops after `implemented` (before review) and `/implement 54 review` stops after `reviewed`.
+
+### Stopped runs and resuming
+
+A run that stops early finishes with a Partial report and leaves the issue's status where it stopped.
+
+**In most cases:** fix the cause of the stop, then rerun `/implement <issue-id>` with no stop step.
+
+#### Why did it stop?
+
+Look in two places:
+
+- **The final summary** — it shows `Report Version: v1`, `Report Status: Complete|Partial`, and on partial runs `Final Stop Reason: <reason>`. It also has the issue ID, the start status and entry step, per-step outcomes (`success`, `blocked`, `failed`, `skipped`), per-step summaries, questions and answers, artefacts and gates, and `Workflow outcome: completed or first failure/blocker`.
+- **The latest `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ` document** on the issue. Every `/implement` run, including a partial run, creates a new report and never overwrites an earlier one. The report has no local copy.
+
+Any of these stops the run immediately and runs no subsequent agent:
+
+| Stop condition | What it means | What to do |
+|---|---|---|
+| Workflow validation fails | The resolved flow is invalid | Fix the `workflow` section or remove it; see [Workflow validation failed](#workflow-validation-failed). |
+| A workflow agent returns `failed` | The step's agent reported a failure or an invalid output | Read the failing step, reason and diagnostic summary, address the cause, then rerun. |
+| A blocking question is escalated and cannot be resolved | A critical or blocking decision needs you | Answer the pending decision, then rerun. |
+| `status-ticket` is `decomposed` | The issue is an epic split into sub-issues | Run `/implement` on each sub-issue individually; see [Decomposed issues](#decomposed-issues). |
+| `status-ticket` validation fails | Multiple or invalid status labels | Fix the status label; see [Invalid or unexpected statuses](#invalid-or-unexpected-statuses). |
+| Stop-step validation fails | Unknown stop step, or a stop point earlier than the current progression | Use a valid stop step; see [Stop-step validation failed](#stop-step-validation-failed). |
+| A review verdict is `escalate` | The reviewer escalated | Address the findings and rerun; see [Review escalation and needs-revision](#review-escalation-and-needs-revision). |
+| A review requests revision after `max_review_rounds` revisions in the run | The revision budget for this run was used | Address the findings and rerun; the budget resets each run. |
+
+Skipping a step whose condition is clearly not satisfied is normal dispatch, not a stop condition; see [Steps that did not run, were skipped, or nothing to do](#steps-that-did-not-run-were-skipped-or-nothing-to-do).
+
+#### Where will it resume?
+
+Resume is status-driven from the issue's status label in the project management tool, never from local files. Completed steps are not re-run.
+
+| Issue status | Where `/implement` resumes |
+|---|---|
+| No status label | First enabled step whose condition is not clearly false |
+| A step's completion status | Next enabled step whose condition is not clearly false |
+| A two-stage step's `status` (for example `implemented`) | That step's review gate, then its manual gate when configured |
+| `needs-revision` | The step named in the latest `Review:` document |
+| `decomposed` | Stops and lists the sub-issues; run `/implement` on each sub-issue individually |
+| No remaining enabled step | Finishes with a Complete report |
+
+A few details:
+
+- **Revision budget** — `max_review_rounds` resets for each `/implement` run; round numbering continues from existing `Review:` documents of the same kind.
+- **Resuming from `needs-revision`** — the review gate re-runs first at round `Round + 1`; findings go back to the producing agent only if that review still requests changes. Step conditions are not evaluated here; they resume for subsequent forward dispatch.
+- **Manual gates** — a run that ended while waiting at a manual gate re-runs the step and its review gate, if any, and prompts you again.
+- **No `Review:` document** — with `log_review_documents: false` there is no `Review:` document to name the revised step, so `/implement` asks which reviewed step to revise. Set `log_review_documents: true` to keep the route deterministic.
+
+### Review escalation and needs-revision
+
+The review gate returns `pass`, `revise` or `escalate`:
+
+- `pass` — the completion status is set and `/implement` continues.
+- `revise` — `/implement` sets `needs-revision` and sends the findings to the producing agent, up to `max_review_rounds` revisions in the run (default `2`).
+- `escalate`, or `revise` at the revision cap — the review stops, leaving `needs-revision` in place, and the run reports Partial with `Final Stop Reason: review escalated at {step} round {N}`.
+
+On escalation, `/implement` presents the findings, the options (rerun `/implement` after addressing them, or adjust manually) and a `Recommended default:`. To recover:
+
+<Steps>
+
+1. Read the latest `Review:` document on the issue for the findings, and the `Implementation Report:` for the run summary.
+
+2. Address the findings. Edit the output yourself, or leave them for the producing agent.
+
+3. Rerun `/implement <issue-id>`.
+
+   The review gate re-runs first at the next round; only if it still requests changes does `/implement` send findings to the producing agent.
+
+</Steps>
+
+See [Review rounds and escalation](/workbench/configuring-it/review-gates-and-rubrics/#review-rounds-and-escalation) for the full loop, and [Jev quality gate](/workbench/configuring-it/jev-quality-gate/) when `workflow.judge` is `jev`.
+
+### Manual review gates
+
+When a step sets `manual_review: true`, `/implement` pauses after the step's agent and, if declared, its review gate, and asks you to approve or give feedback:
+
+- **Blocking prompt** — the gate is a synchronous user interaction inside the run; it is never auto-answered and does not count towards `max_auto_answers_per_step`.
+- **No waiting status label** — the previous or intermediate status stays in place while the run waits, and the completion status is set only when you approve.
+- **Ended while waiting** — if the run ends while waiting, the next `/implement <issue-id>` re-runs the step and its review gate, if any, and prompts you again.
+- **Uncapped manual rounds** — manual feedback rounds have no cap; `max_review_rounds` governs agent review rounds only.
+- **Logging and routing** — feedback is logged as a `Review: {issue_id} - {step} (manual round {N})` document when `log_review_documents` is true, sets `needs-revision` when the step has a status, and is routed to the producing agent. Approval sets the deferred completion status.
+- **Stage commands** — stage commands ignore `manual_review`; only `/implement` enforces it.
+
+See [Manual review](/workbench/configuring-it/workflow-steps/#manual-review) for how to configure it.
+
+### Steps that did not run, were skipped, or nothing to do
+
+<details>
+<summary>The step is disabled</summary>
+
+A step with `enabled: false` runs no agent, gate, condition or status. Its status stays a valid resume point. Check `.workbench/settings.yml`.
+
+</details>
+
+<details>
+<summary>`Skipping {step}: condition not satisfied.`</summary>
+
+A step's `condition` is evaluated by `/implement` at forward dispatch and fails open: the step is skipped only when the condition is clearly not satisfied, and an ambiguous condition runs it.
+
+A skip spawns no agent, runs no gate, sets no status and posts no document; the step is recorded as `skipped`. Conditions are not evaluated when resuming from `needs-revision`, and direct stage commands ignore them.
+
+</details>
+
+<details>
+<summary>The documentation step did not run</summary>
+
+The `document` step is off by default: `workbench init` removes it (and `docs/`) from new workbenches, and it must be [switched on](/workbench/configuring-it/workflow-steps/#switching-on-the-documentation-step) in `.workbench/settings.yml`. If the step declares `instructions`, that file must exist.
+
+The `documenter` agent, `/document` command and `docs` rubric are available in every workbench, so `/document` works without the step. `Nothing to update` is a valid, successful documenter outcome.
+
+</details>
+
+<details>
+<summary>The review gate did not run</summary>
+
+The gate does not run when the step is disabled or was skipped by its condition, when the step has no `review` key, or when a stage command other than `/implement` or `/review` runs.
+
+</details>
+
+<details>
+<summary>The run finished as `Complete` without doing anything</summary>
+
+When no enabled step remains, or the remaining enabled steps are skipped or clearly not applicable, `/implement` finishes with a Complete report and nothing more to run. This is not an error.
+
+</details>
+
+### Agent failures and blockers
+
+When an agent stops, read the failing step and concise reason in the final summary and the latest `Implementation Report:`, address the cause, and rerun `/implement <issue-id>` (or the stage command). `/implement` never continues to subsequent agents after a failure or unresolved blocker.
+
+<details>
+<summary>`/execute` stops and reports that `/plan` must run first</summary>
+
+**Cause:** There is no `Plan:` document on the issue.
+
+**What to do:** Run `/plan <issue-id>` (or `/implement <issue-id>`) to create the plan first.
+
+</details>
+
+<details>
+<summary>`failed: rubric not found`</summary>
+
+**Cause:** The review gate's rubric file `.workbench/workflow/rubrics/{rubric}.yml` is missing, for any rubric other than `code`.
+
+**What to do:** Create the rubric file or correct `review.rubric`. For `code`, the reviewer uses the built-in code review process. See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/).
+
+</details>
+
+<details>
+<summary>A review step fails after switching to a custom `review.agent`</summary>
+
+**Cause:** The custom reviewer's output lacked a valid `Verdict`/`Step`/`Round` header.
+
+**What to do:** Make the custom reviewer return the exact header block, and check its rubric file exists. See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) and [Agents](/workbench/using-it/agents/).
+
+</details>
+
+<details>
+<summary>Documenter stops and reports `failed` naming a path</summary>
+
+**Cause:** The configured `instructions` path cannot be read.
+
+**What to do:** Fix the path or create the file; flow validation checks that declared `instructions` files exist before dispatch. See [Workflow steps](/workbench/configuring-it/workflow-steps/) and [Agents](/workbench/using-it/agents/).
+
+</details>
+
+<details>
+<summary>Flow stops before dispatch with `Workflow validation failed`</summary>
+
+**Cause:** A referenced agent body file or declared `instructions` file is missing, or another flow rule failed.
+
+**What to do:** See [Workflow validation failed](#workflow-validation-failed).
+
+</details>
+
+<details>
+<summary>With `judge: jev`, the review step fails</summary>
+
+**Cause:** `workbench` is not on `PATH`, `TYPESAFE_API_KEY` is not set, or `workbench judge` exited `1`/`2` (the step reports the stderr message).
+
+**What to do:** Install the CLI on `PATH`, export `TYPESAFE_API_KEY`, and read the judge message. See [Jev quality gate](/workbench/configuring-it/jev-quality-gate/).
+
+</details>
+
+<details>
+<summary>A blocking question stops the run</summary>
+
+**Cause:** A blocking or critical question was escalated and not answered.
+
+**What to do:** Answer the pending decision, then rerun. Non-critical, high-confidence questions are auto-answered up to `max_auto_answers_per_step`; stage commands relay agent questions to you.
+
+</details>
+
+Agents end with an outcome statement (`completed successfully`, `awaiting user input`, or `failed: <reason>`), and `/implement` records the per-step outcome in its summary and report.
+
+### Wrong repository or issue identifier
+
+#### GitHub Issues
+
+Issue numbers are unique only within a repository. Workbench resolves `owner/repo` from invocation input where the command accepts it (currently only `/revert`'s optional `owner/repo` argument), then from the current repository, and asks if it still cannot tell:
+
+```text
+No repo specified. Provide as `{owner}/{repo}` or run `gh repo set-default {owner}/{repo}`
+```
+
+- **The issue is not found, or documents are posted to another repository** — run `gh repo set-default` with the right `owner/repo`, or confirm the prompt value.
+- **Issue ID form** — commands take the bare issue number without a `#` prefix, for example `/implement 54`. `/implement` and the stage commands do not take `owner/repo`; only `/revert` accepts it.
+
+#### Linear
+
+Identifiers use the form `{PREFIX}-{NUMBER}` (for example `PAP-1234`), are unique across the workspace and need no repository, so do not pass `owner/repo`. Workbench normalises them to uppercase where it handles them (for example `/context` turns `pap-123` into `PAP-123`).
+
+Passing `owner/repo` with a Linear issue, or an identifier that is not found, usually means a GitHub-style argument was given: use the identifier on its own. `/revert` treats any argument containing `/` as `owner/repo`, so a Linear identifier must not contain `/`.
+
+### Decomposed issues
+
+`decomposed` is terminal. When the issue's status is `decomposed`, `/implement` stops and lists the issue's sub-issues, directing you to run `/implement` on each sub-issue individually. Sub-issues start with no status label, so they resume from the start of the flow.
+
+- `/revert` refuses a decomposed issue and asks that the sub-issues be reverted individually. There is no automated un-decompose path.
+- `decomposed` is not a valid workflow `status` or `review.status` value and fails flow validation if used in settings.
+
+### Documents, reviews and local copies
+
+**Do not edit documents by hand.** Post a new document through the workflow, or use `/revert` to roll an issue back.
+
+- **Append-only documents** — project management documents are never updated in place. Follow-ups are new documents titled with `(part N)` and are complete on their own; on GitHub Issues a long document is split across comments with `part=N/M` markers.
+- **`Implementation Report:`** — a new `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ` document is created on every `/implement` run, including partial runs, and is never overwritten. It has no local copy.
+- **`Review:` documents** — review rounds are logged as `Review: {issue_id} - {step} (round {round})`; manual rounds as `Review: {issue_id} - {step} (manual round {N})`. Both are skipped when `log_review_documents` is false, so a missing `Review:` document is expected in that case.
+- **Local `thoughts/` copies** — where an agent writes one, it is a convenience copy only and may be stale. The project management issue is the source of truth; do not resume or diagnose from local files.
+
+**What `/revert` does to documents**
+
+- On GitHub Issues, it deletes only workbench document comments, including split parts and `(part N)` follow-ups, and keeps human comments, dependency markers and `Original PRD` documents. If an earlier action fails, `/revert` stops before changing anything further, reports what succeeded and failed, and does not set the target status.
+- On Linear, document deletion is not supported, so `/revert` stops before making any change.
+
+### Problems owned by other pages
+
+Some topics have their own list of messages and fixes:
+
+| Topic | Go to |
+|---|---|
+| CLI command flags, exit codes and error messages | [CLI commands](/workbench/reference/cli-commands/#cli-error-reference) |
+| Installing the CLI, `init` and `setup` walkthroughs | [Installation](/workbench/start-here/installation/#troubleshooting) |
+| The sync procedure, merge rules and sync messages | [Syncing updates](/workbench/using-it/syncing-updates/#common-problems) |
+| Switching Jev on, key storage and scoring | [Jev quality gate](/workbench/configuring-it/jev-quality-gate/#common-problems) |
+| Gate configuration, the review loop, escalation and rubrics | [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/#common-problems) |
+| Editing `workflow.steps`, conditions, manual review, the documentation step and flow validation rules | [Workflow steps](/workbench/configuring-it/workflow-steps/#common-problems) |
+| GitHub Issues setup, `gh` authentication, status labels, documents and dependencies | [GitHub Issues](/workbench/configuring-it/github-issues/#common-problems) |
+| Linear setup, MCP authentication, status labels, documents and identifiers | [Linear](/workbench/configuring-it/linear/#common-problems) |
+| Revert validation, plan, confirmation, failure behaviour and what is deleted or kept | [Reverting an issue](/workbench/using-it/reverting-an-issue/) |
+| Key-by-key settings, the schema contract and validation messages | [`settings.yml`](/workbench/reference/settings-yml/#validation) |
+
+Backend-specific failures are covered on the GitHub Issues and Linear pages. For example, GitHub Issues `Sub-issues API not available for this repo — enable it at https://github.com/{owner}/{repo}/settings/features`, or label creation and permission failures.
+
+## Where to get help
+
+### Help yourself first
+
+- Work through this page and the related pages.
+- Run `workbench --help` or `workbench <command> --help` for flags and choices.
+- Check the issue's status label and its latest `Implementation Report:` and `Review:` documents.
+- Use [`/context <issue-id>`](/workbench/using-it/slash-commands/#context) to read an issue's documents and relations from the project management tool.
+
+### Report a problem with Workbench
+
+Open an issue at [github.com/buildhaus/workbench/issues](https://github.com/buildhaus/workbench/issues). Use the [bug report template](https://github.com/buildhaus/workbench/issues/new?template=bug_report.md) for bugs and the [feature request template](https://github.com/buildhaus/workbench/issues/new?template=feature_request.md) for improvements.
+
+Mirror the bug report template and add the context that helps reproduce the problem:
+
+- a clear description
+- the exact steps to reproduce, including the exact command
+- the expected and actual behaviour, with the full terminal output or message
+- your operating system
+- the workbench version (`workbench --version`), Bun version (`bun --version`) and `gh` CLI version (`gh --version`)
+- whether you use GitHub Issues or Linear
+- the issue ID, the latest `Implementation Report:` title and a redacted snippet of `.workbench/settings.yml` if it is relevant
+
+:::danger[Keep secrets out]
+Never paste `TYPESAFE_API_KEY`, credentials-file contents, tokens, private repository code or personal data into a public issue; redact them before posting.
+:::
+
+### Report a security vulnerability
+
+Do not report security vulnerabilities through public GitHub issues. Open a private [GitHub Security Advisory](https://github.com/buildhaus/workbench/security/advisories/new) as described in `SECURITY.md`, including the type of vulnerability, steps to reproduce, affected versions and any potential impact.
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
+  <LinkCard title="CLI commands" description="Every command, flag, exit code and message." href="/workbench/reference/cli-commands/" />
+  <LinkCard title="Workflow steps" description="Configure steps, and fix validation failures." href="/workbench/configuring-it/workflow-steps/" />
+  <LinkCard title="Reverting an issue" description="Roll an issue back with /revert." href="/workbench/using-it/reverting-an-issue/" />
+</CardGrid>

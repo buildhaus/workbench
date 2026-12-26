@@ -1,0 +1,379 @@
+---
+title: Jev quality gate
+description: An optional judge that decides review verdicts with a weighted score. What it adds, how to switch it on and how scoring works.
+---
+
+import { CardGrid, LinkCard, Steps } from "@astrojs/starlight/components"
+
+Jev is the optional quality gate for review verdicts, built on TypeSafe's "System One" model (see the [Jev introduction](https://docs.typesafe.ai/introduction)). It is **off by default**.
+
+When you switch it on, the reviewer still runs with its rubric and writes its report, but Jev scores the result and its verdict replaces the reviewer's.
+
+Before you start, it helps to know how [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) work.
+
+## What it adds and when it is worth using
+
+### Is it for you?
+
+| Switch it on when | Leave it off when |
+|---|---|
+| You want the review verdict decided by a weighted, rubric-scored judgement across the gates whose rubrics define Jev questions (all five shipped rubrics do) | You want the reviewer's verdict only |
+| You have a TypeSafe API key and network access to the Jev API | You do not have a key, or do not want an external API call |
+
+:::caution[Review content leaves your machine]
+With `judge: jev`, the gate writes the review state to temporary files, and `workbench judge` posts their contents and the rubric's Jev questions to the TypeSafe Jev API at `https://api.typesafe.ai/v1/systemone` (model `jev-latest`), using the API key as a bearer token.
+:::
+
+### What changes with `judge: jev`
+
+When the gate's rubric has a `jev` block, `/implement` runs `workbench judge` against the review state and the rubric's Jev questions.
+
+- The judge returns `pass`, `revise` or `escalate`, and that verdict replaces the reviewer's.
+- The judge score and confidence are recorded in the run report.
+- If the judge says `revise` but the reviewer listed no findings, the low-scoring question answers are used as the findings.
+
+The judge replaces the review verdict only. It does not write or edit the review report, code or documents.
+
+With `judge: none`, no judge CLI call is made and the `jev` blocks in rubrics are inert.
+
+### What is judged
+
+Jev answers the rubric's `jev` questions against the review state. Each has `instructions` and `criteria`, and is one of two types:
+
+- **`score`** — ordered level descriptions
+- **`noul`** — true/false criteria
+
+### What you need
+
+- A TypeSafe API key and network access to the Jev API.
+- For the `/implement` gate, `workbench` on PATH and `TYPESAFE_API_KEY` set in the environment (see [Storing the key](#storing-the-key)).
+- A rubric with a `jev` block.
+- `workflow.judge` set to `jev`.
+
+### Limits
+
+- **One setting for all gates.** There is no per-gate toggle or per-gate judge. A rubric without a `jev` block keeps the reviewer's verdict even when `judge: jev`.
+- **Only under `/implement`.** Review gates run only there, so the judge does too. Standalone `/review <issue-id>` runs the reviewer with its defaults and does not run the gate or the judge.
+- **No per-project rubric overrides yet.** Rubrics are workbench-owned and synced. A distinct-named custom rubric with a `jev` block works when referenced.
+
+## Switching it on
+
+Set `judge: jev` in the `workflow` section of `.workbench/settings.yml`:
+
+```yaml
+workflow:
+  judge: jev   # none (shipped default) | jev
+  steps: ...
+```
+
+No rubric change is needed: all five shipped rubrics (`ticket`, `research`, `plan`, `code`, `docs`) define a `jev` block with thresholds `pass: 0.75` and `revise: 0.45`.
+
+A few details about the setting:
+
+- `workflow.judge` is a string, either `none` or `jev`, defaulting to `none`. The shipped `.workbench/settings.yml` sets `judge: none`. The settings schema describes it as: "Quality gate used to decide review verdicts. jev requires TYPESAFE_API_KEY in the environment and the workbench CLI on PATH."
+- It is not a per-gate field: `review` rejects unknown keys. An invalid value is rejected by the settings schema (`none` and `jev` only).
+- A partial `workflow` section is not merged with the defaults, so the real file lists its steps. When the section is absent, the built-in default flow applies, with `judge: none`. See [Workflow steps](/workbench/configuring-it/workflow-steps/) for the full structure.
+
+## Storing the key
+
+`workbench judge` needs a TypeSafe API key, and the key is never stored in or read from `settings.yml`. Supply it in one of two ways:
+
+| | Stored credential | Environment variable |
+|---|---|---|
+| Set it with | `workbench auth login typesafe` | `TYPESAFE_API_KEY` |
+| Works for `workbench judge` | Yes | Yes |
+| Works for the `/implement` gate | Not on its own | Yes |
+| Precedence | Used when the variable is empty, whitespace-only or unset | Overrides the stored credential, which is then not read |
+
+:::caution[The `/implement` gate needs the environment variable]
+The review gate requires `TYPESAFE_API_KEY` set in the environment (and `workbench` on PATH) even when a key is stored with `workbench auth login typesafe`, because the gate checks the variable before running `workbench judge`. If the variable is unset, the review step `failed` with a message naming what is missing.
+:::
+
+### Logging in
+
+```bash
+workbench auth login typesafe
+```
+
+This stores the key as the machine-wide stored credential. The command requires an interactive terminal. The key is entered with masked input and saved immediately without remote validation.
+
+- Success prints `Saved credentials for TypeSafe` (or `Updated credentials for TypeSafe` when updating).
+- An empty key prints `API key cannot be empty.`; cancelling prints `Login cancelled. No credentials were saved.`.
+- The service name `typesafe` is case-insensitive. Omitting the service shows a numbered list to choose from, and an unknown service reports `Unknown service "<name>". Available services: TypeSafe (typesafe)`.
+
+### Logging out
+
+```bash
+workbench auth logout typesafe
+```
+
+It prints `Credentials removed for TypeSafe`, or `No credentials stored for TypeSafe.` when none exists. With no service argument and no stored credentials it prints `No stored credentials to remove.`.
+
+### Where the key is stored
+
+| Platform | Path | Protection |
+|---|---|---|
+| Unix-like | `~/.config/workbench/credentials.json` | Directory `0700`, file `0600` |
+| Windows | `%USERPROFILE%\.config\workbench\credentials.json` | User-only ACL |
+
+See [CLI commands](/workbench/reference/cli-commands/#workbench-auth) for the full `auth` reference.
+
+## How verdicts and scores work
+
+The gate writes the review state to temporary files and runs this from the repository root:
+
+```text
+workbench judge --rubric {rubric} --state {files…} --json
+```
+
+`workbench judge` reads the rubric from `.workbench/workflow/rubrics/<name>.yml` relative to the current directory, and the rubric must define a `jev` block.
+
+### What is sent to Jev
+
+The state files depend on the rubric's `target`:
+
+| Rubric `target` | State files sent to Jev |
+|---|---|
+| `code`, `docs` | The reviewer's report only (the Jev questions are asked against the review report, not the raw diff). |
+| `Ticket` | The reviewer's report, the `Ticket:` document and the issue description. |
+| `Research`, `Plan` and other document targets | The reviewer's report, the reviewed document (the latest document of that type) and the comparison document (the latest `Ticket:` document, or the issue description when none exists). |
+
+The root README summarises this more briefly; the table above describes the current behaviour.
+
+`workbench judge` reads each state file as text and sends:
+
+- a `POST` to `https://api.typesafe.ai/v1/systemone` with `Authorization: Bearer <key>` and `Content-Type: application/json`;
+- model `jev-latest`;
+- `state` entries of `{ "file": <path>, "content": <file text> }`;
+- `questions` keyed by question id with `type`, `instructions` and `criteria`.
+
+Each question's `weight` is not sent; it is used locally to combine answers. The response carries an answer per question: for a `score` question, `score` and `confidence`; for a `noul` question, a probability `noul`.
+
+### Answers, confidence and thresholds
+
+Each answer is first normalised to a value from 0 to 1:
+
+| Question type | What Jev returns | Normalised value | Confidence |
+|---|---|---|---|
+| `score` | A level counted from 0 (so 10 levels give 0..9) | The level divided by the highest level (`criteria.length - 1`), clamped to 0..1 | The reported `confidence` |
+| `noul` | The probability `p` that the criteria are true | `p`, clamped to 0..1 | `\|2p − 1\|` (0 when `p = 0.5`, 1 when `p` is 0 or 1) |
+
+The answers are then combined. The combined score and confidence are weighted means of the per-question normalised values and confidences, using each question's `weight` (positive numbers, validated in the rubric).
+
+Finally, the combined score is compared with the rubric's thresholds. The shipped rubrics use `pass: 0.75` and `revise: 0.45`:
+
+| Combined score | Verdict | With the shipped thresholds |
+|---|---|---|
+| At or above `thresholds.pass` | `pass` | 0.75 → `pass` |
+| At or above `thresholds.revise` | `revise` | 0.74 → `revise`, 0.45 → `revise` |
+| Below both | `escalate` | 0.44 → `escalate` |
+
+#### A worked example
+
+Suppose a rubric has two questions:
+
+| Question | Weight | Answer | Normalised | Confidence |
+|---|---|---|---|---|
+| `score`, 10 levels | 3 | 9 | 9 / 9 = 1.000 | 0.6 |
+| `noul` | 1 | 0.25 | 0.250 | 0.5 |
+
+- **Combined score:** (3 × 1 + 1 × 0.25) / 4 = 0.8125 → `pass` (at or above 0.75)
+- **Combined confidence:** (3 × 0.6 + 1 × 0.5) / 4 = 0.575
+
+### How the gate applies the verdict
+
+The judge verdict replaces the reviewer's verdict and then follows the normal review gate handling:
+
+| Verdict | Judge exit code | What the gate does |
+|---|---|---|
+| `pass` | `0` | Sets the completion status, or hands off to the manual gate when `manual_review: true` |
+| `revise` | `10` | Sends findings to the producing agent under `max_review_rounds`, or escalates at the cap |
+| `escalate` | `20` | Sets `needs-revision` and stops |
+| — | `1` or `2` | The review step `failed` with the stderr message |
+
+A missing `workbench` on PATH or an unset `TYPESAFE_API_KEY` also makes the review step `failed`, naming what is missing.
+
+See [Review rounds and escalation](/workbench/configuring-it/review-gates-and-rubrics/#review-rounds-and-escalation) for the review loop, statuses and escalation.
+
+## Running `workbench judge` directly
+
+`workbench judge` can be run standalone as a scoring tool, independent of `/implement`:
+
+```text
+workbench judge --rubric <name> --state <file> [--state <file>...] [--json]
+```
+
+- **`--rubric <name>`** — required. Names a rubric at `.workbench/workflow/rubrics/<name>.yml` relative to the current directory, so run from the repository root. The rubric must define a `jev` block.
+- **`--state <file>`** — required and repeatable. Each file is read as text and sent as state.
+- **`--json`** — the global JSON output flag.
+
+For example:
+
+```bash
+workbench judge --rubric plan --state plan.md --json
+```
+
+Exit codes are `0` for pass, `10` for revise, `20` for escalate, `1` for an error and `2` for a usage error.
+
+### Reading the output
+
+Plain-text output prints the verdict, the combined score and confidence to three decimal places, then one line per question:
+
+```text
+verdict: pass
+score: 0.813
+confidence: 0.575
+quality (score, weight 3): 9 -> 1.000
+complete (noul, weight 1): 0.25 -> 0.250
+```
+
+Each question line is `<id> (<type>, weight <weight>): <raw value> -> <normalised>`.
+
+With `--json`, a single result object is printed to stdout with keys `verdict`, `score`, `confidence` and `answers`. Each `answers` entry has `type`, `value`, `normalised`, `weight` and `confidence`. Diagnostics and errors go to stderr.
+
+## Common problems
+
+### Keys and credentials
+
+<details>
+<summary>``TYPESAFE_API_KEY is not set and no stored credential was found. Export TYPESAFE_API_KEY or run `workbench auth login typesafe`; the key is never read from settings.yml.``</summary>
+
+**Cause:** No key in the environment and no stored credential.
+
+**What to do:** Export `TYPESAFE_API_KEY` or run `workbench auth login typesafe`. The `/implement` gate also requires `TYPESAFE_API_KEY` set in the environment.
+
+</details>
+
+<details>
+<summary>Review step `failed` naming missing `workbench` or `TYPESAFE_API_KEY` when `judge: jev`</summary>
+
+**Cause:** The CLI is not on PATH, or the variable is not set for the gate.
+
+**What to do:** Install the CLI on PATH and export `TYPESAFE_API_KEY`.
+
+</details>
+
+<details>
+<summary>`Jev API request failed (HTTP 401): <detail>`</summary>
+
+**Cause:** Invalid or expired key.
+
+**What to do:** Check the key and log in again.
+
+</details>
+
+<details>
+<summary>`Authentication requires an interactive terminal (stdin is not a TTY).`</summary>
+
+**Cause:** `workbench auth login` (or an interactive logout) run non-interactively.
+
+**What to do:** Run it in an interactive terminal, or supply `TYPESAFE_API_KEY` for non-interactive runs.
+
+</details>
+
+<details>
+<summary>Credentials file errors</summary>
+
+**Shown as** one of:
+
+- `Credentials file <path> has overly permissive permissions. Restrict it with: chmod 600 <path>`
+- `Credentials file <path> is not valid JSON. Fix or remove it.`
+- `Credentials file <path> has an unexpected format. ...`
+- `Credentials file <path> has an unsupported version. Expected version 1.`
+
+**Cause:** Credentials file permissions or contents.
+
+**What to do:** Restrict the permissions or fix/remove the credentials file.
+
+</details>
+
+### Rubrics and state files
+
+<details>
+<summary>`Rubric "<name>" has no jev block`</summary>
+
+**Cause:** `workbench judge` was run on a rubric without a `jev` block; the gate only calls the judge for rubrics that have one.
+
+**What to do:** Add a `jev` block or use `judge: none`.
+
+</details>
+
+<details>
+<summary>Rubric name, structure or file errors</summary>
+
+**Shown as** one of:
+
+- `Invalid rubric name "<name>". Use lowercase letters, digits and hyphens.`
+- `Invalid rubric "<name>":` with `- ` lines
+- `Cannot read rubric "<name>" from <path>: <error>`
+
+**Cause:** Rubric name, structure or file problem.
+
+**What to do:** Fix the rubric file or run from the repository root. See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) for the structure rules.
+
+</details>
+
+<details>
+<summary>`Cannot read state file <path>: <error>`</summary>
+
+**Cause:** Wrong or missing `--state` path.
+
+**What to do:** Pass readable files.
+
+</details>
+
+### API requests
+
+<details>
+<summary>`Jev API request failed (HTTP 400): <detail>` with `Hint: state too large; for code, judge the review report`</summary>
+
+**Cause:** The state exceeds the model's token limit.
+
+**What to do:** Judge the review report rather than the raw diff or a large document.
+
+</details>
+
+<details>
+<summary>Other request or response errors</summary>
+
+**Shown as** one of:
+
+- `Jev API request failed: <error>`
+- `Jev API response has no answers`
+- `Jev returned no <type> answer for question "<id>"`
+- `Jev returned a non-numeric <field> for question "<id>"`
+
+**Cause:** Network or transport failure, or an unexpected response.
+
+**What to do:** Check network access and retry; if the response shape is unexpected, report it.
+
+</details>
+
+### Unexpected results
+
+<details>
+<summary>Jev appears to have no effect</summary>
+
+**Cause:** `workflow.judge` is `none` or absent, the rubric has no `jev` block, the step has no gate or is disabled or skipped by its condition, or a stage command other than `/implement` ran.
+
+**What to do:** Check `workflow.judge`, the rubric and the gate. See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) and [Workflow steps](/workbench/configuring-it/workflow-steps/).
+
+</details>
+
+<details>
+<summary>An unexpected `revise` or `escalate`</summary>
+
+**Cause:** The judge's score fell below a threshold.
+
+**What to do:** Inspect the `workbench judge` score and confidence against the rubric thresholds, and adjust the thresholds or question weights in the rubric. See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) for rubric fields.
+
+</details>
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="Review gates and rubrics" description="Gate configuration, the review loop, rubric fields and the shipped rubrics." href="/workbench/configuring-it/review-gates-and-rubrics/" />
+  <LinkCard title="Workflow steps" description="Where the judge setting sits in the workflow section." href="/workbench/configuring-it/workflow-steps/" />
+  <LinkCard title="CLI commands" description="Full reference for workbench judge and workbench auth." href="/workbench/reference/cli-commands/#workbench-judge" />
+  <LinkCard title="Troubleshooting" description="Common problems and fixes." href="/workbench/reference/troubleshooting/" />
+</CardGrid>

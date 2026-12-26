@@ -1,0 +1,116 @@
+/*
+ * Reading comfort for the Workbench manual.
+ * Unlayered on purpose, so these rules win over Starlight's layered defaults.
+ */
+
+:root {
+  --sl-content-width: 48rem;
+  --sl-text-h2: 1.625rem;
+  --sl-text-h3: 1.25rem;
+  --sl-text-h4: 1.0625rem;
+}
+
+/* Sections: a clear break before each topic. */
+.sl-markdown-content > h2:not(:first-child) {
+  margin-top: 3.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--sl-color-hairline);
+}
+.sl-markdown-content > .sl-heading-wrapper.level-h2:not(:first-child) {
+  margin-top: 3.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--sl-color-hairline);
+}
+.sl-markdown-content > .sl-heading-wrapper.level-h3:not(:first-child) {
+  margin-top: 2.5rem;
+}
+.sl-markdown-content > .sl-heading-wrapper.level-h2 + .sl-heading-wrapper.level-h3 {
+  margin-top: 1.5rem;
+}
+.sl-markdown-content > .sl-heading-wrapper.level-h4:not(:first-child) {
+  margin-top: 1.75rem;
+}
+
+/* Inline code: a quiet chip, so sentences stay readable when they hold several. */
+.sl-markdown-content code:not(:where(pre *, .not-content *)) {
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.3rem;
+  overflow-wrap: anywhere;
+}
+.sl-markdown-content :is(h2, h3, h4) code:not(:where(.not-content *)) {
+  background: none;
+  padding: 0;
+}
+
+/* Lists: room between items. */
+.sl-markdown-content :is(ul, ol):not(.sl-steps) > li + li:not(:where(.not-content *)) {
+  margin-top: 0.5rem;
+}
+
+/* Tables: compact text, padded cells, a soft header. */
+.sl-markdown-content table:not(:where(.not-content *)) {
+  font-size: var(--sl-text-sm);
+  line-height: 1.6;
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: 0.5rem;
+  width: fit-content;
+  max-width: 100%;
+}
+.sl-markdown-content thead:not(:where(.not-content *)) {
+  background-color: var(--sl-color-gray-6);
+}
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+  padding: 0.625rem 0.875rem;
+  border-color: var(--sl-color-hairline-light);
+}
+.sl-markdown-content :is(th, td):first-child:not(:where(.not-content *)) {
+  padding-inline-start: 0.875rem;
+}
+.sl-markdown-content :is(th, td):last-child:not(:where(.not-content *)) {
+  padding-inline-end: 0.875rem;
+}
+/* Keep names such as `project_management` whole; a very wide table scrolls. */
+.sl-markdown-content table code:not(:where(.not-content *)) {
+  overflow-wrap: break-word;
+}
+.sl-markdown-content tbody tr:last-child td:not(:where(.not-content *)) {
+  border-bottom: 0;
+}
+
+/* Problems and optional detail: a scannable stack of rows that open in place. */
+.sl-markdown-content details:not(:where(.not-content *)) {
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+.sl-markdown-content details + details:not(:where(.not-content *)) {
+  margin-top: 0.5rem;
+}
+.sl-markdown-content summary:not(:where(.not-content *)) {
+  position: relative;
+  margin-inline-start: 0;
+  padding-inline-start: 1.5rem;
+  font-weight: 500;
+  line-height: 1.6;
+}
+.sl-markdown-content summary:not(:where(.not-content *))::before {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.15rem;
+}
+.sl-markdown-content details[open] > summary:not(:where(.not-content *)) {
+  margin-bottom: 0.75rem;
+}
+.sl-markdown-content details > :not(summary):not(:where(.not-content *)) {
+  margin-inline-start: 1.5rem;
+}
+
+/* Callout titles: keep inline code in the flow of the sentence. */
+.sl-markdown-content .starlight-aside__title {
+  display: block;
+}
+.sl-markdown-content .starlight-aside__icon {
+  display: inline-block;
+  margin-inline-end: 0.5rem;
+  vertical-align: -0.25em;
+}

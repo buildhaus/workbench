@@ -1,0 +1,297 @@
+---
+title: Slash commands
+description: Every Workbench command in one place, with its arguments, what it produces and examples to copy.
+---
+
+import { CardGrid, LinkCard } from "@astrojs/starlight/components"
+
+Slash commands are the entry points for the workflow. Each one runs a dedicated agent for one step or, in the case of `/implement`, drives the whole flow. Run them from the workbench root, in either OpenCode or Claude Code: the commands, arguments and behaviour are the same.
+
+## Slash commands at a glance
+
+| Command | What it does |
+|---|---|
+| **Orchestrator** | |
+| [`/implement <issue-id> [stop-step]`](#implement) | Runs the remaining enabled workflow steps automatically from the issue's current status label |
+| **Stage commands** | |
+| [`/ticket <issue-id>`](#ticket) | Turns the issue into a structured ticket through questions and scope exploration |
+| [`/research <issue-id>`](#research) | Investigates the codebase and context and records its findings |
+| [`/plan <issue-id>`](#plan) | Settles design decisions and writes a phased implementation plan |
+| [`/execute <issue-id>`](#execute) | Implements the plan in the working tree and records progress and deviations |
+| [`/review <issue-id>`](#review) | Reviews the execution against the plan using the `code` rubric |
+| [`/commit [issue-id]`](#commit) | Groups changes into atomic conventional commits after you confirm |
+| [`/document <issue-id>`](#document) | Updates the repository's documentation, or reports `Nothing to update` |
+| **Supporting commands** | |
+| [`/revert <issue-id> [state] [owner/repo]`](#revert) | Rolls an issue back to an earlier or original workflow state |
+| [`/context <issue-id> [issue-id ...]`](#context) | Builds context from one or more issues, their relations and linked documents |
+
+### Conventions
+
+- Arguments in angle brackets are required, for example `<issue-id>`. Arguments in square brackets are optional, for example `[stop-step]`.
+- Examples are illustrative. They use GitHub Issues numbers such as `54` (without a `#`) and Linear identifiers such as `PAP-1234`.
+
+## Issue IDs across project management tools
+
+GitHub Issues and Linear take issue IDs in different forms, which affects whether you need to supply a repository.
+
+| | GitHub Issues | Linear |
+|---|---|---|
+| Form | Numeric, for example `54` | `{PREFIX}-{NUMBER}`, for example `PAP-1234` |
+| Unique within | A repository | The workspace |
+| Repository | Must be known | Not needed |
+
+### GitHub Issues
+
+Issue numbers are unique only within a repository, so Workbench needs to know which repository holds the issue. It resolves `owner/repo` in this order:
+
+1. From invocation input, where the command accepts it. Currently that is only `/revert`'s optional `owner/repo` argument.
+2. From the current repository.
+3. By asking you for `owner/repo`.
+
+`/implement` and the stage commands do not take an `owner/repo` argument, so for those commands Workbench uses the current repository or asks you. See [GitHub Issues](/workbench/configuring-it/github-issues/) for setup.
+
+### Linear
+
+Identifiers are unique across the workspace, so no repository is needed. Write them as Linear displays them; Workbench normalises identifiers to uppercase where it handles them (for example `/context` turns `pap-123` into `PAP-123`). See [Linear](/workbench/configuring-it/linear/) for setup.
+
+## Orchestrator
+
+### /implement
+
+Resumes from the issue's current status label and runs the remaining enabled workflow steps automatically, applying step conditions, review gates and manual gates when configured.
+
+```text
+/implement <issue-id> [stop-step]
+```
+
+**Arguments**
+
+- `issue-id` (required) — the issue to drive.
+- `stop-step` (optional) — the name of an enabled step or the alias `review`. It is case-insensitive, normalised to lowercase, validated before any agent runs, and must not be earlier than the issue's current progression.
+
+With the default flow, `plan` stops after `planned`, `execute` stops after `implemented` (before review), and `review` stops after `reviewed`.
+
+**Examples**
+
+```text
+/implement 54
+/implement 54 plan
+/implement PAP-1234
+/implement PAP-1234 research
+```
+
+**What to expect**
+
+The orchestrator announces and runs each step in turn.
+
+- **Questions** — it answers non-critical, high-confidence questions itself within the configured limit, and escalates blocking or critical decisions to you one at a time with concise options and a recommended default.
+- **Progress** — it sets status labels, and runs review gates and manual gates when configured.
+- **Reporting** — it writes a new `Implementation Report:` document on every run, including partial runs (the report has no local copy).
+- **Finishing** — it stops on a blocker, failure or escalated review and finishes with a Complete or Partial summary and a stop reason.
+
+See [The workflow](/workbench/using-it/workflow/) for the full explanation and rules.
+
+## Stage commands
+
+Stage commands each spawn one agent for one step. They take a required issue ID, except `/commit`, where the issue ID is optional, and are best run in a fresh session.
+
+They produce the same project management documents and local `thoughts/` copies as the matching workflow step, where the agent produces them.
+
+:::note[Status stays put]
+Stage commands do not change the issue's status label, do not evaluate step conditions and ignore `manual_review`. Only `/implement` drives statuses, resume, gates and the `Implementation Report:`.
+:::
+
+For more on the agent behind each command, see [Agents](/workbench/using-it/agents/).
+
+### /ticket
+
+Turns the issue into a structured ticket through targeted questions and scope-boundary exploration. It never modifies the issue description.
+
+```text
+/ticket <issue-id>
+```
+
+- **Arguments:** `issue-id` (required).
+- **Produces:** a `Ticket:` document on the issue and a local convenience copy under `thoughts/tickets/`.
+
+```text
+/ticket 54
+/ticket PAP-1234
+```
+
+### /research
+
+Investigates the codebase and context for the ticket, recording findings, relevant files and what still needs investigating.
+
+```text
+/research <issue-id>
+```
+
+- **Arguments:** `issue-id` (required).
+- **Produces:** a `Research:` document on the issue and a local copy under `thoughts/research/`. Follow-ups add `(part N)`.
+
+```text
+/research 54
+```
+
+### /plan
+
+Settles design decisions and writes a phased implementation plan, confirming the approach with you.
+
+```text
+/plan <issue-id>
+```
+
+- **Arguments:** `issue-id` (required).
+- **Produces:** a `Plan:` document on the issue and a local copy under `thoughts/plans/`.
+
+```text
+/plan 54
+```
+
+### /execute
+
+Implements the plan phase by phase in the working tree, verifies each phase and records progress and deviations. If no `Plan:` document exists it stops and reports that `/plan` must run first.
+
+```text
+/execute <issue-id>
+```
+
+- **Arguments:** `issue-id` (required).
+- **Produces:** an `Execution Notes:` document on the issue, a local copy under `thoughts/executions/` and code changes in the working tree. It does not commit.
+
+In the manual flow, `/review` is run separately after `/execute`; under `/implement` the review gate is part of the `execute` step.
+
+```text
+/execute 54
+```
+
+### /review
+
+Reviews the execution against the plan. Best run after execution is complete.
+
+```text
+/review <issue-id>
+```
+
+- **Arguments:** `issue-id` (required).
+- **Defaults when run directly:** `Step: execute`, `Rubric: code`, `Round: 1` and `Post review document: yes`.
+- **Produces:** a `Review:` document on the issue titled `Review: <issue-id> - execute (round 1)` and a local copy under `thoughts/reviews/`.
+
+Standalone `/review` does not set `reviewed` or `needs-revision`.
+
+```text
+/review 54
+```
+
+### /commit
+
+Groups the changes into atomic conventional commits, shows the proposed commit plan and asks for explicit confirmation before committing.
+
+```text
+/commit [issue-id]
+```
+
+- **Arguments:** `issue-id` (optional). The committer resolves the issue ID from the prompt, then from the branch name (`{PREFIX}-{NUMBER}`, uppercased). If it still cannot tell, it asks you (`"Is there an issue associated with these changes?"`), and omits the trailer if no issue is associated.
+- **Produces:** git commits. There is no project management document and no local copy, and it sets no status.
+
+The first commit carries the issue trailer: `Delivers #<n>` for GitHub Issues (for example `Delivers #54`) or `Delivers <issue-id>` for Linear (for example `Delivers PAP-1234`).
+
+```text
+/commit
+/commit 54
+/commit PAP-1234
+```
+
+### /document
+
+Updates the repository's documentation for the issue, or reports `Nothing to update` when no documentation is needed. `Nothing to update` is a valid, successful outcome.
+
+```text
+/document <issue-id>
+```
+
+- **Arguments:** `issue-id` (required).
+- **Produces:** edits to documentation files only. It never commits, and produces no project management document or local copy.
+
+The command and the documenter agent are available in every workbench, including new workbenches created by `workbench init`. The documentation workflow step is off by default in new workbenches and must be [enabled in settings](/workbench/configuring-it/workflow-steps/#switching-on-the-documentation-step). When run directly, the agent resolves its instructions from the configured documenter step when present.
+
+```text
+/document 54
+```
+
+## Supporting commands
+
+### /revert
+
+Rolls an issue back to an earlier workflow state, or to its original state when `state` is omitted (no status label and no agent artefacts). It is user-invoked only and is never run by `/implement`.
+
+```text
+/revert <issue-id> [state] [owner/repo]
+```
+
+**Arguments**
+
+- `issue-id` (required).
+- `state` (optional) — case-insensitive and normalised to lowercase; omitted means original; validated by the reverter against the issue's resolved flow.
+- `owner/repo` (optional, for GitHub Issues) — any argument containing `/` is treated as `owner/repo`. For example, `/revert 54 reviewed buildhaus/workbench` parses as issue `54`, state `reviewed` and repository `buildhaus/workbench`.
+
+Extra or unrecognised arguments fail with the usage message.
+
+**Examples**
+
+```text
+/revert 54
+/revert 54 reviewed
+/revert 54 reviewed buildhaus/workbench
+/revert PAP-1234 researched
+```
+
+:::caution[`/revert` is destructive]
+It always presents a complete plan and waits for explicit confirmation before deleting project management documents and local copies, resetting issue commits and restoring or removing the status label. Anything other than an affirmative cancels with no changes.
+:::
+
+- Reverting to the current state, or to original with no artefacts, is a no-op.
+- It posts no new project management document or local file, preserves non-status labels and never modifies the issue title or description.
+- Linear does not support document deletion, so there `/revert` stops before making any change and reports the limitation.
+
+See [Reverting an issue](/workbench/using-it/reverting-an-issue/) for the procedure.
+
+### /context
+
+Builds context from one or more issues so you can ask questions about them.
+
+```text
+/context <issue-id> [issue-id ...]
+```
+
+It takes one or more space-separated issue IDs, normalised to uppercase (for example `pap-123` → `PAP-123`), and then:
+
+1. fetches each issue with its parent, sub-issues (one level) and linked documents from the project management tool
+2. summarises the context
+3. answers your questions from it, fetching additional detail if needed
+
+It is read-only: no status changes, no documents written, no code edits and no commits. It works entirely from the project management tool and does not read local `thoughts/` files.
+
+```text
+/context 54
+/context 123 124
+/context PAP-1234
+```
+
+## Claude Code and OpenCode
+
+Workbench ships the same ten workflow slash commands in OpenCode (`.opencode/command/`) and Claude Code (`.claude/commands/`), with the same names, arguments and behaviour. Both load the shared agent bodies from `.workbench/workflow/agents/*.body.md` and the shared skills from `.workbench/workflow/skills/`.
+
+Any differences between the harnesses are internal mechanics, such as agent dispatch and session resume, and do not change how you invoke the commands or what they produce. Slash-menu descriptions can differ slightly in wording for some commands, without changing invocation or behaviour.
+
+OpenCode also includes `/opentui`, a development helper for building terminal interfaces that is not part of the Workbench issue workflow and has no Claude Code counterpart.
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
+  <LinkCard title="Your first issue" description="See the commands at work on one small change." href="/workbench/start-here/first-issue/" />
+  <LinkCard title="Agents" description="The agent behind each command." href="/workbench/using-it/agents/" />
+  <LinkCard title="Reverting an issue" description="Roll an issue back with /revert." href="/workbench/using-it/reverting-an-issue/" />
+</CardGrid>

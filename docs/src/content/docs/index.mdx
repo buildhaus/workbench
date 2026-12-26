@@ -1,0 +1,51 @@
+---
+title: Workbench
+description: A structured development environment for running issues through a ticket-to-commit workflow with slash commands and AI agents.
+template: splash
+hero:
+  title: From issue to commit, one clear step at a time
+  tagline: Workbench is a structured development environment for running issues through a ticket-to-commit workflow with slash commands and AI agents.
+  actions:
+    - text: Install Workbench
+      link: /workbench/start-here/installation/
+      icon: right-arrow
+    - text: What is Workbench?
+      link: /workbench/start-here/what-is-workbench/
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from "@astrojs/starlight/components"
+import Pipeline from "../../components/Pipeline.astro"
+
+## How an issue moves
+
+Each step is run by a dedicated agent, and the issue's status label records how far it has got.
+
+<Pipeline />
+
+Run the lot with `/implement`, or take one step at a time.
+
+## Find your way around
+
+<CardGrid>
+  <LinkCard
+    title="Your first issue"
+    description="New here? Follow one small change from a fresh issue to committed code."
+    href="/workbench/start-here/first-issue/"
+  />
+  <LinkCard
+    title="The workflow"
+    description="How steps, statuses and resuming fit together."
+    href="/workbench/using-it/workflow/"
+  />
+  <LinkCard
+    title="Workflow steps"
+    description="Add, remove, reorder or gate steps to suit your team."
+    href="/workbench/configuring-it/workflow-steps/"
+  />
+  <LinkCard
+    title="Troubleshooting"
+    description="Something stopped? Start from the message you can see."
+    href="/workbench/reference/troubleshooting/"
+  />
+</CardGrid>

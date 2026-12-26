@@ -1,0 +1,61 @@
+---
+// The default five-step flow at a glance: each step and the status it leaves on the issue.
+const steps = [
+  { name: "ticket", does: "Define the work", status: "open" },
+  { name: "research", does: "Study the codebase", status: "researched" },
+  { name: "plan", does: "Agree the approach", status: "planned" },
+  { name: "execute", does: "Build, then review", status: "implemented → reviewed" },
+  { name: "commit", does: "Commit on your OK", status: "no change" },
+]
+---
+
+<ol class="pipeline not-content" aria-label="The default workflow">
+  {
+    steps.map(({ name, does, status }) => (
+      <li>
+        <strong>{name}</strong>
+        <span>{does}</span>
+        <small>
+          <span class="sr-only">Status: </span>
+          {status}
+        </small>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .pipeline {
+    display: grid;
+    gap: 0.5rem;
+    margin-block: 1.5rem;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.875rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    border-top: 3px solid var(--sl-color-accent);
+    border-radius: 0.5rem;
+    font-size: var(--sl-text-sm);
+    line-height: 1.4;
+  }
+  strong {
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-base);
+  }
+  small {
+    margin-top: auto;
+    padding-top: 0.5rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+  @media (min-width: 50rem) {
+    .pipeline {
+      grid-template-columns: repeat(5, 1fr);
+    }
+  }
+</style>

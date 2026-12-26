@@ -1,0 +1,309 @@
+---
+title: Syncing updates
+description: Keep your workbench in step with the source it came from, and know which of your changes are safe when you do.
+---
+
+import { CardGrid, LinkCard, Steps } from "@astrojs/starlight/components"
+
+`workbench sync` fetches the source workbench your workbench was created from, copies its managed files over yours, and commits the result locally. Your workbench stays current and the update is recorded in your git history.
+
+Run it from the workbench root:
+
+```bash
+workbench sync
+```
+
+It prompts before changing anything.
+
+:::caution[Before you confirm]
+Local edits to shipped files in managed paths are overwritten. Check [What is safe to customise](#what-is-safe-to-customise) first if you have changed any.
+:::
+
+## Running a sync
+
+### Before you sync
+
+You need:
+
+- An initialised workbench created with `workbench init`, with your terminal in the workbench root. See [Installation](/workbench/start-here/installation/).
+- A clean git working tree. Commit or stash first; untracked files count too.
+- Network and git access to the source repository over HTTPS.
+
+Public sources clone without credentials. Private sources need git credentials, for example a credential helper, which `gh auth setup-git` can configure. Sync does not require `gh` authentication.
+
+### What sync checks
+
+Sync checks these requirements before it changes any managed files:
+
+1. **You are in the workbench root.** Sync looks for `.workbench/config.yaml` in the current directory.
+2. **The config is readable** and parses as YAML.
+3. **The config records the source workbench** at `source.repository` (and `source.branch`). `source.repository` is `owner/repo`, for example `buildhaus/workbench`. It is recorded when the workbench is created, so a config that predates syncing is the common cause of a missing value.
+4. **The git working tree is clean**, using `git status --porcelain`.
+5. **The fetched source declares `sync.paths`** in its `.workbench/settings.yml`.
+6. **The source is reachable** and clonable at `https://github.com/<source.repository>.git` on `source.branch`.
+
+Checks 1–4 and the confirmation happen before anything is fetched or overwritten. Errors are printed to stderr with the `Error: ` prefix and the command exits non-zero. Each message is explained under [Common problems](#common-problems).
+
+### Confirming and what sync does
+
+When the checks pass, sync prints an overwrite warning, shows the configured source and asks for confirmation:
+
+```text
+⚠️  WARNING: This will overwrite local managed files with the latest
+   version from the source workbench. Any customisations to managed
+   paths will be lost.
+
+Source: buildhaus/workbench (main)
+
+Do you want to continue? [y/N] 
+```
+
+The source line shows your configured `source.repository` and `source.branch` as `Source: <repository> (<branch>)`. Only `y` or `yes` (case-insensitive) proceeds. Anything else prints `Sync aborted.`, makes no changes and exits non-zero.
+
+After confirmation, sync runs in this order:
+
+<Steps>
+
+1. **Fetch the source**
+
+   Sync makes a shallow, single-branch clone of `https://github.com/<repository>.git` at `source.branch` into a temporary directory, printing `Fetching source from <repository> (branch: <branch>)...`. It removes the temporary directory when the run finishes.
+
+2. **Read the managed paths**
+
+   Sync reads `sync.paths` from the **fetched source's** `.workbench/settings.yml`, not from your local `settings.yml`, and logs `Syncing N path(s): ...` with the list.
+
+3. **Apply each path**
+
+   Directories are merged and files are overwritten; see [How files and directories are overwritten](#how-files-and-directories-are-overwritten).
+
+4. **Detect changes**
+
+   Sync checks `git status --porcelain`. If nothing changed, it prints `✅ Your workbench is already up to date.` and stops without committing.
+
+5. **Commit locally**
+
+   If there are changes, sync reads the fetched source's short commit SHA, prints `Changes detected. Committing with message: "chore: sync workbench from <repository>@<shortSha>"`, runs `git add .` and `git commit -m` with that message, then prints `✅ Sync complete. Commit created:` followed by the message.
+
+</Steps>
+
+The commit message has the form:
+
+```text
+chore: sync workbench from buildhaus/workbench@a1b2c3d
+```
+
+Because the working tree had to be clean before syncing, the commit contains exactly the changes sync made.
+
+### What sync never does
+
+- It does not delete files, push, switch branches, run `git submodule update` or run tests.
+- It does not modify `.workbench/settings.yml`, `.workbench/config.yaml`, `docs/` or `thoughts/`.
+- It has no dry-run, force, branch or backup option; the interactive confirmation prompt is the only gate. The command defines no options of its own, only the global `help` and `json` extensions.
+- It does not roll back a failed run. If a later step fails, partially copied files remain in the working tree and the failure is reported as `Error: Sync failed: ...`.
+
+## What sync updates and what it overwrites
+
+### Managed paths
+
+The source workbench declares the managed paths in `sync.paths` in its `.workbench/settings.yml`. The shipped Workbench list, which is also the schema default, is:
+
+| Path | What it holds | Synced as |
+|---|---|---|
+| `.opencode` | OpenCode agent definitions, slash-command wrappers, skills and `opencode.json` configuration | Directory — merged |
+| `.claude` | Claude Code command wrappers and `settings.json` | Directory — merged |
+| `CLAUDE.md` | Claude Code entry point that imports `AGENTS.md` and maps sub-agents | File — overwritten |
+| `AGENTS.md` | Shared, harness-neutral agent instructions | File — overwritten |
+| `.workbench/schemas` | Settings JSON schema | Directory — merged |
+| `README.md` | The workbench README | File — overwritten |
+| `.workbench/workflow` | Workflow agent bodies, rubrics and skills | Directory — merged |
+
+### What is not synced
+
+- **`.workbench/settings.yml`** — your workflow steps, review gates, project management backend and orchestrator settings. This is per-repository configuration and not a sync path.
+- **`.workbench/config.yaml`** — the source repository and branch, GitHub organisation, and code and resource repositories; written by `workbench init` and `workbench setup`.
+- **`docs/`** — repository-specific documentation instructions (and, in the Workbench repository, the documentation site). It is excluded from `sync.paths` so per-repository instructions survive sync, and removed by `workbench init` in new workbenches.
+- **`thoughts/`** — local ticket, research, plan, execution and review copies.
+- **`projects/` and `resources/`** — your repositories, managed as git submodules.
+
+### How files and directories are overwritten
+
+- **Directories are merged, not replaced.** Every file in the source directory is copied over the destination, creating directories as needed and overwriting same-named files. Files only in your workbench are left in place and are never deleted.
+- **Files are overwritten wholesale.** The source version replaces the file; content is copied, not merged line by line.
+- **Missing source paths are skipped.** If a configured sync path does not exist in the fetched source, sync prints an indented `⚠  Source path ...` warning and continues with the other paths.
+- **Upstream deletions and renames are not propagated.** Because merge never deletes, a file removed in the source remains locally, and a renamed shipped file leaves the old copy behind. Remove stale files manually if needed.
+
+:::note[Changing what is synced]
+Changing `sync.paths` locally does not change what sync pulls, because the list comes from the fetched source. To change what is synced, change the source workbench's `settings.yml`.
+:::
+
+## What is safe to customise
+
+### Safe to customise
+
+- **`.workbench/settings.yml`** — workflow, gates, project management and orchestrator configuration.
+- **`.workbench/config.yaml`** — source and repository configuration.
+- **`docs/`** — per-repository documentation instructions and documentation.
+- **`thoughts/`** — local working documents.
+- **`projects/` and `resources/`** — your submodules.
+- **New files with distinct names inside a managed directory** — merge only overwrites same-named files, so they survive sync. For example a [custom agent body](/workbench/using-it/agents/#using-a-custom-agent) such as `.workbench/workflow/agents/my-planner.body.md` and a distinct-named wrapper.
+
+### Not safe to customise
+
+- **Local edits to any shipped file in a managed path** are overwritten by the next sync, for example `README.md`, `AGENTS.md`, `CLAUDE.md`, a shipped agent body, a command wrapper, a skill or a rubric.
+- **A custom file that reuses a shipped name** in a managed path can be overwritten, for example `.workbench/workflow/agents/planner.body.md` or `.opencode/agent/planner.md`.
+
+To change behaviour a shipped file controls, either:
+
+- change the source workbench (template) so sync delivers the change to every workbench, or
+- use a distinct-named file or a non-synced location, for example a `settings.yml` key, a custom agent name or a `docs/` instruction file.
+
+:::tip[Already lost a change?]
+Customisations committed before a sync remain in your git history, and the sync commit records the overwrite, so you can recover them.
+:::
+
+`/revert` is not a file sync: it rolls an issue back to an earlier state (see [Reverting an issue](/workbench/using-it/reverting-an-issue/)). Use `workbench sync` for managed files.
+
+## Common problems
+
+Find the message you saw and open it for the usual cause and what to do.
+
+### Messages that stop a sync
+
+<details>
+<summary>``Error: No .workbench/config.yaml found. Run `workbench init` first to initialise a workbench.``</summary>
+
+**Cause:** Not in a workbench root, or the workbench is not initialised.
+
+**What to do:** Run from the workbench root, or create a workbench with `workbench init`. See [Installation](/workbench/start-here/installation/).
+
+</details>
+
+<details>
+<summary>`Error: Failed to read .workbench/config.yaml: ...`</summary>
+
+**Cause:** Config unreadable or invalid YAML.
+
+**What to do:** Fix or regenerate the config.
+
+</details>
+
+<details>
+<summary>`Error: No source.repository found in .workbench/config.yaml. The workbench may have been initialised before this feature was available. Re-initialise to enable syncing.`</summary>
+
+**Cause:** Config predates syncing.
+
+**What to do:** Re-initialise, or restore `source.repository` and `source.branch`.
+
+</details>
+
+<details>
+<summary>`Error: Working tree is not clean. Please commit or stash your changes before syncing.`</summary>
+
+**Cause:** Uncommitted or untracked changes.
+
+**What to do:** Commit or stash, then rerun.
+
+</details>
+
+<details>
+<summary>`Error: Failed to check git status. Ensure you are in a git repository.`</summary>
+
+**Cause:** Not a git repository, or git status failed.
+
+**What to do:** Check the git repository and rerun.
+
+</details>
+
+<details>
+<summary>`Error: No sync.paths found in the source workbench's .workbench/settings.yml. The source workbench may not support syncing yet.`</summary>
+
+**Cause:** The source workbench has no `sync.paths`.
+
+**What to do:** Update the source workbench's settings or use a source that supports sync.
+
+</details>
+
+<details>
+<summary>`Error: Failed to create temporary directory: ...`</summary>
+
+**Cause:** Could not create the temporary working directory.
+
+**What to do:** Check free space, disk and temporary directory permissions, then rerun.
+
+</details>
+
+<details>
+<summary>`Error: Sync failed: ...`</summary>
+
+**Cause:** Clone or other failure.
+
+**What to do:** Check the source repository and branch in `.workbench/config.yaml`, your network and git access to the source; nothing is committed on failure.
+
+</details>
+
+<details>
+<summary>`Unknown flag`, after running `workbench --sync`</summary>
+
+**Cause:** `sync` is a subcommand of `workbench`, not a root flag. The former `workbench --sync` form is no longer supported and fails with a usage error.
+
+**What to do:** Run `workbench sync`.
+
+</details>
+
+### Warnings and outcomes
+
+<details>
+<summary>`⚠  Source path "<path>" does not exist in the fetched source. Skipping.`</summary>
+
+**Cause:** A configured sync path is absent from the fetched source branch.
+
+**What to do:** Check the path in the source's `settings.yml` and the source branch; the remaining paths are still applied.
+
+</details>
+
+<details>
+<summary>`Sync aborted.`</summary>
+
+**Cause:** The prompt was not confirmed.
+
+**What to do:** No changes were made; rerun when ready.
+
+</details>
+
+<details>
+<summary>`✅ Your workbench is already up to date.`</summary>
+
+**Cause:** No differences after applying the sync paths.
+
+**What to do:** Nothing to do; no commit is created.
+
+</details>
+
+<details>
+<summary>Customisations lost after a sync</summary>
+
+**Cause:** They were edits to a managed path.
+
+**What to do:** Use a distinct-named file, a non-synced file or a source workbench change; recover committed versions from git history.
+
+</details>
+
+<details>
+<summary>A file removed upstream is still present</summary>
+
+**Cause:** Merge does not delete destination-only files.
+
+**What to do:** Remove stale files manually if needed.
+
+</details>
+
+For anything else, see [Troubleshooting](/workbench/reference/troubleshooting/) or the [CLI commands](/workbench/reference/cli-commands/) reference.
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="Installation" description="Create a workbench, including from a custom source." href="/workbench/start-here/installation/" />
+  <LinkCard title="Agents" description="Add a custom agent that survives a sync." href="/workbench/using-it/agents/#using-a-custom-agent" />
+  <LinkCard title="settings.yml" description="The sync.paths schema and defaults." href="/workbench/reference/settings-yml/#sync" />
+  <LinkCard title="CLI commands" description="Reference for the workbench CLI." href="/workbench/reference/cli-commands/" />
+</CardGrid>

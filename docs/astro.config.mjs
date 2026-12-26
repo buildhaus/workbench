@@ -10,6 +10,10 @@ export default defineConfig({
     starlight({
       title: "Workbench",
       plugins: [starlightLinksValidator()],
+      customCss: ["./src/styles/custom.css"],
+      components: {
+        PageTitle: "./src/components/PageTitle.astro",
+      },
       sidebar: [
         {
           label: "Start here",

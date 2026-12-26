@@ -1,0 +1,538 @@
+---
+title: Workflow steps
+description: Shape the pipeline to suit your team. Add, remove, reorder or disable steps, attach conditions and pause for manual review.
+---
+
+import { CardGrid, LinkCard } from "@astrojs/starlight/components"
+
+A workflow step is one stage in the pipeline `/implement` runs, each with its own agent. You configure steps in the `workflow` section of `.workbench/settings.yml`.
+
+The default flow shipped with a workbench is five steps: `ticket → research → plan → execute` (with its review gate) `→ commit`.
+
+**Jump to what you want to do:**
+
+- [Add](#adding-a-step), [remove](#removing-a-step), [reorder](#reordering-steps) or [disable](#disabling-a-step) a step
+- [Swap in a custom agent](#custom-agents)
+- [Run a step only when it is needed](#step-conditions)
+- [Pause for your approval](#manual-review)
+- [Switch on the documentation step](#switching-on-the-documentation-step)
+- [Fix a validation error](#flow-validation-and-common-problems)
+
+:::note[Who does what]
+Workflow step agents never change status. Only `/implement` sets status labels, evaluates step conditions, enforces `manual_review` and runs review and manual gates; direct stage commands produce the same documents and local copies without changing status. The user-invoked `/revert` restores or removes the status label only as part of a confirmed revert. See [The workflow](/workbench/using-it/workflow/).
+:::
+
+## How the workflow is defined
+
+`workflow.steps` is the ordered list of steps. `max_review_rounds`, `log_review_documents` and `judge` are workflow-level settings, covered in [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) and [Jev quality gate](/workbench/configuring-it/jev-quality-gate/).
+
+The default five-step flow is:
+
+```yaml
+workflow:
+  max_review_rounds: 2
+  log_review_documents: true
+  judge: none
+  steps:
+    - name: ticket
+      agent: ticketer
+      enabled: true
+      manual_review: false
+      status: open
+    - name: research
+      agent: researcher
+      enabled: true
+      manual_review: false
+      status: researched
+    - name: plan
+      agent: planner
+      enabled: true
+      manual_review: false
+      status: planned
+    - name: execute
+      agent: executer
+      enabled: true
+      manual_review: false
+      status: implemented
+      review:
+        agent: reviewer
+        rubric: code
+        status: reviewed
+    - name: commit
+      agent: committer
+      enabled: true
+      manual_review: false
+```
+
+To customise it, edit the `workflow` key in place. That is the intended customisation point.
+
+:::caution[All or nothing]
+A partial `workflow` section is **not** merged with the default flow. The remaining configuration is resolved and [flow validation](#flow-validation) applies, so always write the section out in full.
+
+When the entire section is absent, the built-in default flow applies, so deleting the section restores it.
+:::
+
+### Defaults when a key is omitted
+
+| Key | Default |
+|---|---|
+| `max_review_rounds` | `2` |
+| `log_review_documents` | `true` |
+| `judge` | `none` |
+| `enabled` (every step) | `true` |
+| `manual_review` (every step) | `false` |
+| `condition` | empty |
+| `review.agent` | `reviewer`, when `review` is present |
+
+The built-in default is mirrored in `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts` and in the implement skill.
+
+### This repository's own flow
+
+The Workbench repository's shipped `.workbench/settings.yml` starts from the default flow and adds a `document` step and a documentation-only `execute` condition, both covered later on this page. A new workbench created by `workbench init` has those additions removed and starts with the default five-step flow.
+
+## Step fields at a glance
+
+Only `name` and `agent` are required.
+
+| Field | Default | What it controls |
+|---|---|---|
+| `name` (required) | — | Unique step name; also accepted as the `/implement` stop-step. |
+| `agent` (required) | — | Agent body name; resolves to `.workbench/workflow/agents/{agent}.body.md`. |
+| `enabled` | `true` | When `false`, `/implement` skips the step; its status stays valid. |
+| `manual_review` | `false` | When `true`, `/implement` pauses for approval after the step (and its review gate when declared). Ignored by direct stage commands; no effect on disabled steps. |
+| `condition` | `""` | Freeform natural-language condition evaluated by `/implement` at forward dispatch. Empty or whitespace means unconditional; fail-open; ignored by direct stage commands and on disabled steps. |
+| `instructions` | — | Repository-relative path to a file of repository-specific instructions passed to the step's agent and its review gate. The file must exist. The `documenter` also resolves it when run directly. |
+| `status` | — | Status set when the step succeeds. |
+| `review` | — | Review gate object run after the step succeeds. |
+| `review.agent` | `reviewer` | Agent body name of the review agent. |
+| `review.rubric` (required when `review` is present) | — | Rubric name, resolving to `.workbench/workflow/rubrics/{rubric}.yml`. Required in both the schema and flow validation. |
+| `review.status` | — | Status set when the review passes. |
+
+### Rules for values
+
+- **Names** — step names must be unique. `name`, `agent` and `review.agent` must match `^[a-z][a-z0-9-]*$`.
+- **Statuses** — all configured `status` and `review.status` values must match the same pattern, must be unique across every step (including disabled steps), and must not be `needs-revision` or `decomposed`.
+- **Completion status** — a step's **completion status** is `review.status` when present, otherwise `status`. Every enabled step except the last enabled step must have one.
+- **Unknown keys** — rejected by the settings schema at `.workbench/schemas/settings.json`.
+
+See [`settings.yml`](/workbench/reference/settings-yml/) for the full key reference, schema and defaults.
+
+## Changing the flow
+
+Steps are data in `workflow.steps`: add, remove, reorder or disable entries to change the flow, with no orchestrator code change.
+
+### Adding a step
+
+Insert an entry in `workflow.steps` at the desired position, with:
+
+- a `name` and an `agent`
+- a completion status (`status` or `review.status`), unless it is the last enabled step
+- an agent body file that exists at `.workbench/workflow/agents/{agent}.body.md`
+
+A step's status becomes an allowed status value once configured.
+
+This complete `workflow` section adds a `verify` step between `execute` and `commit`:
+
+```yaml {22-28}
+workflow:
+  max_review_rounds: 2
+  log_review_documents: true
+  judge: none
+  steps:
+    - name: ticket
+      agent: ticketer
+      status: open
+    - name: research
+      agent: researcher
+      status: researched
+    - name: plan
+      agent: planner
+      status: planned
+    - name: execute
+      agent: executer
+      status: implemented
+      review:
+        agent: reviewer
+        rubric: code
+        status: reviewed
+    - name: verify
+      agent: verifier
+      status: verified
+      review:
+        agent: reviewer
+        rubric: code
+        status: verify-reviewed
+    - name: commit
+      agent: committer
+```
+
+Omitting `enabled` and `manual_review` uses their defaults. `verifier` is not a shipped agent, so create `.workbench/workflow/agents/verifier.body.md` before enabling the step.
+
+For a fully shipped example that adds a step with `instructions` and a `docs` review gate, see [Switching on the documentation step](#switching-on-the-documentation-step).
+
+### Removing a step
+
+Delete the entry from `workflow.steps`. The remaining flow must still pass flow validation: for example, every enabled step other than the last enabled step still has a completion status, and statuses stay unique.
+
+:::tip[Only want to skip it?]
+[Disable the step](#disabling-a-step) instead, so its status stays valid.
+:::
+
+Allowed status values are computed from the configured steps (including disabled steps) plus `needs-revision` and `decomposed`. An issue still carrying a removed step's status is no longer a valid starting point, and `/implement` stops before dispatch with:
+
+```text
+Status-ticket validation failed
+- Found: <values>
+- Allowed: <computed allowed set>
+- Reason: multiple values | invalid value
+- Remediation: keep exactly one allowed value, or remove all to reset to start state
+```
+
+Reset the issue's status to an allowed value, or restore a step with that status.
+
+### Reordering steps
+
+The order of entries in `workflow.steps` is the execution order. Moving an entry changes the flow progression, the resume sequence and the order `/implement` dispatches enabled steps.
+
+- **Stop-steps** use step names, so names stay stable. The `review` alias resolves to the first enabled step declaring `review.status`, so reordering can change its target.
+- **Statuses are labels on the issue, not positions.** Progression is the ordered status points in the resolved flow (each step's `status`, then `review.status` when present). `/implement` resumes from the current status label to the next enabled step after the step that produced it in the new order.
+
+Reorder with care on in-flight issues, and keep the progression matching the issue's current status.
+
+### Disabling a step
+
+`enabled: false` skips the step without removing its configuration. Skipping means:
+
+- **No agent** — the step's agent is not spawned.
+- **No gates** — its review gate and `manual_review` gate do not run.
+- **No condition** — its `condition` is ignored.
+- **No status** — its status is not set.
+
+A disabled step still counts in some places:
+
+- Its completion status remains a valid resume and dispatch input and stays in the allowed status set. Dispatch from it proceeds to the next enabled step after it.
+- It counts for name and status uniqueness and reserved-status validation.
+- It is not a valid stop-step name (only an enabled step name or `review` is).
+
+If no step is enabled, flow validation fails.
+
+**Disable or remove?**
+
+| | Disabling | Removing |
+|---|---|---|
+| The step and its status | Stay valid, so you can re-enable it later | Are deleted, and the status leaves the allowed set |
+| The issue's existing status label | Not changed by itself | Not changed by itself |
+
+New workbenches have the documentation step removed by `workbench init`, not configured as `enabled: false`.
+
+## Custom agents
+
+A step's `agent` (and `review.agent` for a review gate) names a body file at `.workbench/workflow/agents/{agent}.body.md`. A custom agent can replace a shipped one, or run a new step you have added.
+
+To replace a shipped agent, create a body file with a distinct name, for example `.workbench/workflow/agents/my-planner.body.md`, and point the step's `agent` at it. This avoids editing shipped body files:
+
+```yaml
+- name: plan
+  agent: my-planner
+  status: planned
+```
+
+A custom agent needs only its body file for the workflow to resolve it. A referenced agent body file (including a `review.agent`) that does not exist fails [flow validation](#flow-validation).
+
+- **OpenCode** — `/implement` uses `.opencode/agent/{agent}.md` when that wrapper exists and otherwise the built-in general-purpose subagent, prompted to load the `workbench-context` skill and follow the body file. Add a wrapper under `.opencode/agent/` only when you need to change OpenCode permissions.
+- **Claude Code** — workflow agents are spawned through the Agent tool with the body path in the prompt, and `CLAUDE.md` maps shipped agents and helpers.
+
+See [Using a custom agent](/workbench/using-it/agents/#using-a-custom-agent) for more on dispatch behaviour.
+
+:::caution[Pick a distinct name, or sync can overwrite it]
+`.workbench/workflow` and `.opencode` are managed sync paths (`sync.paths`), so `workbench sync` merges source files over same-named local files. A custom file with a distinct name such as `my-planner.body.md` survives sync, while a custom file that reuses a shipped name can be overwritten. `.workbench/settings.yml` is not a sync path. See [Syncing updates](/workbench/using-it/syncing-updates/).
+:::
+
+## Step conditions
+
+A step can carry an optional freeform natural-language `condition`, so it only runs when it is needed. This repository's `execute` step uses a documentation-only condition:
+
+```yaml
+- name: execute
+  agent: executer
+  condition: >-
+    the issue requires code, configuration, workflow or script changes, not
+    documentation only
+  status: implemented
+  review:
+    agent: reviewer
+    rubric: code
+    status: reviewed
+```
+
+A documentation-only issue skips `execute` and continues to the next enabled step: in this repository `document`, and in a new workbench `commit`. The condition is part of the Workbench repository's own settings and is removed from new workbenches by `workbench init`.
+
+You can put a condition on any step, including the first enabled step and the terminal last enabled step. Absent, empty or whitespace-only means the step is unconditional. Conditions on disabled steps are ignored and never evaluated.
+
+### How a condition is evaluated
+
+`/implement` evaluates conditions itself at forward dispatch time, before announcing or spawning the step's agent; no separate evaluator agent is used.
+
+- **What it looks at** — exactly the condition text, the issue title, the issue description, the issue labels and the latest `Ticket:` document where relevant. It falls back to the issue description when no `Ticket:` document exists, and does not fetch parent issues, sub-issues, `Research:` or `Plan:` documents.
+- **It fails open** — a step is skipped only when the condition is clearly not satisfied. If the condition is ambiguous, unevaluable or context is missing, the step runs and no escalation is raised.
+
+### What a skip does
+
+Skipping skips the entire step: no agent, no review gate, no manual gate and no status set. `/implement`:
+
+- announces the skip, naming the step: `Skipping {step}: condition not satisfied.`
+- records the step as `skipped` in the run summary and `Implementation Report:`
+- posts no skip comment or skip document on the issue
+
+### Conditions, resuming and stop-steps
+
+- **Resuming from `needs-revision`** — conditions are not evaluated. That route goes to the step named in the latest `Review:` document; once that step completes and its gates pass, forward dispatch resumes condition evaluation for subsequent steps.
+- **Later runs** — previously skipped steps are not revisited.
+- **Direct stage commands** ignore conditions.
+- **Stop-steps** — stop-step validation, progression and the `review` alias ignore conditions. A skipped step remains a valid named stop point, and `review` resolves to the first enabled step declaring `review.status` regardless of its condition. When progression reaches a skipped stop point, the run ends after the prior executed step.
+- **Nothing left to run** — when every remaining enabled step is skipped, the run finishes as Complete with nothing more to run. This is a no-op Complete finish, not an error.
+
+### Conditions compared with other controls
+
+| Control | What it does |
+|---|---|
+| `condition` | Makes a step conditional per issue. Natural language, fail-open, evaluated only by `/implement` at forward dispatch |
+| `enabled` | Static configuration |
+| `manual_review` | Pauses for a human |
+| `review` | Runs the reviewer against a rubric |
+
+## Manual review
+
+Set `manual_review: true` when you want to approve a step's output yourself before the run continues. This example gates `plan`:
+
+```yaml
+- name: plan
+  agent: planner
+  enabled: true
+  manual_review: true
+  status: planned
+```
+
+It is optional on any step and defaults to `false`. You can use it on steps without a review gate and on the final `commit` step. It has no effect on disabled steps, and direct stage commands (`/ticket`, `/plan`, `/execute`, `/document`, `/commit` and the others) ignore it; only `/implement` enforces it.
+
+### What you will see
+
+The order is always: step agent → agent review gate when declared → manual prompt. A manual gate never replaces an agent review gate; when a step declares `review`, the manual prompt runs after the review gate passes.
+
+The prompt presents the step, a concise summary of the final output and artefacts, and asks you to approve or give feedback. It is a synchronous, blocking user interaction inside the `/implement` run, so the run stays alive and waits for you.
+
+- The prompt is never auto-answered and is not counted by `max_auto_answers_per_step`.
+- There is no waiting status label: the previous or intermediate status stays in place while waiting.
+
+### If you approve
+
+`/implement` sets the step's deferred completion status (`review.status` when present, otherwise `status`) and continues with the next enabled step whose condition is not clearly false, or completes the flow when none remains. A step without a status, such as `commit`, continues or completes without changing status.
+
+### If you give feedback
+
+1. `/implement` sets `status:needs-revision` when the step has a status.
+2. It sends the feedback to the agent that produced the step's output.
+3. When the step declares an agent review gate, it re-runs it as the next agent round with the existing `max_review_rounds` cap.
+4. It prompts you again at the next manual round.
+
+The manual feedback loop has no cap and repeats until you explicitly approve. `max_review_rounds` caps agent review rounds only, and is neither consumed nor reset by manual feedback rounds.
+
+A statusless step such as `commit` can be gated too: no status changes, and feedback goes to the committer.
+
+### How manual rounds are logged
+
+When `log_review_documents` is true (the default), each manual round (feedback and approval) is saved as a `Review:` document titled `Review: {issue_id} - {step} (manual round {N})`. The findings section holds your feedback verbatim, or `None` for approval. The body starts with a header block:
+
+```text
+- Manual Review: yes
+- Verdict: approval|feedback
+- Step: {step}
+- Manual Round: {N}
+```
+
+The verdict is `approval` or `feedback`. The title tells manual documents apart from agent review documents, which use `(round {round})`. When `log_review_documents` is false, no document is posted.
+
+**Resuming.** When you resume after `status:needs-revision` and the latest `Review:` document is a manual gate document, `/implement` re-prompts you for the manually gated step at the next manual round instead of resending old findings to the producing agent.
+
+### When the status is set
+
+Status deferral depends on the step's shape:
+
+| Step shape | What happens to the status |
+|---|---|
+| Two-stage step (`review.status` present) | `status` is set on agent success and `review.status` is deferred until approval. After a manual-feedback producer revision succeeds, `status` is set again before re-running agent review. |
+| Status-only step | Its `status` is deferred until approval. Nothing is set on agent success, and the status stays `needs-revision` while re-prompting until approval. |
+| Review gate without `review.status` | `status` stays deferred past the agent review and is further deferred until approval. |
+| Statusless step | No status changes at all, including no `needs-revision` on manual feedback. |
+
+See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) for the agent review gate loop, `max_review_rounds` and logging details.
+
+## Switching on the documentation step
+
+The documentation step is optional and off by default in new workbenches created by `workbench init`. The pieces it needs are already in every workbench:
+
+- the `documenter` agent body (`.workbench/workflow/agents/documenter.body.md`)
+- the `/document` command, which you can run directly without the step
+- the `docs` rubric (`.workbench/workflow/rubrics/docs.yml`, `name: docs`, `target: docs`)
+
+`workbench init` removes `docs/`, the documentation step and the documentation-only `execute` condition, so to run documentation as a step you switch it on in `.workbench/settings.yml`.
+
+### 1. Write an instructions file
+
+The `instructions` field is a repository-relative path to a file of repository-specific instructions, passed to the step's agent and its review gate.
+
+Create the file before enabling the step, because flow validation requires it to exist. A new workbench has `docs/` removed, so you need to create your own instructions file, or omit `instructions`. Omitting it is not a failure, but if a configured file cannot be read at run time, the documenter stops and reports `failed` naming the path.
+
+:::caution[Keep it out of managed sync paths]
+Store the instructions at a path that `workbench sync` does not overwrite, for example `docs/` (excluded from `sync.paths`) or another non-synced location. Storing it inside `.workbench/workflow` or `.opencode` risks overwrite. See [What is safe to customise](/workbench/using-it/syncing-updates/#what-is-safe-to-customise).
+:::
+
+What to put in it, using the Workbench repository's own `docs/documentation-instructions.md` as a model:
+
+- **Audience and scope** — who reads the documentation, and what is user documentation rather than contributor documentation.
+- **Where documentation lives** — page structure and navigation, for example grouped sidebar sections and where new pages are registered.
+- **Tone and language** — for example clear, direct prose and Australian English.
+- **What counts as a user-facing change** — see below.
+- **Version notes** — describe the current `main` behaviour; avoid stating a specific version number unless the released version already shows the behaviour.
+- **Placeholders and link checking** — how to handle unfinished pages, that internal links must resolve, and the verification command to run (for example a documentation build that validates internal links, such as `cd docs && npm run build`).
+
+<details>
+<summary>What counts as a user-facing change?</summary>
+
+**Changes that need a documentation update:**
+
+- CLI commands, flags and prompts
+- workflow steps, statuses, settings keys, defaults and schema
+- agents and slash commands and their inputs or behaviour
+- supported project management tools
+- installation, prerequisites and upgrade behaviour
+- observable behaviour changes
+
+**Changes that do not:** internal refactors, tests, CI configuration and build tooling alone.
+
+</details>
+
+### 2. Add the step
+
+Add a `document` step. After `execute` and before `commit` is recommended, so code and documentation changes land in the same pull request. This is the Workbench repository's shipped `workflow` section with the `document` step in place:
+
+```yaml {30-39}
+workflow:
+  max_review_rounds: 2
+  log_review_documents: true
+  judge: none
+  steps:
+    - name: ticket
+      agent: ticketer
+      enabled: true
+      manual_review: false
+      status: open
+    - name: research
+      agent: researcher
+      enabled: true
+      manual_review: false
+      status: researched
+    - name: plan
+      agent: planner
+      enabled: true
+      manual_review: false
+      status: planned
+    - name: execute
+      agent: executer
+      enabled: true
+      manual_review: false
+      status: implemented
+      review:
+        agent: reviewer
+        rubric: code
+        status: reviewed
+    - name: document
+      agent: documenter
+      enabled: true
+      manual_review: false
+      instructions: docs/documentation-instructions.md
+      status: documented
+      review:
+        agent: reviewer
+        rubric: docs
+        status: docs-reviewed
+    - name: commit
+      agent: committer
+      enabled: true
+      manual_review: false
+```
+
+The example adds the statuses `documented` and `docs-reviewed`. The usual [rules for statuses](#rules-for-values) apply to them.
+
+### What to expect
+
+The documentation agent works from the ticket, plan, execution notes and actual changes, and may validly report `Nothing to update`. See [the documenter](/workbench/using-it/agents/#documenter) for detail.
+
+A documentation-only issue can skip the code `execute` step via its condition, as this repository does (see [Step conditions](#step-conditions)). The condition is not present in new workbenches by default.
+
+## Flow validation and common problems
+
+### Flow validation
+
+Flow validation runs inside `/implement`, before any agent is dispatched; there is no CLI workflow-validation command. A flow is valid when every rule below holds. On failure, `/implement` stops before any dispatch and reports:
+
+```text
+Workflow validation failed
+- Reason: <one line per failed rule>
+- Remediation: fix the `workflow` section in .workbench/settings.yml, or remove it to use the default flow
+```
+
+Match the reason to the rule:
+
+| Rule | If it fails |
+|---|---|
+| Step names are unique | Rename the steps uniquely. |
+| Statuses are unique: every `status` and `review.status` across all configured steps, including disabled steps | Assign distinct status values. |
+| No status is `needs-revision` or `decomposed` | Choose a different status value. |
+| Every enabled step other than the last enabled step has a completion status | Add `status` or `review.status` to the step. |
+| At least one step is enabled | Set `enabled: true` on at least one step or remove the `enabled: false` overrides. |
+| A step declaring `review` also declares `review.rubric` (the schema also requires it) | Add `review.rubric` to the gate. |
+| Every referenced agent body file exists (step `agent` and review `review.agent`) | Create `.workbench/workflow/agents/{agent}.body.md`. |
+| Every step's declared `instructions` file exists | Create the repository-relative file or fix the path. |
+
+Flow validation does not check that a `review.rubric` file exists; the reviewer handles a missing rubric file.
+
+### Common problems
+
+<details>
+<summary>`Workflow validation failed`, or a schema error, after editing the section</summary>
+
+**Cause:** The `workflow` section is malformed or partial. A partial section is not merged with the default and must pass flow validation, and the schema requires `steps` and rejects unknown keys.
+
+**What to do:** Remove the section to use the default flow, or complete it correctly.
+
+</details>
+
+<details>
+<summary>`Status-ticket validation failed`</summary>
+
+**Cause:** An issue status is no longer in the allowed set after a step was removed (reason: `invalid value`).
+
+**What to do:** Reset the issue's status to an allowed value, or restore a step with that status.
+
+</details>
+
+<details>
+<summary>Documentation step not running</summary>
+
+**Cause:** Off by default in new workbenches (removed by `workbench init`) or set `enabled: false`.
+
+**What to do:** Add the `document` step or set `enabled: true`, and create the instructions file.
+
+</details>
+
+For general problems see [Troubleshooting](/workbench/reference/troubleshooting/); for rubric problems see [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/).
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="Review gates and rubrics" description="Have a reviewer check a step's work before it moves on." href="/workbench/configuring-it/review-gates-and-rubrics/" />
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
+  <LinkCard title="Agents" description="The agent behind each step, and custom-agent detail." href="/workbench/using-it/agents/" />
+  <LinkCard title="settings.yml" description="Every key, type and default." href="/workbench/reference/settings-yml/" />
+</CardGrid>

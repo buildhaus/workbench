@@ -1,0 +1,458 @@
+---
+title: settings.yml
+description: Every key in .workbench/settings.yml. Its type, its default, what it controls and how it is validated.
+---
+
+import { CardGrid, LinkCard } from "@astrojs/starlight/components"
+
+`.workbench/settings.yml` is the per-repository YAML file that configures your workbench: the project management backend, the workflow, how the orchestrator handles questions, sync paths and ticketer settings.
+
+`workbench init` and `workbench setup` create and update it, and you can edit it in place. It is not a sync path, so `workbench sync` does not modify it.
+
+The smallest valid file is one line:
+
+```yaml
+project_management: github-issues
+```
+
+There is a [complete example](#complete-example) further down.
+
+## Top-level keys at a glance
+
+| Key | Required | What it configures | If it is absent |
+|---|---|---|---|
+| [`project_management`](#project_management) | Yes | Where your issues live | Workbench stops. `workbench init` and `workbench setup` write `github-issues` |
+| [`workflow`](#workflow) | No | Steps, review loop and judge | The built-in default flow applies |
+| [`orchestrator`](#orchestrator) | No | How agent questions are answered or escalated | Schema defaults apply |
+| [`sync`](#sync) | No | Paths a source workbench shares | No local effect; sync reads `sync.paths` from the fetched source workbench |
+| [`ticketer`](#ticketer) | No | Ticketer behaviour | No runtime effect (no shipped consumer) |
+
+`project_management` is a string (enum); the other four are objects. `additionalProperties: false` at the root means unknown top-level keys are not allowed by the schema.
+
+:::caution[No secrets here]
+There are no credentials, tokens or API keys in `settings.yml`. GitHub authentication stays with `gh`, Linear authentication is the harness MCP connection, and Jev's `TYPESAFE_API_KEY` is in the environment or stored credentials.
+:::
+
+## project_management
+
+The project management tool to use for issue tracking and workflow management.
+
+| Type | Required | Valid values | Default |
+|---|---|---|---|
+| string | Yes | `linear`, `github-issues` | No schema default. `workbench init` and `workbench setup` write `github-issues` unless `--pm linear` is chosen |
+
+Editing `.workbench/settings.yml` directly is valid. `workbench init` writes `project_management` only when setup also runs, and `workbench setup` always writes settings.
+
+If it is missing, the workbench context and PM start-up check stops with:
+
+```text
+No project management tool configured. Add `project_management: <tool>` to `.workbench/settings.yml`
+```
+
+See [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/) for choosing the backend, authentication, status labels and documents.
+
+## workflow
+
+The ordered steps `/implement` runs, plus settings for the review loop. See [Workflow steps](/workbench/configuring-it/workflow-steps/) for the default flow block and how to edit the flow.
+
+- When the section is absent, the built-in default flow in `.workbench/workflow/skills/implement/SKILL.md` applies.
+- A partial `workflow` section is not merged with the default: the remaining configuration is resolved and [flow validation](#flow-validation-in-implement) applies.
+- When `workflow` is present, `steps` is required (`required: ["steps"]`) and unknown keys are not allowed.
+
+<details>
+<summary>Schema description</summary>
+
+"Ordered workflow steps run by /implement. The shipped .workbench/settings.yml includes the default workflow; when the section is absent, the built-in default flow in .workbench/workflow/skills/implement/SKILL.md applies. Every enabled step except the last must declare `status` (or `review.status`)."
+
+The flow validation rule is the last *enabled* step.
+
+</details>
+
+### max_review_rounds
+
+Maximum number of revisions after a `revise` review verdict before the orchestrator escalates.
+
+| Path | Type | Minimum | Default |
+|---|---|---|---|
+| `workflow.max_review_rounds` | integer | `0` | `2` |
+
+See [Review rounds and escalation](/workbench/configuring-it/review-gates-and-rubrics/#review-rounds-and-escalation).
+
+### log_review_documents
+
+When true, each review round is saved as a `Review:` PM document.
+
+| Path | Type | Default |
+|---|---|---|
+| `workflow.log_review_documents` | boolean | `true` |
+
+See [Logging review documents](/workbench/configuring-it/review-gates-and-rubrics/#logging-review-documents).
+
+### judge
+
+Quality gate used to decide review verdicts. `jev` requires `TYPESAFE_API_KEY` in the environment and the workbench CLI on PATH.
+
+| Path | Type | Valid values | Default |
+|---|---|---|---|
+| `workflow.judge` | string | `none`, `jev` | `none` |
+
+This is one workflow-level setting for the whole workflow, not a per-gate field; `review` rejects extra keys. The key is never stored in or read from `settings.yml`. See [Jev quality gate](/workbench/configuring-it/jev-quality-gate/).
+
+### steps
+
+An ordered array of step objects. It is required when `workflow` is present and has `minItems: 1`. Steps run in order.
+
+Each step needs a `name` and an `agent`, and unknown keys in a step are not allowed. See [Workflow steps](/workbench/configuring-it/workflow-steps/) for adding, removing, reordering and disabling steps.
+
+### Step fields
+
+| Field | Type | Default | What it controls |
+|---|---|---|---|
+| `name` (required) | string | — | Unique step name. Also accepted as the `/implement` stop-step. |
+| `agent` (required) | string | — | Agent body file name: `.workbench/workflow/agents/{agent}.body.md`. |
+| `enabled` | boolean | `true` | When `false`, `/implement` skips the step; its status stays valid. |
+| `manual_review` | boolean | `false` | When true, `/implement` pauses after the step (and its review gate, when declared) for user approval or feedback. Ignored by direct commands; no effect on disabled steps. |
+| `condition` | string | `""` | Freeform natural-language condition describing when the step should run, evaluated by `/implement` at dispatch time. Fail-open (the step is skipped only when the condition is clearly not satisfied). Absent, empty or whitespace-only means unconditional. Ignored on disabled steps and by direct stage commands. |
+| `instructions` | string, `minLength: 1` | — | Repository-relative path to a file of repository-specific instructions passed to the step's agent. Flow validation requires the file to exist. |
+| `status` | string | — | Status set on success. |
+| `review` | object | — | Review gate run after the step succeeds. See [Review fields](#review-fields). |
+
+**Rules**
+
+- **Names** — `name` and `agent` use the lowercase pattern `^[a-z][a-z0-9-]*$`, and step names must be unique.
+- **Statuses** — all configured `status` and `review.status` values use the same pattern, must be unique across every step including disabled steps, and must not be `needs-revision` or `decomposed`.
+- **Completion status** — a step's completion status is `review.status` when present, otherwise `status`. Every enabled step other than the last enabled step must have one.
+- **Unknown keys** — rejected by the settings schema at `.workbench/schemas/settings.json`.
+
+### Review fields
+
+The `review` object configures the review gate run after the step succeeds. Unknown keys are not allowed.
+
+| Field | Type | Default | What it controls |
+|---|---|---|---|
+| `review.rubric` (required when `review` is present) | string | — | Rubric name: `.workbench/workflow/rubrics/{rubric}.yml`. |
+| `review.agent` | string | `reviewer` | Agent body file name of the review agent. |
+| `review.status` | string | — | Status set when the review passes. Same reserved-status and uniqueness rules as `status`. |
+
+All three use the pattern `^[a-z][a-z0-9-]*$`. `review.rubric` is required in both the schema and flow validation, but flow validation does not check that the rubric file exists; the reviewer handles a missing rubric. See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/).
+
+## orchestrator
+
+Settings for workflow orchestration behaviour: how `/implement` answers agent questions, and when it asks you instead.
+
+`/implement` reads `orchestrator.strategy` and `orchestrator.escalation`. Both are optional objects, as is `orchestrator` itself. The schema defines a default object for each, which applies as a behavioural default when it is absent, and unknown keys are not allowed.
+
+### strategy
+
+Default strategy used when answering non-critical sub-command questions. It is applied first when handling non-critical agent questions.
+
+| Setting | Type | Default |
+|---|---|---|
+| `name` | string | `minimum-changes-expandability` |
+| `principles` | array of strings, `minItems: 1` | `["minimum changes", "maximum expandability", "do not deliver what is not needed"]` |
+
+The default strategy intent is "minimum changes, maximum expandability, do not deliver what is not needed".
+
+### escalation
+
+Controls when the orchestrator escalates questions to the user.
+
+| Setting | Type | Default |
+|---|---|---|
+| `escalate_on_blocking` | boolean | `true` |
+| `escalate_on_critical` | boolean | `true` |
+| `max_auto_answers_per_step` | integer, minimum `0` | `2` |
+
+`max_auto_answers_per_step` bounds auto-answers for agent questions; the manual review gate is outside this policy and is not counted. Review escalation (`max_review_rounds` and review verdicts) is separate; see [Escalation](/workbench/configuring-it/review-gates-and-rubrics/#escalation).
+
+The individual `strategy` and `escalation` settings have no schema description.
+
+## sync
+
+Controls which files and directories are synced from the source workbench. It is an optional object; unknown keys are not allowed and the schema defines a default object. `paths` is the only key.
+
+### paths
+
+Paths to sync from the source workbench. Directories are merged and files are overwritten.
+
+| Path | Type | Required | Default |
+|---|---|---|---|
+| `sync.paths` | array, `minItems: 1`, of strings with `minLength: 1` | No | The list below, in order |
+
+```yaml
+sync:
+  paths:
+    - .opencode
+    - .claude
+    - CLAUDE.md
+    - AGENTS.md
+    - .workbench/schemas
+    - README.md
+    - .workbench/workflow
+```
+
+:::note[Changing this locally has no effect on sync]
+`workbench sync` reads `sync.paths` from the **fetched source workbench's** `.workbench/settings.yml`, not this local file.
+:::
+
+If the source has no `sync.paths` (or it is empty), sync fails with:
+
+```text
+Error: No sync.paths found in the source workbench's .workbench/settings.yml. The source workbench may not support syncing yet.
+```
+
+A path declared in the source that does not exist in the fetched source logs a warning and sync continues:
+
+```text
+  ⚠  Source path "<path>" does not exist in the fetched source. Skipping.
+```
+
+`.workbench/settings.yml` itself is not synced and is not one of the managed paths; `.workbench/schemas` is a managed directory. See [Syncing updates](/workbench/using-it/syncing-updates/) for the procedure, merge rules and managed paths.
+
+## ticketer
+
+Settings for the ticketer workflow agent behaviour. It is an optional object; unknown keys are not allowed and the schema defines a default object, `{ allow_decomposition: true }`.
+
+| Setting | Type | Default | Description |
+|---|---|---|---|
+| `allow_decomposition` | boolean | `true` | When true, the ticketer may suggest breaking large issues into sub-issues during ticket creation |
+
+:::note[Reserved for now]
+No shipped agent body, workflow skill, PM skill or CLI currently reads `ticketer.allow_decomposition`, so setting it has no runtime effect today. It is declared in the schema as a reserved setting for ticketer decomposition behaviour.
+:::
+
+## Complete example
+
+A complete `.workbench/settings.yml` using the default five-step flow and schema-default values for every setting. The [documentation step](/workbench/configuring-it/workflow-steps/#switching-on-the-documentation-step) and its instructions file are an optional addition.
+
+```yaml
+project_management: github-issues
+workflow:
+  max_review_rounds: 2
+  log_review_documents: true
+  judge: none
+  steps:
+    - name: ticket
+      agent: ticketer
+      enabled: true
+      manual_review: false
+      status: open
+    - name: research
+      agent: researcher
+      enabled: true
+      manual_review: false
+      status: researched
+    - name: plan
+      agent: planner
+      enabled: true
+      manual_review: false
+      status: planned
+    - name: execute
+      agent: executer
+      enabled: true
+      manual_review: false
+      status: implemented
+      review:
+        agent: reviewer
+        rubric: code
+        status: reviewed
+    - name: commit
+      agent: committer
+      enabled: true
+      manual_review: false
+orchestrator:
+  strategy:
+    name: minimum-changes-expandability
+    principles:
+      - minimum changes
+      - maximum expandability
+      - do not deliver what is not needed
+  escalation:
+    escalate_on_blocking: true
+    escalate_on_critical: true
+    max_auto_answers_per_step: 2
+sync:
+  paths:
+    - .opencode
+    - .claude
+    - CLAUDE.md
+    - AGENTS.md
+    - .workbench/schemas
+    - README.md
+    - .workbench/workflow
+ticketer:
+  allow_decomposition: true
+```
+
+## Defaults and absence
+
+Defaults come from four layers:
+
+- the `default` fields in the schema
+- the built-in default flow used when `workflow` is absent
+- the values written by `workbench init` and `workbench setup`
+- the settings file shipped in this repository (which is not the schema default)
+
+| Setting | Default |
+|---|---|
+| `project_management` | No schema default; `workbench init` and `workbench setup` write `github-issues` |
+| `workflow.max_review_rounds` | `2` |
+| `workflow.log_review_documents` | `true` |
+| `workflow.judge` | `none` |
+| `workflow.steps[].enabled` | `true` |
+| `workflow.steps[].manual_review` | `false` |
+| `workflow.steps[].condition` | `""` (absent, empty or whitespace-only means unconditional) |
+| `workflow.steps[].review.agent` | `reviewer` (when `review` is present) |
+| `orchestrator.strategy.name` | `minimum-changes-expandability` |
+| `orchestrator.strategy.principles` | `["minimum changes", "maximum expandability", "do not deliver what is not needed"]` |
+| `orchestrator.escalation.escalate_on_blocking` | `true` |
+| `orchestrator.escalation.escalate_on_critical` | `true` |
+| `orchestrator.escalation.max_auto_answers_per_step` | `2` |
+| `sync.paths` | the seven-path list under [paths](#paths) |
+| `ticketer.allow_decomposition` | `true` |
+
+When a whole section is absent:
+
+- **`workflow`** — the built-in default five-step flow applies: `ticket`, `research`, `plan`, `execute` (with its `code` review gate) and `commit`.
+- **`orchestrator`** — the schema defaults apply as behavioural defaults.
+- **`sync`** — no local effect; sync reads the fetched source's `sync.paths`.
+- **`ticketer`** — no runtime effect (no shipped consumer).
+
+### What workbench init and setup write
+
+- **New or empty settings document** — `project_management` (the chosen backend, `--pm` defaulting to `github-issues`) followed by the default `workflow`.
+- **Existing document** — `project_management` is replaced while every other key, value and key order is preserved. `workflow` is not added to an existing document that lacks one, and unknown top-level keys are preserved by the CLI write.
+- **Which command writes** — `workbench setup` writes settings; `workbench init` writes `project_management` only when setup also runs.
+- **Documentation-step cleanup** — `workbench init` removes the `documenter` step (matched by `agent`) and the documentation-only `execute` condition, preserves other keys, steps and order, and prints `Removed the documentation step from .workbench/settings.yml`.
+- **Errors** — corrupt YAML or a non-mapping document errors; see [Runtime checks and messages](#runtime-checks-and-messages).
+
+### This repository's own values
+
+The Workbench repository's shipped `.workbench/settings.yml` is not the schema default. It:
+
+- adds the `document` step and the documentation-only `execute` condition
+- sets `orchestrator.escalation.max_auto_answers_per_step: 50` (schema default `2`)
+- omits `ticketer`
+
+The defaults on this page are `2` and the five-step flow, not this repository's values.
+
+## Validation
+
+### Settings schema
+
+The schema lives at `.workbench/schemas/settings.json` and is a managed file synced from the source workbench. It is JSON Schema draft-07, title `Workbench Settings`, description "Configuration for workbench project management and tooling".
+
+:::note[A contract, not a runtime check]
+The schema describes a valid file and is checked against the shipped settings and default flow in Workbench's own test suite. Workbench does not load the schema at runtime, so there is no load-time schema rejection. Runtime enforcement comes from the checks described below.
+:::
+
+| Constraint | Where it applies |
+|---|---|
+| `required` | `project_management` (root); `workflow.steps`; step `name` and `agent`; `review.rubric` |
+| `additionalProperties: false` | every object level: root, `workflow`, each step, `review`, `orchestrator`, `strategy`, `escalation`, `sync`, `ticketer` — unknown keys are not allowed |
+| `type` | every key |
+| `enum` | `project_management` (`linear`, `github-issues`); `workflow.judge` (`none`, `jev`) |
+| `pattern: ^[a-z][a-z0-9-]*$` | step `name`, `agent`, `status`, `review.agent`, `review.status`, `review.rubric` |
+| `minimum: 0` | `max_review_rounds`; `max_auto_answers_per_step` |
+| `minLength: 1` | `instructions`; `sync.paths` items |
+| `minItems: 1` | `steps`; `strategy.principles`; `sync.paths` |
+
+### Flow validation in /implement
+
+Flow validation runs inside `/implement` before any agent is dispatched, and covers the resolved flow. It hard-stops when any of the following holds:
+
+1. step names are not unique;
+2. statuses — every `status` and `review.status` across all configured steps, including disabled steps — are not unique;
+3. any status equals `needs-revision` or `decomposed`;
+4. any enabled step other than the last enabled step lacks a completion status (`review.status` when present, otherwise `status`);
+5. no step is enabled;
+6. a step declaring `review` also lacks `review.rubric`;
+7. a referenced agent body file does not exist (step `agent` and `review.agent`, resolving `.workbench/workflow/agents/{agent}.body.md`);
+8. a step's declared `instructions` file does not exist.
+
+On failure, `/implement` stops with:
+
+```text
+Workflow validation failed
+- Reason: <one line per failed rule>
+- Remediation: fix the `workflow` section in .workbench/settings.yml, or remove it to use the default flow
+```
+
+Flow validation does not check that a `review.rubric` file exists; the reviewer handles a missing rubric. There is no CLI workflow-validation command. See [Flow validation](/workbench/configuring-it/workflow-steps/#flow-validation) for how to fix each failure.
+
+### Runtime checks and messages
+
+These are the verified runtime checks; schema validation is not among them.
+
+<details>
+<summary>`` No project management tool configured. Add `project_management: <tool>` to `.workbench/settings.yml` ``</summary>
+
+**Cause:** `project_management` is missing.
+
+**What to do:** Add the key with `github-issues` or `linear`; see [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/).
+
+</details>
+
+<details>
+<summary>`Invalid .workbench/settings.yml: expected a YAML mapping`</summary>
+
+**Cause:** The settings file parses to a non-mapping value (for example a list or scalar) when `workbench init` or `workbench setup` reads or writes settings; the command reports an error and exits `1`.
+
+**What to do:** Fix the file to be a YAML mapping; see [CLI commands](/workbench/reference/cli-commands/) and [Installation](/workbench/start-here/installation/).
+
+</details>
+
+<details>
+<summary>Corrupt YAML</summary>
+
+**Cause:** `workbench init` or `workbench setup` settings read/write fails with the YAML parser error (non-interactive prints the message on stderr and exits `1`; the interactive flow shows `--- Error: <error> ---`).
+
+**What to do:** Fix the YAML syntax.
+
+</details>
+
+<details>
+<summary>`Invalid value for --pm. Expected one of: github-issues, linear`</summary>
+
+**Cause:** An invalid `--pm` value (exit `2`, nothing written).
+
+**What to do:** Pass `github-issues` or `linear`; see [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/).
+
+</details>
+
+<details>
+<summary>`Error: No sync.paths found in the source workbench's .workbench/settings.yml. The source workbench may not support syncing yet.`</summary>
+
+**Cause:** `workbench sync` found no or empty `sync.paths` in the fetched source's settings (exit `1`).
+
+**What to do:** Declare `sync.paths` in the source workbench's settings; see [Syncing updates](/workbench/using-it/syncing-updates/).
+
+</details>
+
+<details>
+<summary>`  ⚠  Source path "<path>" does not exist in the fetched source. Skipping.`</summary>
+
+**Cause:** `workbench sync` found a declared path missing from the fetched source (warning; sync continues).
+
+**What to do:** Check the source's `sync.paths` and managed paths; see [Syncing updates](/workbench/using-it/syncing-updates/).
+
+</details>
+
+For anything else, see [Troubleshooting](/workbench/reference/troubleshooting/).
+
+## What is not in settings.yml
+
+- **Source and repositories** — the source repository and branch, GitHub organisation, and code and resource repositories are in `.workbench/config.yaml`. See [Installation](/workbench/start-here/installation/).
+- **Credentials and secrets** — `TYPESAFE_API_KEY` (environment or stored credentials) and the stored `typesafe` credential; GitHub authentication via `gh`; Linear authentication via the harness MCP connection. No tokens or keys belong in `settings.yml`.
+- **Referenced files** — agent bodies (`.workbench/workflow/agents/{agent}.body.md`), rubrics (`.workbench/workflow/rubrics/{rubric}.yml`) and repository-specific instructions files (the path given by `instructions`).
+- **The schema file** — `.workbench/schemas/settings.json` is the separate JSON Schema contract and is a managed sync path.
+- **Control over sync** — local `sync.paths` does not control what `workbench sync` pulls; the source workbench's file does.
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="Workflow steps" description="Configure steps, statuses, conditions and manual reviews." href="/workbench/configuring-it/workflow-steps/" />
+  <LinkCard title="Review gates and rubrics" description="Gate configuration and the review loop." href="/workbench/configuring-it/review-gates-and-rubrics/" />
+  <LinkCard title="Syncing updates" description="What sync overwrites, and what is safe to customise." href="/workbench/using-it/syncing-updates/" />
+  <LinkCard title="CLI commands" description="Reference for the workbench CLI." href="/workbench/reference/cli-commands/" />
+</CardGrid>

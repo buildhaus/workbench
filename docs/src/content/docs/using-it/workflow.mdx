@@ -1,0 +1,243 @@
+---
+title: The workflow
+description: How Workbench moves an issue through its steps, and how progress is tracked so a run can stop at any point and pick up later.
+---
+
+import { CardGrid, LinkCard, TabItem, Tabs } from "@astrojs/starlight/components"
+import Pipeline from "../../../components/Pipeline.astro"
+
+Workbench moves an issue through a sequence of steps, each run by a dedicated agent. Progress is recorded as a status label on the issue, so a run can stop at any point and resume later from where it left off.
+
+<Pipeline />
+
+There are two ways to work:
+
+- **Run it all** with `/implement`, for status-driven resume, gates and reporting.
+- **Take one step at a time** with the stage commands, to inspect or steer the work between steps.
+
+For a walked example, see [Your first issue](/workbench/start-here/first-issue/).
+
+## The default workflow
+
+A new workbench created by `workbench init` starts with a five-step workflow and a review gate on the `execute` step.
+
+| Step | Agent | Status | Produces |
+|---|---|---|---|
+| `ticket` | `ticketer` | `open` | `Ticket:` document |
+| `research` | `researcher` | `researched` | `Research:` document |
+| `plan` | `planner` | `planned` | `Plan:` document |
+| `execute` | `executer`, then `reviewer` | `implemented`, then `reviewed` | `Execution Notes:` and `Review:` documents; code changes |
+| `commit` | `committer` | none | Git commits with the `Delivers` trailer |
+
+Here is what happens in each one:
+
+- **`ticket`** — turns the issue into a structured ticket through questions about the problem, expected behaviour, acceptance criteria and scope.
+- **`research`** — investigates the codebase and context for the ticket, recording findings, relevant files and what still needs investigating.
+- **`plan`** — settles design decisions and writes a phased implementation plan, confirming the approach with you.
+- **`execute`** — implements the plan and records progress and deviations in execution notes, setting `implemented`. A review gate then runs the `reviewer` agent against the `code` rubric; when the review passes, the status becomes `reviewed` and a `Review:` document is logged.
+- **`commit`** — groups the changes into atomic conventional commits after you confirm, with the `Delivers` trailer on the first commit. This step sets no status and produces no project management document.
+
+[Agents](/workbench/using-it/agents/) covers each agent in detail.
+
+:::note[Where is the review step?]
+The review gate is part of `execute`, not a separate step in the default flow. `review` is also accepted as a stop-step alias; see [Stopping at a step](#stopping-at-a-step).
+:::
+
+### Default review settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `max_review_rounds` | `2` | Up to two revisions per run |
+| `log_review_documents` | `true` | Review documents are logged |
+| `judge` | `none` | The optional [Jev judge](/workbench/configuring-it/jev-quality-gate/) is off |
+
+[Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) explains what these control.
+
+## What each step produces
+
+### Project management documents
+
+The project management tool is the source of truth for the workflow. Each step except `commit` records a document on the issue: `Ticket:`, `Research:`, `Plan:`, `Execution Notes:`, and a `Review:` document from the review gate when `log_review_documents` is true (the default).
+
+- Documents are append-only and titled with the issue ID and a subject.
+- Follow-ups add `(part N)` and are complete on their own.
+- On [GitHub Issues](/workbench/configuring-it/github-issues/) they are stored as issue comments; on [Linear](/workbench/configuring-it/linear/) they are stored as documents on the issue.
+
+### The implementation report
+
+Every `/implement` run also creates an `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ` document recording per-step outcomes, questions and answers, artefacts and gates. It is created on every run, including partial runs, and is never overwritten.
+
+### Local convenience copies
+
+Each step also saves a copy under `thoughts/`: `tickets/`, `research/`, `plans/`, `executions/` and `reviews/`. These are convenience copies only: downstream commands read the documents on the issue, not these files. The `Implementation Report:` has no local copy.
+
+### Code changes and commits
+
+`execute` changes code in the working tree. `commit` creates atomic conventional commits after your explicit confirmation, and the first commit carries the issue trailer:
+
+- **GitHub Issues** — `Delivers #42`
+- **Linear** — `Delivers <issue-id>`, for example `Delivers PAP-7018`
+
+`Delivers` is deliberate: it avoids auto-closing keywords, so closing an issue stays a manual step after review. The commit step has no status and no project management document.
+
+## Statuses and resuming
+
+Status labels record how far an issue has progressed, and `/implement` reads them to decide where to start.
+
+### Status labels
+
+The default progression is:
+
+```text
+none → open → researched → planned → implemented → reviewed
+```
+
+- **Setting a status** — a step's `status` is set when the step succeeds. A step with a review gate may also have a `review.status`, set when its review passes.
+- **Two-stage `execute`** — it sets `implemented` after the executer, then `reviewed` after the code review passes.
+- **`commit`** — it has no status, so it does not change the label after the review passes.
+- **Special statuses** — statuses come from the configured workflow. `needs-revision` is a special status valid at any point, and `decomposed` is terminal.
+
+Status is stored as labels on the project management issue, and non-status labels are always preserved:
+
+- [GitHub Issues](/workbench/configuring-it/github-issues/) uses `status:`-prefixed labels (`status:open`, `status:researched` and so on).
+- [Linear](/workbench/configuring-it/linear/) uses the `status-ticket` label group with the same lowercase values.
+
+### How /implement resumes
+
+`/implement` reads the issue's status label, not local files, to decide where to start:
+
+| Current status | What `/implement` does |
+|---|---|
+| none | Starts at the first enabled step |
+| A step's completion status | Continues at the next enabled step, skipping disabled steps and steps whose condition is clearly false |
+| A two-stage step's `status` (for example `implemented`) | Runs that step's review gate |
+| `needs-revision` | Resumes at the step named in the latest `Review:` document |
+| `decomposed` | Stops and lists the sub-issues, directing you to run `/implement` on each individually |
+| No remaining enabled step | Finishes with a Complete report |
+
+Only `/implement` sets status labels; stage commands do not. Disabled steps are skipped, and a disabled step's status still acts as a valid resume point.
+
+### Step conditions
+
+A step can carry an optional natural-language condition that `/implement` evaluates at forward dispatch, before running the step.
+
+- **Conditions fail open.** A step is skipped only when its condition is clearly not satisfied, and an ambiguous condition runs the step.
+- **A skipped step leaves no trace on the issue.** It runs no agent or gate, sets no status and creates no documents; the skip is recorded in the run report.
+- **Conditions do not always apply.** They are not evaluated when resuming from `needs-revision`, and direct stage commands ignore them.
+
+See [Step conditions](/workbench/configuring-it/workflow-steps/#step-conditions) for how to configure them.
+
+### Reviews and needs-revision
+
+The default `execute` review gate runs the `reviewer` agent against the `code` rubric and returns one of three verdicts:
+
+- **`pass`** — the completion status (`reviewed`) is set and the run continues to `commit`.
+- **`revise`** — `/implement` sets `needs-revision`, sends the findings back to the producing agent and reviews again, up to `max_review_rounds` revisions per run (default 2).
+- **`escalate`**, or reaching the revision cap — `/implement` stops and asks you, leaving `needs-revision` in place and reporting a Partial run with a stop reason.
+
+When a run stops this way, address the findings yourself and run `/implement` again. Resuming from `needs-revision` re-runs the review first at the next round, and sends findings back to the producing agent only if that review still requests changes. The revision budget resets on each run, while review round numbering continues from the existing `Review:` documents.
+
+See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) for the full loop.
+
+### Manual review gates
+
+A step can be configured with `manual_review: true` to pause `/implement` for your approval after the step's agent and, when the step has one, its review gate.
+
+- There is no cap on manual rounds, and the step's completion status is held back until you approve.
+- There is no waiting status label while a run waits at a manual gate.
+- Only `/implement` enforces manual review; stage commands ignore it.
+
+See [Manual review](/workbench/configuring-it/workflow-steps/#manual-review) for how to configure it.
+
+## Running everything with /implement
+
+`/implement` resumes from the issue's current status label and runs the remaining enabled steps automatically:
+
+```text
+/implement <issue-id> [stop-step]
+```
+
+<Tabs syncKey="pm">
+<TabItem label="GitHub Issues">
+
+```text
+/implement 54
+/implement 54 plan
+```
+
+Workbench resolves the repository from the current repository, and if it cannot tell which repository holds the issue it asks you for `owner/repo`.
+
+</TabItem>
+<TabItem label="Linear">
+
+Pass the issue identifier on its own:
+
+```text
+/implement PAP-1234
+```
+
+</TabItem>
+</Tabs>
+
+### What the orchestrator does
+
+The orchestrator announces and runs each step in turn. Along the way it:
+
+- answers non-critical, high-confidence questions itself within the configured limit
+- escalates blocking or critical decisions to you one at a time, with concise options and a recommended default
+- records questions and answers in the run report
+- sets status labels, and runs review gates and manual gates when configured
+- writes the `Implementation Report:`
+- stops on a blocker, failure or escalated review
+
+The final summary reports Complete or Partial with a stop reason. If a run stops unexpectedly, see [Troubleshooting](/workbench/reference/troubleshooting/).
+
+### Stopping at a step
+
+The optional second argument is the name of an enabled step or the alias `review`. With the default flow:
+
+| Command | Stops after |
+|---|---|
+| `/implement 54 plan` | `planned` |
+| `/implement 54 execute` | `implemented` (before review) |
+| `/implement 54 review` | `reviewed` |
+
+The argument is case-insensitive, normalised to lowercase and validated before any agent runs, and it must not be earlier than the issue's current progression. See [Slash commands](/workbench/using-it/slash-commands/#implement) for the full reference.
+
+:::tip[Need to go backwards?]
+To roll an issue back to an earlier state, use `/revert`; it is user-invoked and never run by `/implement`. See [Reverting an issue](/workbench/using-it/reverting-an-issue/).
+:::
+
+## Running one step at a time
+
+The stage commands each spawn the matching agent for one step and produce the same project management documents and local copies. They are `/ticket`, `/research`, `/plan`, `/execute`, `/review` and `/commit`, and `/document` when configured.
+
+In the manual flow, `/review` is run separately after `/execute`:
+
+```text
+/ticket 54
+/research 54
+/plan 54
+/execute 54
+/review 54
+/commit 54
+```
+
+Each takes an issue ID and is best run in a fresh session. See [Slash commands](/workbench/using-it/slash-commands/) for argument details and examples.
+
+:::caution[Stage commands do not move the status label]
+Stage commands do not change the issue's status label, do not evaluate step conditions and ignore `manual_review`; only `/implement` drives statuses and resume. A later `/implement` therefore starts from the issue's current status label rather than from the steps you ran manually.
+:::
+
+## Making the workflow your own
+
+Steps, agents, statuses, review gates, manual gates and step conditions are all configurable in `.workbench/settings.yml`; the default flow is a starting point.
+
+As an example of a configurable extra step, the Workbench repository itself adds a `document` step that runs the `documenter` agent with a `docs` review gate. New workbenches created by `workbench init` do not include it.
+
+<CardGrid>
+  <LinkCard title="Workflow steps" description="Configure steps, statuses, conditions and manual reviews." href="/workbench/configuring-it/workflow-steps/" />
+  <LinkCard title="Review gates and rubrics" description="Decide what gets reviewed, and against what." href="/workbench/configuring-it/review-gates-and-rubrics/" />
+  <LinkCard title="Agents" description="Meet the agent behind each step." href="/workbench/using-it/agents/" />
+  <LinkCard title="settings.yml" description="Look up any setting, its type and its default." href="/workbench/reference/settings-yml/" />
+</CardGrid>
