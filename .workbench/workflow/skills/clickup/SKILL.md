@@ -1,0 +1,270 @@
+---
+name: clickup
+description: ClickUp project management integration. Provides tool mappings, status protocols, document operations, and workflow patterns for ClickUp. Load this skill when the configured project management tool is 'clickup'.
+---
+
+# ClickUp Project Management Skill
+
+All project management operations use ClickUp MCP tools. This skill maps generic operations to ClickUp-specific tool calls and defines protocol patterns for common workflows.
+
+## Critical Rules
+
+1. **The PM tool is the sole source of truth.** The task description, its comments, attached or linked documents and document pages on ClickUp are the inputs. Do not read local `thoughts/` files as inputs — they are convenience copies only.
+2. **Never update an existing document page.** Revisions always add a new page. The only exception is `/revert`, which may archive pages (see [Deleting Documents](#deleting-documents)).
+3. **Preserve non-status tags** when updating task status. Never remove tags outside the `status:` prefix group.
+4. **Content is literal Markdown.** When creating task descriptions, comments, document pages or markers, use literal newlines and special characters — do not escape them.
+
+## Tool Mapping
+
+| Generic Operation | ClickUp MCP Tool |
+|---|---|
+| Retrieve an issue | `clickup_get_task({ task_id })` plus `clickup_get_task_comments({ task_id })` (paged) and the attached/linked document references found in marker comments |
+| Retrieve an issue with relations | `clickup_get_task({ task_id, include: ["subtasks"] })` — the response lists the task's sub-tasks; use the parent field/relations for the parent |
+| Update an issue | `clickup_update_task({ task_id, ...fields })` |
+| Overwrite issue description | `clickup_update_task({ task_id, description: "{content}" })` with the full new description |
+| Update task tags | `clickup_add_tag_to_task({ task_id, tag_name })`, `clickup_remove_tag_from_task({ task_id, tag_name })` |
+| Create a comment | `clickup_create_comment({ entity_id: "{task_id}", comment_text: "{content}" })` — use this tool, not the legacy `clickup_create_task_comment` alias |
+| List task comments | `clickup_get_task_comments({ task_id })` (paged) |
+| List documents for an issue | Read the task comments and find the visible `workbench:doc:{document_id}` markers; `clickup_search` is a fallback only |
+| Retrieve a document | `clickup_list_document_pages({ document_id })` then `clickup_get_document_pages({ document_id, page_ids: [...], content_format: "text/md" })` |
+| Create a document | `clickup_create_document({ name, parent: { id: "{list_id}", type: "6" }, create_page: false })` in the task's list |
+| Attach a document to a task | `clickup_execute_operator` operator `doc.update` with `parent: { id: "{built-in task ID}", type: 1 }` |
+| Record a document on a task | `clickup_create_comment({ entity_id: "{task_id}", comment_text })` with a link and the visible marker `workbench:doc:{document_id}` |
+| Add a document page | `clickup_create_document_page({ document_id, name, content })` |
+| List document pages | `clickup_list_document_pages({ document_id })` |
+| Delete a document/page (`/revert`) | `clickup_execute_operator` operator `page.archive` with `archived: true` (see [Deleting Documents](#deleting-documents)) |
+| Create a sub-task | `clickup_create_task({ name, list_id, parent: "{parent_task_id}" })` |
+| List sub-tasks | `clickup_get_task({ task_id, include: ["subtasks"] })` — the response includes `subtasks`; do not use `clickup_filter_tasks` as a primary path |
+| Create a space tag | `clickup_create_space_tag({ space_id, name })` |
+| Search | `clickup_search` only as a fallback for document discovery |
+
+**Workspace selection**: Every ClickUp tool accepts an optional `workspace_id`. When the user belongs to more than one workspace, pass the user's workspace ID on calls; if the server lists workspace choices, ask the user and reuse the chosen workspace ID for the rest of the task.
+
+**Operators and schemas**: Use `clickup_get_operators` to confirm the allowed `clickup_execute_operator` operators (`doc.update`, `page.archive`) and `clickup_get_schema` to confirm exact input shapes for any tool or operator whose arguments are not shown here.
+
+## Task ID Resolution
+
+Apply this single rule to every ClickUp task lookup — get, update, comment, tag, sub-task and document attach:
+
+1. Try the task ID exactly as supplied.
+2. If the tool returns a not-found-type failure, retry once with the alternate casing: uppercase the ID if it contains lowercase letters, or lowercase it if it contains uppercase letters.
+3. If both attempts fail, stop with an actionable not-found error naming the task ID and both forms tried.
+
+Custom task IDs (for example `WB-1`) are uppercase-safe and fail in lowercase; built-in ClickUp IDs are lowercase and fail when uppercased. Some command wrappers normalise issue IDs to uppercase while others pass them unchanged — this skill absorbs the casing retry, and generic command wrappers and branch-name parsing stay unchanged.
+
+## Retrieving Issue Content
+
+A "retrieve issue" operation returns the task description, its comments, and references to attached or linked documents.
+
+- **Task fields used**: `name` (title), `description`, `tags`, `id` (built-in task ID), `custom_id`, `list.id`, `space.id` and the task URL. Take the `list.id`, `space.id` and built-in `id` from the `clickup_get_task` response rather than assuming a form from the supplied identifier.
+- **Comments**: read with `clickup_get_task_comments`, paged. Cap reading at 100 comments for the retrieve-issue operation and note when the cap is hit so large tasks cannot flood context. When only locating a `workbench:doc:` marker, stop reading as soon as the needed markers are found.
+- **Document references**: `workbench:doc:{document_id}` markers in comments identify Workbench documents; human comments may also link other ClickUp documents.
+- **Document pages**: list pages with `clickup_list_document_pages` first, then fetch only the needed page IDs with `clickup_get_document_pages` using `content_format: "text/md"`. Pick the latest page per `(type, part)` prefix. Do not load every page into context.
+- Original requirement context may live in the task description, its comments, attached or linked documents, or document pages.
+
+## Status Management
+
+### Status Values
+
+The status lifecycle follows this order:
+
+```
+status:open → status:researched → status:planned → status:implemented → status:reviewed
+status:decomposed (terminal — epic has been split; workflow does not continue on this issue)
+status:needs-revision (set by the orchestrator when a review requests changes; valid at any point in the flow)
+```
+
+These are the default workflow statuses. Status is tracked with tags named `status:{value}`. The allowed set is computed dynamically from the resolved `workflow`: the flow's statuses plus `needs-revision` and `decomposed`. Do not hard-code the default list; the guard and preservation protocols validate against the resolved set.
+
+ClickUp stores tag names in lowercase, so compare tag and status names case-insensitively (`status:planned` and `Status:Planned` are the same tag; `Epic` is stored as `epic`). Create tags with lowercase names.
+
+Never read or modify ClickUp's native status field, native priority, or time estimate. Do not use `priority:*` or `estimate:*` tags.
+
+### Status Guard
+
+Before performing a workflow operation, verify the task has the expected status:
+
+1. Retrieve the task: `clickup_get_task` (resolve the task ID first).
+2. Inspect the task `tags[]` for tag names matching `/^status:/i` — extract the portion after `status:` and compare case-insensitively.
+3. Validate:
+   - Zero `status:` tags (`none`) → valid start state
+   - Exactly one allowed value (from the resolved workflow's statuses plus `needs-revision` and `decomposed`) → valid
+   - Multiple `status:` tags → **invalid — hard stop**
+   - A `status:` value outside the allowed set → **invalid — hard stop**
+4. On validation failure, stop immediately with:
+
+```text
+Status-ticket validation failed
+- Found: <values from status: tags>
+- Allowed: <the resolved workflow's statuses plus needs-revision and decomposed>
+- Reason: multiple values | invalid value
+- Remediation: keep exactly one status: tag with an allowed value, or remove all status: tags to reset to start state
+```
+
+With the default flow the Allowed line is `open, researched, planned, implemented, reviewed, needs-revision, decomposed`.
+
+5. If the `status:` tag value does not match the expected value (but is valid), surface a warning:
+   > "The `status:` tag is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?"
+6. Wait for explicit confirmation before continuing if the status is valid-but-not-expected.
+7. **Explicitly ignore** ClickUp's native status field (and native priority/time estimate) — the status guard inspects only `status:` tags.
+
+**Exception for `/revert`**: the valid-but-unexpected status warning (step 5) is satisfied for `/revert` by the explicit revert plan and confirmation. The guard must not block an intentional backward revert.
+
+### Tag Preservation Protocol
+
+When updating the task status:
+
+1. Resolve the task and fetch its tags with `clickup_get_task`.
+2. Validate current `status:` state using the same Status Guard model:
+   - `none` is valid
+   - one allowed value is valid
+   - multiple values or invalid values must stop immediately
+3. On malformed pre-state, fail immediately and do not modify any tag:
+
+```text
+Status-ticket validation failed
+- Found: <values from status: tags>
+- Allowed: <the resolved workflow's statuses plus needs-revision and decomposed>
+- Reason: multiple values | invalid value
+- Remediation: keep exactly one status: tag with an allowed value, or remove all status: tags to reset to start state
+```
+
+4. Confirm the new status is allowed by the resolved workflow.
+5. **Assign first**: `clickup_add_tag_to_task({ task_id, tag_name: "status:{new_status}" })`.
+6. If and only if the error is `The tag "…" does not exist in the space.`, create the tag in the task's space with `clickup_create_space_tag({ space_id: "{space.id}", name: "status:{new_status}" })` and assign it once more with `clickup_add_tag_to_task`. Stop on any other error.
+7. **Only after assignment succeeds**, remove the old status tag(s) with `clickup_remove_tag_from_task({ task_id, tag_name: "{old_tag_name}" })`, using each old tag's exact stored name. Preserve every non-status tag.
+
+Assigning before removing is deliberate: if a run stops between the two calls, two status tags remain and the status guard stops the next run; removing first could leave none, which looks like a valid start state. Tags belong to a space, so each status tag is created once per space on demand.
+
+**Example**: Task has tags `["status:researched", "Improvement"]`. Setting status to `"planned"`:
+- Validate `status:researched` is allowed
+- Add `status:planned` with `clickup_add_tag_to_task`
+- If it is missing in the space, create `status:planned` in the task's space and add it again
+- After assignment succeeds, remove `status:researched` with `clickup_remove_tag_from_task`
+- Keep `"Improvement"` untouched
+
+### Removing Status (original state)
+
+To remove the status entirely (returning the task to the original state before any workflow step):
+
+1. Retrieve the task and validate the current `status:` state with the same Status Guard model (malformed pre-state stops with the status-validation error and modifies nothing).
+2. Remove every tag whose name matches `/^status:/i` with `clickup_remove_tag_from_task({ task_id, tag_name })` using its exact stored name.
+3. Add no status tag and skip `clickup_create_space_tag` (nothing is applied). Preserve every non-status tag.
+
+### Epic Tag And Decomposed Status
+
+`Epic` is a **type tag** stored lowercase (`epic`), NOT a `status:` tag. It is a permanent marker of the task's nature as an epic — status transitions never remove it. Do not add it to any status removal list.
+
+`status:decomposed` is a **status tag** — it is the terminal state of a decomposed epic. Once a task reaches `status:decomposed`, no further workflow steps apply.
+
+**Ensuring tags exist**: Before applying `status:decomposed` or `epic`, ensure the tag exists in the task's space with `clickup_create_space_tag({ space_id: "{space.id}", name })`. `clickup_create_space_tag` is a no-op when the tag already exists.
+
+**Sub-task creation pattern**: When creating sub-tasks during decomposition, sub-tasks start with **no** `status:` tag — the user begins the workflow on each individually.
+
+## Document Operations
+
+### Document Marker Format
+
+Documents are discovered through a comment on the task containing a visible marker:
+
+```
+workbench:doc:{document_id}
+```
+
+The document ID must appear in the visible comment text because comment reads drop link URLs and `clickup_get_task` does not show attached documents. The marker comment is the primary discovery mechanism.
+
+### Creating Documents
+
+One document per task, named `Workbench: {task_id} - {task title}`.
+
+1. Create the document in the task's list:
+   `clickup_create_document({ name: "Workbench: {task_id} - {task title}", parent: { id: "{list_id}", type: "6" }, create_page: false })`
+   Use the task's `list.id` from `clickup_get_task`.
+2. Attach it to the task with `clickup_execute_operator`:
+   operator `doc.update`, `parent: { id: "{built-in task ID}", type: 1 }`.
+   Use the task's built-in `id` from `clickup_get_task`, not its custom ID.
+3. Record it on the task with `clickup_create_comment({ entity_id: "{task_id}", comment_text })` containing a link to the document and the visible marker `workbench:doc:{document_id}`.
+
+### Page Names
+
+One page per step output using the existing prefixes:
+
+| Type | Page name |
+|---|---|
+| Ticket | `Ticket: {task_id} - {subject}` |
+| Research | `Research: {task_id} - {topic}` |
+| Plan | `Plan: {task_id} - {topic}` |
+| Execution Notes | `Execution Notes: {task_id} - {topic}` |
+| Implementation Report | `Implementation Report: {task_id} - {topic}` |
+| Review | `Review: {task_id} - {topic}` |
+| Original PRD | `Original PRD: {task_id}` |
+
+Follow-ups and multi-part outputs use `(part N)` (for example `Research: {task_id} - {topic} (part 2)`); review rounds use `(round N)` or `(manual round N)` where the existing convention uses it. Later steps find outputs by these prefixes. Never edit an earlier page — add a new page.
+
+### Adding Pages and Failures
+
+- Add a page with `clickup_create_document_page({ document_id, name, content })`. Content is literal Markdown; tables, code blocks and checkboxes read back intact.
+- On a 502, the page may not have been saved: call `clickup_list_document_pages({ document_id })` before retrying so a partial save does not create a duplicate.
+- Do not use `clickup_update_document_page`; pages are append-only.
+
+### Fetching Documents
+
+1. Read the task comments (`clickup_get_task_comments`, paged) and find comments containing `workbench:doc:{document_id}`. Stop early once the needed markers are found.
+2. Duplicate markers: if a task has two marker comments with different document IDs, write new pages to the oldest document and read existing pages from both.
+3. `clickup_search` is a laggy fallback only when the marker cannot be found in comments; match search results on the task ID in the result.
+4. For each document, list pages with `clickup_list_document_pages({ document_id })`, then read only the needed page IDs with `clickup_get_document_pages({ document_id, page_ids: [...], content_format: "text/md" })` — the latest page per `(type, part)` prefix. Never dump every page into one context.
+
+### Deleting Documents
+
+Deletion is the explicit `/revert` exception to the append-only rule. The MCP has no page delete, so deletion means **archiving the page** with `clickup_execute_operator` using operator `page.archive` and `archived: true` (confirm the operator's identifier shape with `clickup_get_schema` if needed). The unit of deletion is the page, not the task document container.
+
+1. List the document's pages with `clickup_list_document_pages({ document_id })`.
+2. Select only workbench output pages whose names match the reverted prefixes (including `(part N)` and `(round N)` variants). Never archive:
+   - `Original PRD:` pages;
+   - human content;
+   - dependency markers or human comments.
+3. Archive each selected page. Archived pages leave `clickup_list_document_pages`, can be restored in ClickUp, and can still be read by ID.
+4. Treat a page absent from `clickup_list_document_pages` as already archived and continue.
+
+## Sub-tasks and Decomposition Protocol
+
+- **Create a sub-task**: `clickup_create_task({ name, list_id, parent: "{parent_task_id}" })`, passing the original task's ID as `parent`. Sub-tasks start with no `status:` tag; the user runs the workflow on each individually.
+- **List sub-tasks**: use `clickup_get_task({ task_id, include: ["subtasks"] })`; the response contains a `subtasks` array.
+- **Decomposition**:
+  1. Preserve the original task description as an `Original PRD: {task_id}` page before overwriting it; never archive that page.
+  2. Overwrite the task description with the epic template using `clickup_update_task({ task_id, description })`.
+  3. Ensure the `epic` and `status:decomposed` tags exist in the task's space with `clickup_create_space_tag`, then apply them with `clickup_add_tag_to_task`. `Epic` is a type tag and is never removed by status transitions.
+  4. Create the sub-tasks with `parent` set to the original task ID, list them, and terminate. `status:decomposed` is terminal — no further workflow steps apply.
+
+## Dependencies — Not Supported
+
+Dependency/blocking relations are not supported in this version of the ClickUp skill. The Tool Mapping has no dependency operation. When a dependency operation is requested, stop before making any change and report that dependency/blocking relations are not supported for ClickUp. Do not fake dependency markers, silently omit the operation, or invent tools.
+
+## Issue References
+
+### Task URL
+
+Format: `https://app.clickup.com/t/{task_id}` — used for both custom and built-in task IDs. Use this format when referencing tasks in documents or plans.
+
+### Commit Trailer
+
+Format: `Delivers #{task_id}`
+
+Example:
+
+```
+Delivers #WB-1
+```
+
+ClickUp's GitHub integration links commits that mention the task ID in this form once the space is connected to the repository. Include this trailer on the first commit only when an issue ID is associated with the changes.
+
+### Task ID in Branch Names
+
+No ClickUp-specific branch parsing is performed; generic command wrappers and branch-name handling stay unchanged. The casing differences introduced by command wrappers are absorbed by [Task ID Resolution](#task-id-resolution).
+
+## Startup and Errors
+
+- **Startup**: no command checks; operations rely on the ClickUp MCP connection being authenticated. Authentication and workspace selection are handled by the harness MCP setup.
+- **Workspace**: pass `workspace_id` when the user belongs to multiple workspaces; ask the user when the server lists workspace choices and reuse the chosen workspace ID.
+- **Missing tools are blockers**: if a required ClickUp tool — particularly `clickup_execute_operator` for document attachment and page archiving — is missing in a harness, report a blocker naming the missing tool and stop. Do not invent alternative paths.
+- **Errors**: surface ClickUp MCP error messages actionably; never fail silently.

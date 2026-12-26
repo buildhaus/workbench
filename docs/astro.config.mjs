@@ -44,6 +44,7 @@ export default defineConfig({
             { label: "Jev quality gate", slug: "configuring-it/jev-quality-gate" },
             { label: "GitHub Issues", slug: "configuring-it/github-issues" },
             { label: "Linear", slug: "configuring-it/linear" },
+            { label: "ClickUp", slug: "configuring-it/clickup" },
           ],
         },
         {

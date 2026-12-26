@@ -1,0 +1,357 @@
+---
+title: ClickUp
+description: Use ClickUp as the home for your workflow. Connect it, see how Workbench uses tasks, tags and documents, and fix common problems.
+---
+
+import { CardGrid, LinkCard, Steps, TabItem, Tabs } from "@astrojs/starlight/components"
+
+ClickUp is one of the `project_management` backends. Workbench drives your tasks, tags and documents through ClickUp MCP tools connected through your harness.
+
+The ClickUp task is the source of truth: its description, comments, attached or linked documents and document pages hold the workflow artefacts, and status is tracked with `status:` tags. ClickUp task IDs — custom IDs such as `WB-123` or built-in IDs — are passed on their own; no repository is needed.
+
+Using another backend? See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), or [how the backends differ](#differences-from-github-issues-and-linear).
+
+## Setup and authentication
+
+### Setup checklist
+
+<Steps>
+
+1. Make sure the workbench is installed and the GitHub CLI is authenticated (`gh auth login`). See [Installation](/start-here/installation/).
+
+2. Confirm your ClickUp workspace and the tasks you will work on. Custom task IDs (for example `WB-123`) are recommended; built-in ClickUp IDs are also supported.
+
+3. Set `project_management: clickup` in `.workbench/settings.yml`.
+
+4. In your harness, connect and authenticate the `clickup` MCP server.
+
+5. Run `/ticket <task-id>` or `/implement <task-id>`, for example `/implement WB-123`.
+
+</Steps>
+
+The sections below explain each part.
+
+### Choosing the backend
+
+The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, one of `github-issues`, `linear` or `clickup`. `github-issues` is the default that `workbench init` writes, so `clickup` is an explicit choice.
+
+```yaml
+project_management: clickup
+```
+
+You can set it in any of these ways:
+
+- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen, where `clickup` is described as "ClickUp tasks". Non-interactively, pass `--pm <github-issues|linear|clickup>`, which defaults to `github-issues`.
+- **`workbench setup --pm <github-issues|linear|clickup>`** — sets the default choice in the setup menu.
+- **Hand editing** — editing `.workbench/settings.yml` directly remains valid.
+
+:::note
+`workbench init` writes `project_management` when it also sets up repositories. Without repositories it finishes initialisation and prints the command to run `workbench setup`.
+:::
+
+An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup` (exit code 2) and writes nothing.
+
+### ClickUp MCP server and authentication
+
+All ClickUp project management operations use ClickUp MCP tools. The `clickup` MCP server is preconfigured at `https://mcp.clickup.com/mcp`, so you only need to sign in. Authentication is an OAuth sign-in to ClickUp through your harness's MCP client:
+
+<Tabs>
+<TabItem label="OpenCode">
+
+Open `/mcps`, select the `clickup` server and sign in, or run:
+
+```bash
+opencode mcp auth clickup
+```
+
+The server is configured under `mcp.servers` in `.opencode/opencode.json`. See [OpenCode MCP servers](https://opencode.ai/docs/mcp-servers/).
+
+</TabItem>
+<TabItem label="Claude Code">
+
+Approve the `linear` and `clickup` servers from `.mcp.json` when prompted, or run `/mcp` and select the `clickup` server to sign in.
+
+The servers are configured under `mcpServers` in `.mcp.json` at the workbench root. See [Claude Code MCP](https://code.claude.com/docs/en/mcp).
+
+</TabItem>
+</Tabs>
+
+ClickUp's own setup details are in [Connect an AI assistant to ClickUp's MCP server](https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server).
+
+:::caution[Never paste a ClickUp token into settings]
+There is no ClickUp API key, token or environment variable to put in `.workbench/settings.yml`: authentication stays with the MCP connection in your harness, and `workbench auth` has no ClickUp service.
+:::
+
+**Multiple workspaces** — every ClickUp tool accepts an optional `workspace_id`. When you belong to more than one workspace, pass your workspace ID on calls; if the server lists workspace choices, answer the prompt and Workbench reuses your choice.
+
+**Operators** — attaching a document to a task and archiving pages use the `clickup_execute_operator` tool. If that tool is missing in your harness, Workbench reports a blocker rather than falling back to another path.
+
+The ClickUp skill has no startup checks. It relies on the `clickup` MCP connection being available.
+
+### GitHub CLI prerequisite
+
+You still need the [GitHub CLI](https://cli.github.com) (`gh`), even with ClickUp, because the workbench repository itself is hosted on GitHub. This is separate from the ClickUp MCP authentication agents use at runtime.
+
+- `workbench init` uses `gh` for organisation and repository discovery and remote repository creation.
+- `workbench setup` runs `gh auth status` and fails with the message below, even when `project_management: clickup`.
+
+```text
+gh CLI is not authenticated. Run `gh auth login` first.
+```
+
+Install and authenticate `gh` with `gh auth login` as in [Installation](/start-here/installation/).
+
+### Synced configuration and skill
+
+The ClickUp integration is the skill at `.workbench/workflow/skills/clickup/SKILL.md`, linked into `.opencode` at `.opencode/skill/clickup` (the same file). Both harness configurations ship with the workbench: `.opencode/opencode.json` and the root `.mcp.json`.
+
+`.workbench/workflow`, `.opencode`, `.claude` and `.mcp.json` are synced paths, so customisations to the skill and to the ClickUp MCP entries in `.opencode/opencode.json` and `.mcp.json` are overwritten by `workbench sync`. See [Syncing updates](/using-it/syncing-updates/).
+
+## How tasks, tags and documents are used
+
+The ClickUp task is the sole source of truth for the workflow: its description, comments, attached or linked documents and document pages are the inputs agents read.
+
+- **Local files** under `thoughts/` are convenience copies only; agents do not read them as inputs.
+- **Documents** are append-only and never edited in place. Workbench uses the latest document of each type (or the latest part).
+- **Task IDs** — both custom IDs such as `WB-123` and built-in ClickUp IDs are supported. Custom IDs are uppercase-safe while built-in IDs are lowercase; Workbench retries a task lookup with the alternate casing before failing it as not found. Some harness command wrappers normalise issue IDs to uppercase, so the skill absorbs the casing difference; branch-name handling stays unchanged.
+
+### Documents on the task
+
+Workbench uses one ClickUp document per task, named `Workbench: {task_id} - {task title}`, attached to the task. Each step output is a separate page in that document, named with the same titles agents use elsewhere:
+
+| Prefix | Comes from |
+|---|---|
+| `Ticket:` | ticket |
+| `Research:` | research |
+| `Plan:` | plan |
+| `Execution Notes:` | execute |
+| `Review:` | the review gate |
+| `Implementation Report:` | every `/implement` run |
+| `Original PRD:` | decomposition of an epic |
+
+- **Follow-ups** — a follow-up page is a new page titled with `(part N)` and is complete on its own; an existing page is never updated.
+- **Literal Markdown** — page content is literal Markdown with literal newlines and special characters, not escaped sequences. Tables, code blocks and checkboxes read back intact.
+- **Finding documents** — `clickup_get_task` does not show attached documents and reading comments drops link URLs, so Workbench records a comment on the task containing a visible `workbench:doc:{document_id}` marker. Agents find the document from that marker. If a task has two markers, new pages go to the oldest document and existing pages are read from both.
+- **Page creation failures** — a 502 on page creation may leave the page unsaved; Workbench lists the document's pages before retrying to avoid duplicates.
+- **Append-only contract** — never edit or reuse an existing page; add a new page through the workflow.
+
+:::note[`/revert` archives pages]
+ClickUp MCP has no page delete, so document deletion means archiving the page (`page.archive` with `archived: true`). Archived pages leave the page list, can be restored in ClickUp, and can still be read by ID. `/revert` never archives `Original PRD:` pages or human content. See [Reverting an issue](/using-it/reverting-an-issue/).
+:::
+
+### Status tags and the status guard
+
+Status is tracked with `status:` tags on the task, not ClickUp's native status field. Tags are stored in lowercase and compared case-insensitively. The default lifecycle is:
+
+```text
+status:open → status:researched → status:planned → status:implemented → status:reviewed
+```
+
+- **`status:needs-revision`** is set by the orchestrator when a review requests changes and is valid at any point in the flow.
+- **`status:decomposed`** is the terminal state for a decomposed epic; no further workflow steps apply.
+- **Your own statuses** — a configured workflow extends the allowed status set with its own statuses. See [Workflow steps](/configuring-it/workflow-steps/).
+
+:::note[Status tags must exist in the task's space]
+Tags belong to a space. Before setting a status, Workbench assigns the new tag and, only if ClickUp reports `The tag "…" does not exist in the space.`, creates it in the task's space with `clickup_create_space_tag` and assigns it again. Custom workflow statuses and `status:needs-revision` may not exist yet.
+:::
+
+ClickUp's native status field, native priority and time estimate are never read or modified, and Workbench does not use `priority:*` or `estimate:*` tags.
+
+#### What the guard checks
+
+The status guard runs before workflow operations and before tag updates. Workbench inspects the task's tags for names starting with `status:`. No `status:` tag is a valid start state; exactly one allowed value is valid. Multiple `status:` tags or a value outside the allowed set is invalid and a hard stop:
+
+```text
+Status-ticket validation failed
+- Found: <values from status: tags>
+- Allowed: open, researched, planned, implemented, reviewed, needs-revision, decomposed
+- Reason: multiple values | invalid value
+- Remediation: keep exactly one status: tag with an allowed value, or remove all status: tags to reset to start state
+```
+
+The `Allowed:` line lists the workflow's allowed statuses; the default set is shown above.
+
+A valid status that is not the one the operation expects produces a warning and waits for explicit confirmation:
+
+```text
+The `status:` tag is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?
+```
+
+#### How a status update treats other tags
+
+Updating status works in this order:
+
+1. Validate the new status is allowed by the resolved workflow.
+2. Assign the new tag with `clickup_add_tag_to_task`.
+3. Only if ClickUp reports `The tag "…" does not exist in the space.`, create the tag in the task's space and assign it again. Stop on any other error.
+4. Only after assignment succeeds, remove the old status tag(s) with `clickup_remove_tag_from_task`.
+
+Assigning before removing is deliberate: an interrupted update leaves two status tags, which the status guard stops, rather than none, which would look like a valid start state. All non-status tags are preserved. For example, setting a task tagged `status:researched` and `Improvement` to `planned` leaves `status:planned` and `Improvement`.
+
+#### Resetting a task by hand
+
+To reset a task to the start state, keep exactly one allowed `status:` tag or remove all `status:` tags, as the remediation line describes, while preserving all non-status tags.
+
+### Epic tag and decomposed status
+
+`Epic` is a type tag, stored lowercase as `epic`, not a `status:` tag. It is a permanent marker of the task's nature as an epic and is never removed by status transitions. `status:decomposed` is a `status:` tag and the terminal state for a decomposed epic.
+
+Before applying `epic` or `status:decomposed`, Workbench ensures the tag exists in the task's space with `clickup_create_space_tag` (a no-op when it already exists).
+
+Sub-tasks created for a decomposed epic never carry a `status:` tag: they start with no workflow status and you begin the workflow on each individually via `/implement`.
+
+### Sub-tasks
+
+- **Create a sub-task** — `clickup_create_task` with the original task's ID as `parent`.
+- **List sub-tasks** — `clickup_get_task` with `include: ["subtasks"]`; the response contains the sub-tasks array.
+- **Decomposition** — an epic's original description is preserved as an `Original PRD:` page before the task description is replaced with the epic template; the `epic` and `status:decomposed` tags are applied; sub-tasks are created and listed; the decomposed task's workflow stops at `status:decomposed`.
+
+### Dependencies are not supported
+
+Dependency and blocking relations are not supported for ClickUp in this version. When a dependency operation is requested, Workbench stops before making any change and reports that dependencies are not supported; it does not create fake markers or fall back to another tool.
+
+### Issue references
+
+| Reference | Format |
+|---|---|
+| Task URL, in documents and plans | `https://app.clickup.com/t/{task_id}` |
+| Trailer on the first commit | `Delivers #{task_id}`, for example `Delivers #WB-1` |
+| Task ID in a branch name | Passed through as given; the ClickUp skill retries the alternate casing when needed |
+
+ClickUp's GitHub integration links commits that mention the task ID in `Delivers #{task_id}` form once the space is connected to the repository. The trailer is included on the first commit only when an issue ID is associated with the changes.
+
+## Differences from GitHub Issues and Linear
+
+| | GitHub Issues | Linear | ClickUp |
+|---|---|---|---|
+| **Default backend** | Yes | No | No |
+| **Authentication** | The `gh` CLI and `gh auth status`, including the skill's startup checks | The preconfigured Linear MCP server with OAuth sign-in in your harness | The preconfigured ClickUp MCP server with OAuth sign-in in your harness; `workspace_id` when you belong to multiple workspaces |
+| **Issue IDs** | Numeric (`54`), unique within a repository, so `owner/repo` is needed | `{PREFIX}-{NUMBER}` (`PAP-1234`), unique across the workspace | Custom (`WB-123`, uppercase-safe) or built-in (lowercase), passed on their own, with a casing retry |
+| **Documents** | Append-only issue comments with `<!-- workbench:document:{Type} -->` markers and headings `### {Prefix}: {issue_id} - {topic}` | Native documents on the issue with the six prefixes and no markers | One document per task with one page per output, the six prefixes plus `Original PRD:`, and a visible `workbench:doc:{document_id}` marker comment |
+| **Long documents** | `part=N/M` splitting | No splitting | `(part N)` pages |
+| **`Original PRD:`** | Supported | Not used | Supported (page in the task document) |
+| **`/revert`** | Can delete documents | Stops before any change, because document deletion is not supported | Archives pages (`page.archive` with `archived: true`) |
+| **Status labels** | `status:`-prefixed labels with standard colours | The `status-ticket` label group with lowercase values | `status:` tags, stored lowercase, assigned before removal, created in the space on demand, with the native ClickUp status untouched |
+| **Dependencies** | Paired comment markers with cycle detection | Native `blockedBy` relations | Not supported |
+| **Sub-tasks** | The GitHub sub-issues API | `parentId`/children | `parent` task ID on `clickup_create_task` |
+| **Commit trailer** | `Delivers #54` | `Delivers PAP-1234` | `Delivers #WB-1` |
+| **Branch names** | `feature/{number}-{slug}` | ID extracted from `{PREFIX}-{NUMBER}` and uppercased | No ClickUp-specific parsing; the skill retries task ID casing |
+
+## Common problems
+
+### Connection and settings
+
+<details>
+<summary>The ClickUp MCP server is not connected or not authenticated</summary>
+
+**Cause:** Agents cannot read or update the task.
+
+**What to do:** Connect and authenticate the `clickup` MCP server in your harness and sign in again; see [Connect an AI assistant to ClickUp's MCP server](https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server).
+
+</details>
+
+<details>
+<summary>A ClickUp tool is missing, for example `clickup_execute_operator`</summary>
+
+**Cause:** The harness did not load the full ClickUp tool set, so document attachment or page archiving cannot run.
+
+**What to do:** Check the `clickup` MCP connection and tool list in your harness, confirm your ClickUp workspace permissions, and reconnect. Workbench reports a blocker instead of using an alternative path.
+
+</details>
+
+<details>
+<summary>``gh CLI is not authenticated. Run `gh auth login` first.`` when running `workbench setup` with ClickUp</summary>
+
+**Cause:** `workbench setup` requires `gh` authentication even when `project_management: clickup`, because the workbench repository is on GitHub.
+
+**What to do:** Run `gh auth login` and retry. See [Installation](/start-here/installation/).
+
+</details>
+
+<details>
+<summary>`` No project management tool configured. Add `project_management: <tool>` to `.workbench/settings.yml` ``</summary>
+
+**Cause:** `.workbench/settings.yml` is missing `project_management`.
+
+**What to do:** Add `project_management: clickup`. See [`settings.yml`](/reference/settings-yml/).
+
+</details>
+
+### Status and tags
+
+<details>
+<summary>`Status-ticket validation failed` with `Found: ...` and `Reason: multiple values | invalid value`</summary>
+
+**Cause:** The task has multiple `status:` tags or a value outside the allowed set.
+
+**What to do:** Keep exactly one allowed `status:` tag, or remove all `status:` tags to reset the start state. See [Workflow steps](/configuring-it/workflow-steps/) and [The workflow](/using-it/workflow/).
+
+</details>
+
+<details>
+<summary>``The `status:` tag is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?``</summary>
+
+**Cause:** The task is not at the expected status for the operation.
+
+**What to do:** Confirm whether to proceed, or set the status to the expected value. See [The workflow](/using-it/workflow/).
+
+</details>
+
+<details>
+<summary>`The tag "status:..." does not exist in the space.`</summary>
+
+**Cause:** The status tag has not been created in the task's space yet.
+
+**What to do:** Retry the status update: Workbench creates the tag with `clickup_create_space_tag` in the task's space and assigns it again. If another tag error appears, check your ClickUp space permissions.
+
+</details>
+
+### Documents, identifiers and reverting
+
+<details>
+<summary>The task's Workbench document cannot be found</summary>
+
+**Cause:** The task has no `workbench:doc:{document_id}` marker comment yet, or the marker comment was removed.
+
+**What to do:** Check the task comments for the visible marker; document search is only a fallback because it can lag after creation. Search for the task ID and, if needed, recreate the document through the workflow.
+
+</details>
+
+<details>
+<summary>A page creation returned 502 or a page appears twice</summary>
+
+**Cause:** A 502 on page creation may leave the page unsaved or partially saved.
+
+**What to do:** List the document's pages before retrying; Workbench lists pages first to avoid duplicates.
+
+</details>
+
+<details>
+<summary>`/revert` archived a page and it disappeared from the page list</summary>
+
+**Cause:** ClickUp MCP has no page delete, so `/revert` archives pages with `archived: true`. Archived pages leave `clickup_list_document_pages`.
+
+**What to do:** Restore the page in ClickUp if needed; archived pages remain readable by ID. See [Reverting an issue](/using-it/reverting-an-issue/).
+
+</details>
+
+<details>
+<summary>Passing `owner/repo` with a ClickUp task, or a task not found error</summary>
+
+**Cause:** ClickUp task IDs take no repository. `/revert` treats any argument containing `/` as `owner/repo`. A custom ID must be uppercase and a built-in ID lowercase; the skill retries the alternate casing once.
+
+**What to do:** Pass the task ID on its own, for example `/revert WB-123`; check the task ID form if both casings fail. See [Slash commands](/using-it/slash-commands/).
+
+</details>
+
+For general problems see [Troubleshooting](/reference/troubleshooting/).
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="Your first issue" description="Walk an issue through the whole workflow." href="/start-here/first-issue/" />
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/using-it/workflow/" />
+  <LinkCard title="Slash commands" description="Argument syntax and issue identifiers." href="/using-it/slash-commands/" />
+  <LinkCard title="GitHub Issues" description="Set up the GitHub Issues backend." href="/configuring-it/github-issues/" />
+  <LinkCard title="Linear" description="Set up the Linear backend and compare backends." href="/configuring-it/linear/" />
+</CardGrid>

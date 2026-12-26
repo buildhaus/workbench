@@ -107,7 +107,7 @@ When the setup wizard runs, it prompts in order:
 
 4. **Branches** — the branch to check out for each selected repository.
 
-5. **Project management backend** — `github-issues` or `linear`.
+5. **Project management backend** — `github-issues`, `linear` or `clickup`.
 
 </Steps>
 
@@ -136,6 +136,9 @@ workbench init --no-tui --name my-project --source myorg/custom-wb
 
 # Choose Linear
 workbench init --no-tui --name my-project --pm linear
+
+# Choose ClickUp
+workbench init --no-tui --name my-project --pm clickup
 ```
 
 The outcomes depend on which flags you pass:
@@ -156,7 +159,7 @@ These are the common flags. See [CLI commands](/reference/cli-commands/#workbenc
 | `--resource-repository <url>` | Resource repository URL (repeatable) | — |
 | `--code-branch <name>` | Branch for all code repositories | `main` |
 | `--resource-branch <name>` | Branch for all resource repositories | `main` |
-| `--pm <github-issues\|linear>` | Project management backend | `github-issues` |
+| `--pm <github-issues\|linear\|clickup>` | Project management backend | `github-issues` |
 | `--tui`, `--no-tui` | Run interactively; `--no-tui` uses defaults or provided values | `--tui` |
 
 The folder name may contain alphanumeric characters, hyphens, dots and underscores, and the target folder must not already exist.
@@ -202,6 +205,7 @@ Run setup with flags using `--no-tui`. It requires `--org` and at least one `--c
 workbench setup
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm linear
+workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm clickup
 ```
 
 ## What you end up with
@@ -266,6 +270,7 @@ You are not in a workbench root. Run setup from the workbench root.
   <LinkCard title="Workflow steps" description="Customise the pipeline for your team." href="/configuring-it/workflow-steps/" />
   <LinkCard title="GitHub Issues" description="Set up the GitHub Issues backend." href="/configuring-it/github-issues/" />
   <LinkCard title="Linear" description="Set up the Linear backend." href="/configuring-it/linear/" />
+  <LinkCard title="ClickUp" description="Set up the ClickUp backend." href="/configuring-it/clickup/" />
 </CardGrid>
 
 Once you are up and running, [Syncing updates](/using-it/syncing-updates/) shows how to keep your workbench current.

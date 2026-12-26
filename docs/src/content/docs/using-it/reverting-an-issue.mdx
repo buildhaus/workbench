@@ -56,6 +56,7 @@ Extra or unrecognised arguments fail with `Usage: /revert <issue-id> [state] [ow
 /revert 54 reviewed
 /revert 54 reviewed buildhaus/workbench
 /revert PAP-1234 researched
+/revert WB-123 researched
 ```
 
 The three reverts below are illustrations for the default flow; the reverter derives the actual steps, statuses and artefacts from the resolved flow.
@@ -86,7 +87,7 @@ The three reverts below are illustrations for the default flow; the reverter der
 - Removes all status labels.
 - Leaves the original title/description, non-status labels, human comments and dependency markers.
 
-### GitHub Issues and Linear
+### GitHub Issues, Linear and ClickUp
 
 <Tabs syncKey="pm">
 <TabItem label="GitHub Issues">
@@ -107,13 +108,22 @@ Identifiers such as `PAP-1234` are unique across the workspace, so no repository
 Linear does not support document deletion, so `/revert` stops before changing anything and reports the limitation. See [Linear](/configuring-it/linear/) for setup and status-label detail.
 
 </TabItem>
+<TabItem label="ClickUp">
+
+Task IDs such as `WB-123` are unique across the workspace, so no repository is needed. Built-in ClickUp IDs are lowercase and the skill retries casing.
+
+Status is tracked with `status:` tags, and the commit trailer is `Delivers #{task_id}`, for example `Delivers #WB-123`.
+
+ClickUp has no page delete, so `/revert` archives workbench document pages (`page.archive` with `archived: true`). Archived pages leave the page list, can be restored in ClickUp, and can still be read by ID. See [ClickUp](/configuring-it/clickup/) for setup and status-tag detail.
+
+</TabItem>
 </Tabs>
 
 ## What /revert deletes, resets and keeps
 
 | Artefact | On reverting | Notes |
 |---|---|---|
-| Project management documents | Deletes documents from reverted status points, no-status steps and orchestrator artefacts | Keep artefacts at or before the target and `Original PRD:` documents |
+| Project management documents | Deletes documents from reverted status points, no-status steps and orchestrator artefacts | Keep artefacts at or before the target and `Original PRD:` documents. On ClickUp, deleting means archiving the page |
 | Local `thoughts/` files | Deletes files matching the reverted steps' patterns for the exact issue ID | Only existing files; other issues untouched |
 | Code and commits | Resets only when the target precedes code implementation | Kept at or after the code-producing step's status point |
 | Status label | Restores the target status label, or removes all status labels for original | Non-status labels always preserved |
@@ -144,6 +154,10 @@ It never updates or edits existing documents. Deletion is the documented append-
 On Linear, document deletion is not supported, so `/revert` stops before deleting anything, reports the limitation clearly and makes no changes (no document, label, description or relation mutation).
 :::
 
+:::note[ClickUp archives pages]
+On ClickUp, document deletion archives the page rather than permanently deleting it. Archived pages leave the page list, can be restored in ClickUp, and remain readable by ID.
+:::
+
 ### Local files
 
 - It deletes files under `thoughts/` from the directories and naming patterns declared by the reverted steps' agent bodies, scoped to the exact `{issue_id}_` prefix (so `88` never matches `880`).
@@ -160,7 +174,7 @@ The reverter identifies the code-producing step(s) from the agent bodies. In the
 
 **When code is reverted.** Code is reverted when the target is original or strictly before that `status` point:
 
-1. **Find the issue's commits.** The reverter looks for commits reachable from `HEAD` on the current branch whose message contains an exact `Delivers {issue_id}` trailer line. For numeric GitHub IDs it accepts `Delivers #{issue_id}`. Matching is exact, so `88` never matches `880`, and `Relates to` or other reference styles are never treated as issue commits.
+1. **Find the issue's commits.** The reverter looks for commits reachable from `HEAD` on the current branch whose message contains an exact `Delivers {issue_id}` trailer line. For numeric GitHub IDs and ClickUp task IDs it accepts `Delivers #{issue_id}`, for example `Delivers #WB-123`. Matching is exact, so `88` never matches `880`, and `Relates to` or other reference styles are never treated as issue commits.
 2. **Reset to the commit before them.** If at least one exists, the base commit is the first parent of the earliest such commit. `git reset --hard <base>` resets to that base and discards every commit after it, including interleaved non-issue commits. Every discarded commit is listed in the plan.
 3. **Or discard uncommitted changes.** If no issue-associated commit exists on the current branch, there is no base commit. If tracked working-tree changes exist, they are discarded with `git reset --hard HEAD`, only after confirmation.
 
@@ -174,7 +188,7 @@ The plan warns prominently, lists every discarded commit and requires explicit c
 
 ### Status label
 
-- **For a state target** — the label is ensured (created if absent), the current `status:` label(s) are removed and the target status label is added, preserving all non-status labels.
+- **For a state target** — the label is ensured (created if absent), the current `status:` label(s) are removed and the target status label is added, preserving all non-status labels. On ClickUp, status is tracked with `status:` tags assigned before the old tag is removed, and a missing tag is created in the task's space.
 - **For original (omitted state)** — all status labels are removed and none is added; all non-status labels are preserved. The ensure-label step is skipped since no label is applied.
 
 The status label is set last; if an earlier action fails, the target status is not set.

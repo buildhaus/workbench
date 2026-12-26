@@ -1,10 +1,4 @@
 {
-  "mcpServers": {
-    "linear": {
-      "type": "sse",
-      "url": "https://mcp.linear.app/mcp"
-    }
-  },
   "attribution": {
 		"commit": "",
 		"pr": "",

@@ -116,6 +116,7 @@ The source workbench declares the managed paths in `sync.paths` in its `.workben
 | `.workbench/schemas` | Settings JSON schema | Directory — merged |
 | `README.md` | The workbench README | File — overwritten |
 | `.workbench/workflow` | Workflow agent bodies, rubrics and skills | Directory — merged |
+| `.mcp.json` | Root MCP server configuration for Claude Code | File — overwritten |
 
 ### What is not synced
 
@@ -131,6 +132,10 @@ The source workbench declares the managed paths in `sync.paths` in its `.workben
 - **Files are overwritten wholesale.** The source version replaces the file; content is copied, not merged line by line.
 - **Missing source paths are skipped.** If a configured sync path does not exist in the fetched source, sync prints an indented `⚠  Source path ...` warning and continues with the other paths.
 - **Upstream deletions and renames are not propagated.** Because merge never deletes, a file removed in the source remains locally, and a renamed shipped file leaves the old copy behind. Remove stale files manually if needed.
+
+:::caution[An existing root `.mcp.json` is overwritten]
+Until per-user MCP server provisioning lands, `workbench sync` overwrites an existing `.mcp.json` at the workbench root with the shipped `linear` and `clickup` server entries. Keep any custom MCP servers elsewhere, or restore your `.mcp.json` from git history after syncing.
+:::
 
 :::note[Changing what is synced]
 Changing `sync.paths` locally does not change what sync pulls, because the list comes from the fetched source. To change what is synced, change the source workbench's `settings.yml`.

@@ -76,7 +76,7 @@ Read more in [The workflow](/using-it/workflow/), [Slash commands](/using-it/sla
 
 ### Project management tool
 
-Issues live in the backend you choose with `project_management` in `.workbench/settings.yml`: `github-issues` (the default) or `linear`.
+Issues live in the backend you choose with `project_management` in `.workbench/settings.yml`: `github-issues` (the default), `linear` or `clickup`.
 
 The issue drives the workflow. Agents record their documents on it (ticket, research, plan, execution notes and review), and its status label tracks progress through the flow:
 
@@ -86,7 +86,7 @@ status:open → status:researched → status:planned → status:implemented → 
 
 The orchestrator advances the status as steps complete; running a single step command on its own does not change it.
 
-Set up your backend with [GitHub Issues](/configuring-it/github-issues/) or [Linear](/configuring-it/linear/).
+Set up your backend with [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) or [ClickUp](/configuring-it/clickup/).
 
 ## What a workbench contains
 
@@ -95,7 +95,8 @@ A workbench created by `workbench init` contains:
 | Path | Purpose |
 |---|---|
 | `.opencode/` | OpenCode slash commands, agent definitions, skills and MCP configuration |
-| `.claude/` | Claude Code slash commands and MCP configuration; runs the same workflow as OpenCode |
+| `.claude/` | Claude Code slash commands and settings; runs the same workflow as OpenCode |
+| `.mcp.json` | Shared project MCP server configuration for Claude Code |
 | `.workbench/` | Configuration and workflow: `settings.yml` (project management and workflow steps), `config.yaml` (source and project repositories), `schemas/` and `workflow/` (agents, skills and rubrics) |
 | `projects/` | Code repositories wired in as git submodules |
 | `resources/` | Resource and documentation repositories wired in as git submodules |

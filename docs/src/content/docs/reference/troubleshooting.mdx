@@ -48,7 +48,7 @@ Not sure where to start? Work through these in order:
 
 5. **For a backend problem, check authentication**
 
-   Run `gh auth status` for [GitHub Issues](/configuring-it/github-issues/); for [Linear](/configuring-it/linear/), check the Linear MCP server connection and sign-in.
+   Run `gh auth status` for [GitHub Issues](/configuring-it/github-issues/); for [Linear](/configuring-it/linear/) or [ClickUp](/configuring-it/clickup/), check the MCP server connection and sign-in.
 
 6. **Check the settings**
 
@@ -113,13 +113,13 @@ These are the common `workbench` failures. Open the one that matches what you se
 </details>
 
 <details>
-<summary>`Invalid value for --pm. Expected one of: github-issues, linear`</summary>
+<summary>`Invalid value for --pm. Expected one of: github-issues, linear, clickup`</summary>
 
 **Shown as:** `Error:` prefixed, exit `2`, writes nothing
 
 **Cause:** `--pm` was given an unsupported backend.
 
-**What to do:** Pass `github-issues` or `linear`. See [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/).
+**What to do:** Pass `github-issues`, `linear` or `clickup`. See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
 
 </details>
 
@@ -242,9 +242,9 @@ These are the common `workbench` failures. Open the one that matches what you se
 
 **Shown as:** `Error:` prefixed, exit `1`
 
-**Cause:** `workbench setup` found `gh auth status` failing — in both interactive and non-interactive mode, even with `--pm linear`, because the workbench repository is on GitHub.
+**Cause:** `workbench setup` found `gh auth status` failing — in both interactive and non-interactive mode, even with `--pm linear` or `--pm clickup`, because the workbench repository is on GitHub.
 
-**What to do:** Run `gh auth login` and retry. See [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/).
+**What to do:** Run `gh auth login` and retry. See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
 
 </details>
 
@@ -256,7 +256,7 @@ Workflow agents check `gh` themselves and report a different string: ``GitHub CL
 
 ### workbench auth
 
-`workbench auth` manages TypeSafe/Jev credentials only, and stores no GitHub or Linear credentials; those authenticate through `gh` and the harness MCP connection. `TYPESAFE_API_KEY` takes precedence over the stored credential.
+`workbench auth` manages TypeSafe/Jev credentials only, and stores no GitHub, Linear or ClickUp credentials; those authenticate through `gh` and the harness MCP connection. `TYPESAFE_API_KEY` takes precedence over the stored credential.
 
 <details>
 <summary>`Unknown service "<name>". Available services: TypeSafe (typesafe)`</summary>
@@ -366,7 +366,7 @@ These errors surface when `workbench init` and `workbench setup` read or write `
 
 **Cause:** `project_management` is absent, or the settings file is missing.
 
-**What to do:** Add `project_management: github-issues` or `project_management: linear`. See [`settings.yml`](/reference/settings-yml/), [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/).
+**What to do:** Add `project_management: github-issues`, `project_management: linear` or `project_management: clickup`. See [`settings.yml`](/reference/settings-yml/), [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
 
 </details>
 
@@ -422,7 +422,7 @@ Diagnose workflow problems from the project management issue, not local files.
 
 ### Invalid or unexpected statuses
 
-Status is read from the project management issue: `status:`-prefixed labels on GitHub Issues, and the `status-ticket` label group on Linear. Zero status labels is a valid start state, and exactly one allowed value is valid.
+Status is read from the project management issue: `status:`-prefixed labels on GitHub Issues, the `status-ticket` label group on Linear, and `status:`-prefixed tags on ClickUp. Zero status labels is a valid start state, and exactly one allowed value is valid.
 
 **Allowed values** are computed from every `status` and `review.status` in the configured steps (including disabled steps), plus `needs-revision` and `decomposed`. `needs-revision` is valid at any point; `decomposed` is terminal.
 
@@ -440,7 +440,7 @@ Status-ticket validation failed
 - Remediation: keep exactly one allowed value, or remove all to reset to start state
 ```
 
-The `Allowed:` line lists the resolved workflow's allowed set. On GitHub Issues the block reads `Found: <values from status: labels>` and `Remediation: keep exactly one status: label with an allowed value, or remove all status: labels to reset to start state`.
+The `Allowed:` line lists the resolved workflow's allowed set. On GitHub Issues the block reads `Found: <values from status: labels>` and `Remediation: keep exactly one status: label with an allowed value, or remove all status: labels to reset to start state`; on ClickUp it reads `Found: <values from status: tags>` and `Remediation: keep exactly one status: tag with an allowed value, or remove all status: tags to reset to start state`.
 
 | Cause | What to do |
 |---|---|
@@ -463,12 +463,15 @@ On Linear the warning names the `status-ticket` label instead:
 The `status-ticket` label is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?
 ```
 
+On ClickUp the warning names the `status:` tag and the status guard reads `status:` tags, comparing them case-insensitively.
+
 Confirm only if you intend to continue from that status, or set the status to the expected value first. `/revert` treats this warning as satisfied by its plan and confirmation.
 
 #### The label looks right but is ignored
 
 - **On GitHub Issues**, the issue's open or closed state is ignored for workflow status. Only the `status:` labels count, so change the label rather than closing or reopening the issue.
 - **On Linear**, only labels in the `status-ticket` group count as status. Workbench creates a missing status label in the group before setting status, and a status label outside the group is not recognised as a status.
+- **On ClickUp**, only `status:` tags count as status; the native ClickUp status field, priority and time estimate are ignored. Tags are stored lowercase and compared case-insensitively, and a missing status tag is created in the task's space before it is assigned.
 
 ### Workflow validation failed
 
@@ -734,6 +737,10 @@ Identifiers use the form `{PREFIX}-{NUMBER}` (for example `PAP-1234`), are uniqu
 
 Passing `owner/repo` with a Linear issue, or an identifier that is not found, usually means a GitHub-style argument was given: use the identifier on its own. `/revert` treats any argument containing `/` as `owner/repo`, so a Linear identifier must not contain `/`.
 
+#### ClickUp
+
+Task IDs are unique across the workspace and need no repository, so do not pass `owner/repo`. Custom task IDs (for example `WB-123`) are uppercase-safe and built-in ClickUp IDs are lowercase; Workbench retries the alternate casing once. Passing `owner/repo` or an unresolved ID usually means a GitHub-style argument was given or the casing is wrong: use the task ID on its own. See [ClickUp](/configuring-it/clickup/).
+
 ### Decomposed issues
 
 `decomposed` is terminal. When the issue's status is `decomposed`, `/implement` stops and lists the issue's sub-issues, directing you to run `/implement` on each sub-issue individually. Sub-issues start with no status label, so they resume from the start of the flow.
@@ -745,7 +752,7 @@ Passing `owner/repo` with a Linear issue, or an identifier that is not found, us
 
 **Do not edit documents by hand.** Post a new document through the workflow, or use `/revert` to roll an issue back.
 
-- **Append-only documents** — project management documents are never updated in place. Follow-ups are new documents titled with `(part N)` and are complete on their own; on GitHub Issues a long document is split across comments with `part=N/M` markers.
+- **Append-only documents** — project management documents are never updated in place. Follow-ups are new documents titled with `(part N)` and are complete on their own; on GitHub Issues a long document is split across comments with `part=N/M` markers; on ClickUp each step output is a page in the task's document and follow-ups add a new page.
 - **`Implementation Report:`** — a new `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ` document is created on every `/implement` run, including partial runs, and is never overwritten. It has no local copy.
 - **`Review:` documents** — review rounds are logged as `Review: {issue_id} - {step} (round {round})`; manual rounds as `Review: {issue_id} - {step} (manual round {N})`. Both are skipped when `log_review_documents` is false, so a missing `Review:` document is expected in that case.
 - **Local `thoughts/` copies** — where an agent writes one, it is a convenience copy only and may be stale. The project management issue is the source of truth; do not resume or diagnose from local files.
@@ -754,6 +761,7 @@ Passing `owner/repo` with a Linear issue, or an identifier that is not found, us
 
 - On GitHub Issues, it deletes only workbench document comments, including split parts and `(part N)` follow-ups, and keeps human comments, dependency markers and `Original PRD` documents. If an earlier action fails, `/revert` stops before changing anything further, reports what succeeded and failed, and does not set the target status.
 - On Linear, document deletion is not supported, so `/revert` stops before making any change.
+- On ClickUp, document deletion means archiving the page (`page.archive` with `archived: true`); archived pages leave the page list but can be restored and read by ID. `Original PRD:` pages and human content are never archived.
 
 ### Problems owned by other pages
 
@@ -769,10 +777,11 @@ Some topics have their own list of messages and fixes:
 | Editing `workflow.steps`, conditions, manual review, the documentation step and flow validation rules | [Workflow steps](/configuring-it/workflow-steps/#common-problems) |
 | GitHub Issues setup, `gh` authentication, status labels, documents and dependencies | [GitHub Issues](/configuring-it/github-issues/#common-problems) |
 | Linear setup, MCP authentication, status labels, documents and identifiers | [Linear](/configuring-it/linear/#common-problems) |
+| ClickUp setup, MCP authentication, status tags, documents and identifiers | [ClickUp](/configuring-it/clickup/#common-problems) |
 | Revert validation, plan, confirmation, failure behaviour and what is deleted or kept | [Reverting an issue](/using-it/reverting-an-issue/) |
 | Key-by-key settings, the schema contract and validation messages | [`settings.yml`](/reference/settings-yml/#validation) |
 
-Backend-specific failures are covered on the GitHub Issues and Linear pages. For example, GitHub Issues `Sub-issues API not available for this repo — enable it at https://github.com/{owner}/{repo}/settings/features`, or label creation and permission failures.
+Backend-specific failures are covered on the GitHub Issues, Linear and ClickUp pages. For example, GitHub Issues `Sub-issues API not available for this repo — enable it at https://github.com/{owner}/{repo}/settings/features`, or label creation and permission failures.
 
 ## Where to get help
 
@@ -794,7 +803,7 @@ Mirror the bug report template and add the context that helps reproduce the prob
 - the expected and actual behaviour, with the full terminal output or message
 - your operating system
 - the workbench version (`workbench --version`), Bun version (`bun --version`) and `gh` CLI version (`gh --version`)
-- whether you use GitHub Issues or Linear
+- whether you use GitHub Issues, Linear or ClickUp
 - the issue ID, the latest `Implementation Report:` title and a redacted snippet of `.workbench/settings.yml` if it is relevant
 
 :::danger[Keep secrets out]

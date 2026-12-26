@@ -240,7 +240,7 @@ Conditions are not evaluated when resuming from `needs-revision`; dispatch route
 
 `log_review_documents` is a workflow-level boolean, default `true`. Review documents drive resume routing and round numbering, so it is worth leaving on. They are append-only and the latest is used.
 
-- **When `true`** — the reviewer posts a `Review:` document titled `Review: {issue_id} - {step} (round {round})` with the full report, plus a local convenience copy at `thoughts/reviews/{issue_id}_{step}_round{round}_review.md`. The document is created through the project management tool's append-only document operation; see [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/) for how documents are stored.
+- **When `true`** — the reviewer posts a `Review:` document titled `Review: {issue_id} - {step} (round {round})` with the full report, plus a local convenience copy at `thoughts/reviews/{issue_id}_{step}_round{round}_review.md`. The document is created through the project management tool's append-only document operation; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/) for how documents are stored.
 - **When `false`** — no agent review document and no local copy are produced. The resume-from-`needs-revision` path then has no `Review:` document to name the step, and escalates asking which reviewed step to revise.
 
 Manual review gate documents use `(manual round N)` titles, a `Manual Review: yes` header and an `approval` or `feedback` verdict. They are covered in [Manual review](/configuring-it/workflow-steps/#manual-review).

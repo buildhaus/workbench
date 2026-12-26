@@ -129,6 +129,7 @@ describe("invalid --pm value", () => {
         expect(result.exitCode).toBe(2)
         expect(result.stderr).toContain("github-issues")
         expect(result.stderr).toContain("linear")
+        expect(result.stderr).toContain("clickup")
         expect(readdirSync(cwd)).toEqual([])
       })
     },
@@ -607,6 +608,53 @@ workflow:
         expect(committed).toContain("projects/origin-alpha")
         expect(committed).toContain(".workbench/config.yaml")
         expect(committed).toContain(".workbench/settings.yml")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "accepts --pm clickup and writes it to the workbench settings",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const env = gitEnv(cwd)
+        const origin = join(cwd, "origin")
+        makeGitRepo(
+          origin,
+          {
+            "README.md": "# origin\n",
+            ".workbench/settings.yml": "# workbench settings\nproject_management: github-issues\n",
+          },
+          env
+        )
+        const codeRepo = join(cwd, "origin-alpha")
+        makeGitRepo(codeRepo, { "index.txt": "alpha\n" }, env)
+
+        const result = await runCli(
+          cwd,
+          [
+            "init",
+            "--no-tui",
+            "--name",
+            "probe",
+            "--source",
+            `file://${origin}`,
+            "--org",
+            "probe",
+            "--code-repository",
+            codeRepo,
+            "--pm",
+            "clickup",
+          ],
+          env
+        )
+
+        const probe = join(cwd, "probe")
+        expect(result.exitCode).toBe(0)
+        const settings = load(
+          readFileSync(join(probe, ".workbench/settings.yml"), "utf-8")
+        ) as { project_management: string }
+        expect(settings.project_management).toBe("clickup")
       })
     },
     SPAWN_TIMEOUT_MS
