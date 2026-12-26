@@ -18,6 +18,20 @@
         "subagent_depth": 2
     },
     "permissions": [
-        { "action": "external_directory", "resource": "*", "effect": "ask" }
+        {
+            "action": "external_directory",
+            "resource": "*",
+            "effect": "ask"
+        },
+        {
+            "action": "external_directory",
+            "resource": "~/.local/share/opencode/tool-output/*",
+            "effect": "allow"
+        },
+        {
+            "action": "external_directory",
+            "resource": "~/.local/share/opencode/shell/*",
+            "effect": "allow"
+        }
     ]
 }
