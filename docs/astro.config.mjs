@@ -3,6 +3,11 @@ import { defineConfig } from "astro/config"
 import starlight from "@astrojs/starlight"
 import starlightLinksValidator from "starlight-links-validator"
 
+const googleAnalyticsId = "G-7E5V9J6VGY"
+
+// GitHub Actions builds the published site, so local previews and builds aren't counted.
+const isPublishedBuild = process.env.GITHUB_ACTIONS === "true"
+
 export default defineConfig({
   site: "https://buildhaus.github.io",
   base: "/workbench",
@@ -11,6 +16,24 @@ export default defineConfig({
       title: "Workbench",
       plugins: [starlightLinksValidator()],
       customCss: ["./src/styles/custom.css"],
+      head: isPublishedBuild
+        ? [
+            {
+              tag: "script",
+              attrs: {
+                async: true,
+                src: `https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId}`,
+              },
+            },
+            {
+              tag: "script",
+              content: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', '${googleAnalyticsId}');`,
+            },
+          ]
+        : [],
       components: {
         PageTitle: "./src/components/PageTitle.astro",
       },
