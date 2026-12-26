@@ -5,10 +5,10 @@ description: Every workbench command, flag, exit code and error message, with ex
 
 import { CardGrid, LinkCard, TabItem, Tabs } from "@astrojs/starlight/components"
 
-The `workbench` CLI creates and maintains a workbench. It is installed separately from the workbench it creates; see [Installation](/workbench/start-here/installation/).
+The `workbench` CLI creates and maintains a workbench. It is installed separately from the workbench it creates; see [Installation](/start-here/installation/).
 
 :::note[Looking for `/ticket` or `/implement`?]
-Those are harness slash commands, which drive the agent workflow. See [Slash commands](/workbench/using-it/slash-commands/).
+Those are harness slash commands, which drive the agent workflow. See [Slash commands](/using-it/slash-commands/).
 :::
 
 ## Commands at a glance
@@ -43,7 +43,7 @@ workbench judge --rubric plan --state plan.md --json
 
 `workbench` has usage `workbench <command> [options]` and no action of its own: bare `workbench` and `workbench --help` print help and exit `0`. There is no `help` subcommand; `workbench help` fails with `Error: Unknown command "help".` and exits `2`.
 
-There is also no CLI command for workflow validation. [Flow validation](/workbench/configuring-it/workflow-steps/#flow-validation) happens inside `/implement`.
+There is also no CLI command for workflow validation. [Flow validation](/configuring-it/workflow-steps/#flow-validation) happens inside `/implement`.
 
 ## Global options
 
@@ -90,7 +90,7 @@ Clones the source workbench template into a new folder and prepares it as your w
 workbench init [options]
 ```
 
-[Installation](/workbench/start-here/installation/#create-a-workbench) covers the interactive walkthrough and what a workbench contains.
+[Installation](/start-here/installation/#create-a-workbench) covers the interactive walkthrough and what a workbench contains.
 
 ### Examples
 
@@ -152,7 +152,7 @@ In non-interactive mode, `init`:
 
 - clones a shallow, single-branch copy of `https://github.com/<source>.git` (or `--source` as given when it contains `://`) into `./<name>/`;
 - removes `packages`, `.github`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` and `docs`;
-- removes the documentation step (and the documentation-only `execute` condition) from `.workbench/settings.yml` when present, printing `Removed the documentation step from .workbench/settings.yml` (see [Workflow steps](/workbench/configuring-it/workflow-steps/));
+- removes the documentation step (and the documentation-only `execute` condition) from `.workbench/settings.yml` when present, printing `Removed the documentation step from .workbench/settings.yml` (see [Workflow steps](/configuring-it/workflow-steps/));
 - records `source.repository` and `source.branch: main` in `.workbench/config.yaml`;
 - re-initialises git by removing `.git`, running `git init -b main`, staging everything and committing `Source Import`.
 
@@ -182,7 +182,7 @@ Configures a workbench repository that already exists locally, for example one y
 workbench setup [options]
 ```
 
-[Installation](/workbench/start-here/installation/#set-up-an-existing-workbench) covers the walkthrough.
+[Installation](/start-here/installation/#set-up-an-existing-workbench) covers the walkthrough.
 
 ### Examples
 
@@ -261,7 +261,7 @@ It uses git over HTTPS and does not require `gh` authentication.
 
 **Exit codes** are `0` on success or when already up to date, and `1` on any failure or a declined confirmation (`Sync aborted.`).
 
-See [Syncing updates](/workbench/using-it/syncing-updates/) for the procedure, merge rules and every message.
+See [Syncing updates](/using-it/syncing-updates/) for the procedure, merge rules and every message.
 
 ## workbench auth
 
@@ -278,7 +278,7 @@ It currently supports one service, TypeSafe for Jev:
 |---|---|---|---|
 | `typesafe` | `TypeSafe` | `api-key` | `TYPESAFE_API_KEY` |
 
-There is no GitHub Issues or Linear credential in this store. Those backends authenticate through `gh` and the harness MCP connection (see [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/)).
+There is no GitHub Issues or Linear credential in this store. Those backends authenticate through `gh` and the harness MCP connection (see [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/)).
 
 - `service` is optional and case-insensitive. When you omit it, the command shows a numbered list to pick from, which requires an interactive terminal.
 - The environment variable overrides the stored credential; see [Environment variables](#environment-variables).
@@ -336,7 +336,7 @@ Scores one or more state files against a rubric's `jev` questions and prints a v
 workbench judge [options]
 ```
 
-See [Jev quality gate](/workbench/configuring-it/jev-quality-gate/) for what is sent to Jev, how answers become a score and verdict, the thresholds and the gate mapping.
+See [Jev quality gate](/configuring-it/jev-quality-gate/) for what is sent to Jev, how answers become a score and verdict, the thresholds and the gate mapping.
 
 ### Examples
 
@@ -397,7 +397,7 @@ Workbench reads one environment variable:
 When it is non-empty (trimmed), it overrides the stored `typesafe` credential and the stored credential is not read. An empty or whitespace-only value, or an unset variable, falls back to the stored credential. It is never read from `.workbench/settings.yml`.
 
 :::caution
-The `/implement` review gate requires `TYPESAFE_API_KEY` in the environment even when a stored credential exists. See [Storing the key](/workbench/configuring-it/jev-quality-gate/#storing-the-key).
+The `/implement` review gate requires `TYPESAFE_API_KEY` in the environment even when a stored credential exists. See [Storing the key](/configuring-it/jev-quality-gate/#storing-the-key).
 :::
 
 There are no `WORKBENCH_*` variables, and no environment variable configures `init`, `setup`, `sync` or `auth`. No project management tokens or keys live in settings; `gh` and the harness MCP connection have their own authentication.
@@ -493,7 +493,7 @@ Normal output goes to stdout; errors and diagnostics go to stderr.
 
 ## CLI error reference
 
-Find the message you saw and open it for the meaning and the fix. For sync messages, see [Syncing updates](/workbench/using-it/syncing-updates/#common-problems); for judge and Jev errors, see [Jev quality gate](/workbench/configuring-it/jev-quality-gate/#common-problems).
+Find the message you saw and open it for the meaning and the fix. For sync messages, see [Syncing updates](/using-it/syncing-updates/#common-problems); for judge and Jev errors, see [Jev quality gate](/configuring-it/jev-quality-gate/#common-problems).
 
 ### Commands and flags
 
@@ -515,7 +515,7 @@ Find the message you saw and open it for the meaning and the fix. For sync messa
 
 **Cause:** Mistyped flag, a removed root form (`--init`, `--sync`, `--tui`, `--org`), or `--version` on a subcommand.
 
-**What to do:** Use the subcommand; for the former `workbench --sync` see [Syncing updates](/workbench/using-it/syncing-updates/).
+**What to do:** Use the subcommand; for the former `workbench --sync` see [Syncing updates](/using-it/syncing-updates/).
 
 </details>
 
@@ -541,7 +541,7 @@ Find the message you saw and open it for the meaning and the fix. For sync messa
 
 **Cause:** `--pm` given an unsupported backend.
 
-**What to do:** Pass `github-issues` or `linear`; see [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/).
+**What to do:** Pass `github-issues` or `linear`; see [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/).
 
 </details>
 
@@ -576,7 +576,7 @@ Find the message you saw and open it for the meaning and the fix. For sync messa
 
 **Cause:** `init` or `setup` run without a terminal in interactive mode.
 
-**What to do:** Pass `--no-tui`, or run in an interactive terminal; see [Installation](/workbench/start-here/installation/).
+**What to do:** Pass `--no-tui`, or run in an interactive terminal; see [Installation](/start-here/installation/).
 
 </details>
 
@@ -642,7 +642,7 @@ Find the message you saw and open it for the meaning and the fix. For sync messa
 
 **Cause:** `setup` needs an authenticated GitHub CLI (`init` calls `gh` only for organisation and remote operations).
 
-**What to do:** Run `gh auth login`; see [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/).
+**What to do:** Run `gh auth login`; see [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/).
 
 </details>
 
@@ -651,7 +651,7 @@ Find the message you saw and open it for the meaning and the fix. For sync messa
 
 **Cause:** Creating the private remote repository failed.
 
-**What to do:** Check `gh auth login` and organisation permissions. A failed `gh repo create <org>/<name> --private` prints the underlying `gh` error (for example `Command failed: gh repo create <org>/<name> --private`); `Remote creation failed` is printed only when the error text is empty. See [Installation](/workbench/start-here/installation/) and [GitHub Issues](/workbench/configuring-it/github-issues/).
+**What to do:** Check `gh auth login` and organisation permissions. A failed `gh repo create <org>/<name> --private` prints the underlying `gh` error (for example `Command failed: gh repo create <org>/<name> --private`); `Remote creation failed` is printed only when the error text is empty. See [Installation](/start-here/installation/) and [GitHub Issues](/configuring-it/github-issues/).
 
 </details>
 
@@ -712,13 +712,13 @@ Find the message you saw and open it for the meaning and the fix. For sync messa
 
 </details>
 
-For anything else, see [Troubleshooting](/workbench/reference/troubleshooting/).
+For anything else, see [Troubleshooting](/reference/troubleshooting/).
 
 ## Related pages
 
 <CardGrid>
-  <LinkCard title="Installation" description="Install the CLI and create your first workbench." href="/workbench/start-here/installation/" />
-  <LinkCard title="Syncing updates" description="The sync procedure, merge rules and messages." href="/workbench/using-it/syncing-updates/" />
-  <LinkCard title="Jev quality gate" description="Scoring, thresholds and key usage." href="/workbench/configuring-it/jev-quality-gate/" />
-  <LinkCard title="settings.yml" description="The settings reference and schema." href="/workbench/reference/settings-yml/" />
+  <LinkCard title="Installation" description="Install the CLI and create your first workbench." href="/start-here/installation/" />
+  <LinkCard title="Syncing updates" description="The sync procedure, merge rules and messages." href="/using-it/syncing-updates/" />
+  <LinkCard title="Jev quality gate" description="Scoring, thresholds and key usage." href="/configuring-it/jev-quality-gate/" />
+  <LinkCard title="settings.yml" description="The settings reference and schema." href="/reference/settings-yml/" />
 </CardGrid>

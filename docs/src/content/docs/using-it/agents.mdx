@@ -8,7 +8,7 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components"
 Each workflow step runs a dedicated sub-agent. The agents' shared instructions live in `.workbench/workflow/agents/*.body.md`, so the same agents and behaviour are available in OpenCode and Claude Code.
 
 :::note[`/implement` is not an agent]
-It is the orchestrator command and implement skill that resolves and validates the flow, dispatches each step's `agent` (and its review gate's `review.agent`), owns status changes, runs gates and writes the `Implementation Report:`. See [The workflow](/workbench/using-it/workflow/).
+It is the orchestrator command and implement skill that resolves and validates the flow, dispatches each step's `agent` (and its review gate's `review.agent`), owns status changes, runs gates and writes the `Implementation Report:`. See [The workflow](/using-it/workflow/).
 :::
 
 ## Agents at a glance
@@ -159,7 +159,7 @@ The verdict is exactly one of `pass`, `revise` or `escalate`. The report starts 
 - **`code` reviews** add a validation report with implementation status, automated verification results, findings, manual testing and recommendations.
 - **Document rubrics** add checklist results, and reviewed files for `docs`.
 
-It may spawn `codebase-locator` and `codebase-analyzer` for discovery only, keeping all review judgement in the main context. It makes no edits and does not change status; the orchestrator reacts to its verdict. See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) for rubric configuration.
+It may spawn `codebase-locator` and `codebase-analyzer` for discovery only, keeping all review judgement in the main context. It makes no edits and does not change status; the orchestrator reacts to its verdict. See [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/) for rubric configuration.
 
 ### `committer`
 
@@ -191,7 +191,7 @@ It commits only after your explicit confirmation, does not rewrite history unles
 Updates the repository's documentation for an issue, or reports `Nothing to update`, which is a valid, successful outcome.
 
 :::note[Off by default]
-The documentation step is optional and off by default in new workbenches. The `documenter` agent, `/document` command and `docs` rubric are available in every workbench, including those created by `workbench init`, and must be enabled in settings to run as a step. See [Switching on the documentation step](/workbench/configuring-it/workflow-steps/#switching-on-the-documentation-step).
+The documentation step is optional and off by default in new workbenches. The `documenter` agent, `/document` command and `docs` rubric are available in every workbench, including those created by `workbench init`, and must be enabled in settings to run as a step. See [Switching on the documentation step](/configuring-it/workflow-steps/#switching-on-the-documentation-step).
 :::
 
 **Reads**
@@ -244,7 +244,7 @@ It validates the current and target state first:
 
 Because it is destructive, it always presents a complete plan and asks exactly `Proceed with this revert?`, waiting for explicit confirmation. Anything other than an affirmative cancels with no changes. It never commits or pushes.
 
-See [Reverting an issue](/workbench/using-it/reverting-an-issue/) for the procedure.
+See [Reverting an issue](/using-it/reverting-an-issue/) for the procedure.
 
 ## Helper agents
 
@@ -296,17 +296,17 @@ A custom agent needs only its body file for the workflow to resolve it.
 
 ### Repository-specific instructions
 
-A step's `instructions` field passes a repository-relative file of repository-specific instructions to the step's agent and its review gate; the `documenter` also resolves it when run directly. See [Workflow steps](/workbench/configuring-it/workflow-steps/) for configuration.
+A step's `instructions` field passes a repository-relative file of repository-specific instructions to the step's agent and its review gate; the `documenter` also resolves it when run directly. See [Workflow steps](/configuring-it/workflow-steps/) for configuration.
 
 :::caution[Pick a distinct name, or sync can overwrite it]
-`.workbench/workflow` and `.opencode` are managed sync paths (`sync.paths`), so `workbench sync` merges source files over same-named local files. A custom file that reuses a shipped name can be overwritten, while a distinct name (like `my-planner.body.md`) survives. `.workbench/settings.yml` is not a sync path. See [Syncing updates](/workbench/using-it/syncing-updates/).
+`.workbench/workflow` and `.opencode` are managed sync paths (`sync.paths`), so `workbench sync` merges source files over same-named local files. A custom file that reuses a shipped name can be overwritten, while a distinct name (like `my-planner.body.md`) survives. `.workbench/settings.yml` is not a sync path. See [Syncing updates](/using-it/syncing-updates/).
 :::
 
 ## Related pages
 
 <CardGrid>
-  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
-  <LinkCard title="Slash commands" description="Command arguments, options and examples." href="/workbench/using-it/slash-commands/" />
-  <LinkCard title="Workflow steps" description="Point a step at a different agent, or add one of your own." href="/workbench/configuring-it/workflow-steps/" />
-  <LinkCard title="Review gates and rubrics" description="Configure what the reviewer checks." href="/workbench/configuring-it/review-gates-and-rubrics/" />
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/using-it/workflow/" />
+  <LinkCard title="Slash commands" description="Command arguments, options and examples." href="/using-it/slash-commands/" />
+  <LinkCard title="Workflow steps" description="Point a step at a different agent, or add one of your own." href="/configuring-it/workflow-steps/" />
+  <LinkCard title="Review gates and rubrics" description="Configure what the reviewer checks." href="/configuring-it/review-gates-and-rubrics/" />
 </CardGrid>

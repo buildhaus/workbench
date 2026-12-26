@@ -29,7 +29,7 @@ Use it to:
 - **Return an issue to its original state**, before any workflow artefacts.
 - **Remove already-produced artefacts** for an issue with no status label (with an omitted state).
 
-It is not for moving forward. To continue the workflow use `/implement`; to sync managed files use [`workbench sync`](/workbench/using-it/syncing-updates/).
+It is not for moving forward. To continue the workflow use `/implement`; to sync managed files use [`workbench sync`](/using-it/syncing-updates/).
 
 A few rules always apply:
 
@@ -97,14 +97,14 @@ Issue IDs are numeric, such as `54`, and Workbench needs `owner/repo`. It resolv
 /revert 54 reviewed buildhaus/workbench
 ```
 
-See [GitHub Issues](/workbench/configuring-it/github-issues/) for setup and status-label detail.
+See [GitHub Issues](/configuring-it/github-issues/) for setup and status-label detail.
 
 </TabItem>
 <TabItem label="Linear">
 
 Identifiers such as `PAP-1234` are unique across the workspace, so no repository is needed.
 
-Linear does not support document deletion, so `/revert` stops before changing anything and reports the limitation. See [Linear](/workbench/configuring-it/linear/) for setup and status-label detail.
+Linear does not support document deletion, so `/revert` stops before changing anything and reports the limitation. See [Linear](/configuring-it/linear/) for setup and status-label detail.
 
 </TabItem>
 </Tabs>
@@ -290,8 +290,8 @@ For any flow, the reverter works it out like this:
 ## Related pages
 
 <CardGrid>
-  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
-  <LinkCard title="Slash commands" description="Command arguments, options and examples." href="/workbench/using-it/slash-commands/" />
-  <LinkCard title="Agents" description="More on the reverter and the other agents." href="/workbench/using-it/agents/" />
-  <LinkCard title="Troubleshooting" description="Common problems and fixes." href="/workbench/reference/troubleshooting/" />
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/using-it/workflow/" />
+  <LinkCard title="Slash commands" description="Command arguments, options and examples." href="/using-it/slash-commands/" />
+  <LinkCard title="Agents" description="More on the reverter and the other agents." href="/using-it/agents/" />
+  <LinkCard title="Troubleshooting" description="Common problems and fixes." href="/reference/troubleshooting/" />
 </CardGrid>

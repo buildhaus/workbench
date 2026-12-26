@@ -25,7 +25,7 @@ Local edits to shipped files in managed paths are overwritten. Check [What is sa
 
 You need:
 
-- An initialised workbench created with `workbench init`, with your terminal in the workbench root. See [Installation](/workbench/start-here/installation/).
+- An initialised workbench created with `workbench init`, with your terminal in the workbench root. See [Installation](/start-here/installation/).
 - A clean git working tree. Commit or stash first; untracked files count too.
 - Network and git access to the source repository over HTTPS.
 
@@ -145,7 +145,7 @@ Changing `sync.paths` locally does not change what sync pulls, because the list 
 - **`docs/`** — per-repository documentation instructions and documentation.
 - **`thoughts/`** — local working documents.
 - **`projects/` and `resources/`** — your submodules.
-- **New files with distinct names inside a managed directory** — merge only overwrites same-named files, so they survive sync. For example a [custom agent body](/workbench/using-it/agents/#using-a-custom-agent) such as `.workbench/workflow/agents/my-planner.body.md` and a distinct-named wrapper.
+- **New files with distinct names inside a managed directory** — merge only overwrites same-named files, so they survive sync. For example a [custom agent body](/using-it/agents/#using-a-custom-agent) such as `.workbench/workflow/agents/my-planner.body.md` and a distinct-named wrapper.
 
 ### Not safe to customise
 
@@ -161,7 +161,7 @@ To change behaviour a shipped file controls, either:
 Customisations committed before a sync remain in your git history, and the sync commit records the overwrite, so you can recover them.
 :::
 
-`/revert` is not a file sync: it rolls an issue back to an earlier state (see [Reverting an issue](/workbench/using-it/reverting-an-issue/)). Use `workbench sync` for managed files.
+`/revert` is not a file sync: it rolls an issue back to an earlier state (see [Reverting an issue](/using-it/reverting-an-issue/)). Use `workbench sync` for managed files.
 
 ## Common problems
 
@@ -174,7 +174,7 @@ Find the message you saw and open it for the usual cause and what to do.
 
 **Cause:** Not in a workbench root, or the workbench is not initialised.
 
-**What to do:** Run from the workbench root, or create a workbench with `workbench init`. See [Installation](/workbench/start-here/installation/).
+**What to do:** Run from the workbench root, or create a workbench with `workbench init`. See [Installation](/start-here/installation/).
 
 </details>
 
@@ -297,13 +297,13 @@ Find the message you saw and open it for the usual cause and what to do.
 
 </details>
 
-For anything else, see [Troubleshooting](/workbench/reference/troubleshooting/) or the [CLI commands](/workbench/reference/cli-commands/) reference.
+For anything else, see [Troubleshooting](/reference/troubleshooting/) or the [CLI commands](/reference/cli-commands/) reference.
 
 ## Related pages
 
 <CardGrid>
-  <LinkCard title="Installation" description="Create a workbench, including from a custom source." href="/workbench/start-here/installation/" />
-  <LinkCard title="Agents" description="Add a custom agent that survives a sync." href="/workbench/using-it/agents/#using-a-custom-agent" />
-  <LinkCard title="settings.yml" description="The sync.paths schema and defaults." href="/workbench/reference/settings-yml/#sync" />
-  <LinkCard title="CLI commands" description="Reference for the workbench CLI." href="/workbench/reference/cli-commands/" />
+  <LinkCard title="Installation" description="Create a workbench, including from a custom source." href="/start-here/installation/" />
+  <LinkCard title="Agents" description="Add a custom agent that survives a sync." href="/using-it/agents/#using-a-custom-agent" />
+  <LinkCard title="settings.yml" description="The sync.paths schema and defaults." href="/reference/settings-yml/#sync" />
+  <LinkCard title="CLI commands" description="Reference for the workbench CLI." href="/reference/cli-commands/" />
 </CardGrid>

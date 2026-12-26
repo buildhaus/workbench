@@ -12,7 +12,7 @@ Slash commands guide every issue through a consistent pipeline, and each command
 
 <Pipeline />
 
-Ready to try it? Start with [Installation](/workbench/start-here/installation/), then [Your first issue](/workbench/start-here/first-issue/).
+Ready to try it? Start with [Installation](/start-here/installation/), then [Your first issue](/start-here/first-issue/).
 
 ## The problems Workbench solves
 
@@ -48,7 +48,7 @@ Workbench is a mono-repo template that `workbench init` clones from a source rep
 - wires resource repositories in under `resources/`
 - carries the standard configuration: `.opencode/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, `.workbench/` and `README.md`
 
-For configuration detail, see [Installation](/workbench/start-here/installation/) and the [`settings.yml`](/workbench/reference/settings-yml/) reference.
+For configuration detail, see [Installation](/start-here/installation/) and the [`settings.yml`](/reference/settings-yml/) reference.
 
 ### CLI
 
@@ -57,11 +57,11 @@ The `workbench` CLI is installed separately from the workbench it creates.
 | Command | What it does |
 |---|---|
 | `init` and `setup` | Create and set up a workbench |
-| `sync` | Syncs managed files from the source workbench ([Syncing updates](/workbench/using-it/syncing-updates/)) |
+| `sync` | Syncs managed files from the source workbench ([Syncing updates](/using-it/syncing-updates/)) |
 | `auth` | Stores credentials for external services |
-| `judge` | Scores state files against a rubric ([Jev quality gate](/workbench/configuring-it/jev-quality-gate/)) |
+| `judge` | Scores state files against a rubric ([Jev quality gate](/configuring-it/jev-quality-gate/)) |
 
-See [CLI commands](/workbench/reference/cli-commands/) for every command and flag.
+See [CLI commands](/reference/cli-commands/) for every command and flag.
 
 ### Agents and slash commands
 
@@ -72,7 +72,7 @@ Two commands work across steps:
 - **`/implement`** orchestrates the remaining steps automatically from an issue's current status.
 - **`/revert`** rolls an issue back to an earlier state.
 
-Read more in [The workflow](/workbench/using-it/workflow/), [Slash commands](/workbench/using-it/slash-commands/) and [Agents](/workbench/using-it/agents/).
+Read more in [The workflow](/using-it/workflow/), [Slash commands](/using-it/slash-commands/) and [Agents](/using-it/agents/).
 
 ### Project management tool
 
@@ -86,7 +86,7 @@ status:open → status:researched → status:planned → status:implemented → 
 
 The orchestrator advances the status as steps complete; running a single step command on its own does not change it.
 
-Set up your backend with [GitHub Issues](/workbench/configuring-it/github-issues/) or [Linear](/workbench/configuring-it/linear/).
+Set up your backend with [GitHub Issues](/configuring-it/github-issues/) or [Linear](/configuring-it/linear/).
 
 ## What a workbench contains
 
@@ -112,14 +112,14 @@ A workbench created by `workbench init` contains:
 A new workbench therefore starts with the default five-step flow: `ticket → research → plan → execute` (with its code review gate) `→ commit`.
 
 :::tip[Make it yours]
-Workflow steps, agents and rubrics are configurable in `.workbench/settings.yml`. For example, the Workbench repository itself adds an optional `document` step with its own documentation review gate. See [Workflow steps](/workbench/configuring-it/workflow-steps/) and [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/).
+Workflow steps, agents and rubrics are configurable in `.workbench/settings.yml`. For example, the Workbench repository itself adds an optional `document` step with its own documentation review gate. See [Workflow steps](/configuring-it/workflow-steps/) and [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/).
 :::
 
 ## Where to go next
 
 <CardGrid>
-  <LinkCard title="Installation" description="Install the CLI and create your first workbench." href="/workbench/start-here/installation/" />
-  <LinkCard title="Your first issue" description="Walk through an issue from start to finish." href="/workbench/start-here/first-issue/" />
-  <LinkCard title="The workflow" description="Understand the steps and statuses." href="/workbench/using-it/workflow/" />
-  <LinkCard title="CLI commands" description="Reference for the workbench CLI." href="/workbench/reference/cli-commands/" />
+  <LinkCard title="Installation" description="Install the CLI and create your first workbench." href="/start-here/installation/" />
+  <LinkCard title="Your first issue" description="Walk through an issue from start to finish." href="/start-here/first-issue/" />
+  <LinkCard title="The workflow" description="Understand the steps and statuses." href="/using-it/workflow/" />
+  <LinkCard title="CLI commands" description="Reference for the workbench CLI." href="/reference/cli-commands/" />
 </CardGrid>

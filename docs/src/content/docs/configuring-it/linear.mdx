@@ -9,7 +9,7 @@ Linear is one of the two `project_management` backends. Workbench drives your is
 
 The Linear issue is the source of truth: its description and its documents hold the workflow artefacts, and status is tracked with the `status-ticket` label group. Linear identifiers such as `PAP-1234` are unique across the workspace, so Workbench needs no repository for them.
 
-Using GitHub Issues instead? See [GitHub Issues](/workbench/configuring-it/github-issues/), or [how the two differ](#differences-from-github-issues).
+Using GitHub Issues instead? See [GitHub Issues](/configuring-it/github-issues/), or [how the two differ](#differences-from-github-issues).
 
 ## Setup and authentication
 
@@ -17,7 +17,7 @@ Using GitHub Issues instead? See [GitHub Issues](/workbench/configuring-it/githu
 
 <Steps>
 
-1. Make sure the workbench is installed and the GitHub CLI is authenticated (`gh auth login`). See [Installation](/workbench/start-here/installation/).
+1. Make sure the workbench is installed and the GitHub CLI is authenticated (`gh auth login`). See [Installation](/start-here/installation/).
 
 2. Confirm your Linear workspace and the issues you will work on.
 
@@ -95,13 +95,13 @@ You still need the [GitHub CLI](https://cli.github.com) (`gh`), even with Linear
 gh CLI is not authenticated. Run `gh auth login` first.
 ```
 
-Install and authenticate `gh` with `gh auth login` as in [Installation](/workbench/start-here/installation/).
+Install and authenticate `gh` with `gh auth login` as in [Installation](/start-here/installation/).
 
 ### Synced configuration and skill
 
 The Linear integration is the skill at `.workbench/workflow/skills/linear/SKILL.md`, linked into `.opencode` at `.opencode/skill/linear/SKILL.md` (the same file). Both harness configurations ship with the workbench.
 
-`.workbench/workflow`, `.opencode` and `.claude` are synced paths, so customisations to the skill and to the Linear MCP entries in `.opencode/opencode.json` and `.claude/settings.json` are overwritten by `workbench sync`. See [Syncing updates](/workbench/using-it/syncing-updates/).
+`.workbench/workflow`, `.opencode` and `.claude` are synced paths, so customisations to the skill and to the Linear MCP entries in `.opencode/opencode.json` and `.claude/settings.json` are overwritten by `workbench sync`. See [Syncing updates](/using-it/syncing-updates/).
 
 ## How issues, labels and documents are used
 
@@ -130,7 +130,7 @@ Workbench documents are native Linear documents attached to the issue, not comme
 - **Append-only contract** — never edit or reuse an existing document; post a new document through the workflow.
 
 :::caution[`/revert` cannot run on Linear]
-The integration does not support deleting Linear documents, so operations that need it stop before making any change. `/revert` stops before deleting anything, reports the limitation clearly and makes no changes: no document, label, description or relation mutation. See [Reverting an issue](/workbench/using-it/reverting-an-issue/).
+The integration does not support deleting Linear documents, so operations that need it stop before making any change. `/revert` stops before deleting anything, reports the limitation clearly and makes no changes: no document, label, description or relation mutation. See [Reverting an issue](/using-it/reverting-an-issue/).
 :::
 
 ### Status labels and the status guard
@@ -143,7 +143,7 @@ open → researched → planned → implemented → reviewed
 
 - **`needs-revision`** is set by the orchestrator when a review requests changes and is valid at any point in the flow.
 - **`decomposed`** is the terminal state for a decomposed epic; no further workflow steps apply.
-- **Your own statuses** — a configured workflow extends the allowed status set with its own statuses. See [Workflow steps](/workbench/configuring-it/workflow-steps/).
+- **Your own statuses** — a configured workflow extends the allowed status set with its own statuses. See [Workflow steps](/configuring-it/workflow-steps/).
 
 :::note[Status labels must live in the group]
 Before setting a status, Workbench checks the workspace for the status label and, if absent, creates it in the `status-ticket` label group. Custom workflow statuses and `needs-revision` may not exist yet. A status label outside the `status-ticket` group would not be recognised as a status.
@@ -243,7 +243,7 @@ The trailer creates bidirectional links in the Linear UI between the commit and 
 
 **Cause:** `workbench setup` requires `gh` authentication even when `project_management: linear`, because the workbench repository is on GitHub.
 
-**What to do:** Run `gh auth login` and retry. See [Installation](/workbench/start-here/installation/).
+**What to do:** Run `gh auth login` and retry. See [Installation](/start-here/installation/).
 
 </details>
 
@@ -252,7 +252,7 @@ The trailer creates bidirectional links in the Linear UI between the commit and 
 
 **Cause:** `.workbench/settings.yml` is missing `project_management`.
 
-**What to do:** Add `project_management: linear`. See [`settings.yml`](/workbench/reference/settings-yml/).
+**What to do:** Add `project_management: linear`. See [`settings.yml`](/reference/settings-yml/).
 
 </details>
 
@@ -263,7 +263,7 @@ The trailer creates bidirectional links in the Linear UI between the commit and 
 
 **Cause:** The issue has multiple `status-ticket` labels or a non-canonical status value.
 
-**What to do:** Keep exactly one allowed `status-ticket` value, or remove all status values to reset the start state. See [Workflow steps](/workbench/configuring-it/workflow-steps/) and [The workflow](/workbench/using-it/workflow/).
+**What to do:** Keep exactly one allowed `status-ticket` value, or remove all status values to reset the start state. See [Workflow steps](/configuring-it/workflow-steps/) and [The workflow](/using-it/workflow/).
 
 </details>
 
@@ -272,7 +272,7 @@ The trailer creates bidirectional links in the Linear UI between the commit and 
 
 **Cause:** The issue is not at the expected status for the operation.
 
-**What to do:** Confirm whether to proceed, or set the status to the expected value. See [The workflow](/workbench/using-it/workflow/).
+**What to do:** Confirm whether to proceed, or set the status to the expected value. See [The workflow](/using-it/workflow/).
 
 </details>
 
@@ -301,7 +301,7 @@ The trailer creates bidirectional links in the Linear UI between the commit and 
 
 **Cause:** Linear identifiers are unique across the workspace and take no repository; `/revert` treats any argument containing `/` as `owner/repo`.
 
-**What to do:** Use the `PREFIX-NUMBER` identifier on its own, for example `/revert PAP-1234`; see [Slash commands](/workbench/using-it/slash-commands/).
+**What to do:** Use the `PREFIX-NUMBER` identifier on its own, for example `/revert PAP-1234`; see [Slash commands](/using-it/slash-commands/).
 
 </details>
 
@@ -319,17 +319,17 @@ The trailer creates bidirectional links in the Linear UI between the commit and 
 
 **Cause:** Linear document deletion is not supported by the integration, so `/revert` stops before making any change (no document, label, description or relation mutation).
 
-**What to do:** Use the workflow to create documents; see [Reverting an issue](/workbench/using-it/reverting-an-issue/) for revert behaviour.
+**What to do:** Use the workflow to create documents; see [Reverting an issue](/using-it/reverting-an-issue/) for revert behaviour.
 
 </details>
 
-For general problems see [Troubleshooting](/workbench/reference/troubleshooting/).
+For general problems see [Troubleshooting](/reference/troubleshooting/).
 
 ## Related pages
 
 <CardGrid>
-  <LinkCard title="Your first issue" description="Walk an issue through the whole workflow." href="/workbench/start-here/first-issue/" />
-  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
-  <LinkCard title="Slash commands" description="Argument syntax and issue identifiers." href="/workbench/using-it/slash-commands/" />
-  <LinkCard title="GitHub Issues" description="The other backend." href="/workbench/configuring-it/github-issues/" />
+  <LinkCard title="Your first issue" description="Walk an issue through the whole workflow." href="/start-here/first-issue/" />
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/using-it/workflow/" />
+  <LinkCard title="Slash commands" description="Argument syntax and issue identifiers." href="/using-it/slash-commands/" />
+  <LinkCard title="GitHub Issues" description="The other backend." href="/configuring-it/github-issues/" />
 </CardGrid>

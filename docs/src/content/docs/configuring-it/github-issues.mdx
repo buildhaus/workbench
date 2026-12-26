@@ -9,7 +9,7 @@ GitHub Issues is the default `project_management` backend. Workbench drives your
 
 The GitHub issue is the source of truth: its description and its document comments hold the workflow artefacts, and status is tracked with `status:` labels.
 
-Using Linear instead? See [Linear](/workbench/configuring-it/linear/).
+Using Linear instead? See [Linear](/configuring-it/linear/).
 
 ## Setup and authentication
 
@@ -93,7 +93,7 @@ Workbench requires standard GitHub Issues, not Projects V2. Enable Issues in the
 
 The GitHub Issues integration is the skill at `.workbench/workflow/skills/github-issues/SKILL.md`, linked into `.opencode` at `.opencode/skill/github-issues/SKILL.md` (the same file).
 
-`.workbench/workflow` and `.opencode` are synced paths, so customisations to the skill are overwritten by `workbench sync`. See [Syncing updates](/workbench/using-it/syncing-updates/).
+`.workbench/workflow` and `.opencode` are synced paths, so customisations to the skill are overwritten by `workbench sync`. See [Syncing updates](/using-it/syncing-updates/).
 
 ## Passing the repository with an issue number
 
@@ -134,7 +134,7 @@ Only `/revert` does. Any argument containing `/` is treated as `owner/repo`:
 /revert 54 acme/app
 ```
 
-`/revert` fails with `Usage: /revert <issue-id> [state] [owner/repo]` for missing, extra or unrecognised arguments. See [Slash commands](/workbench/using-it/slash-commands/#revert) for the parsing rules.
+`/revert` fails with `Usage: /revert <issue-id> [state] [owner/repo]` for missing, extra or unrecognised arguments. See [Slash commands](/using-it/slash-commands/#revert) for the parsing rules.
 
 `/implement`, `/commit` and the other stage commands (`/ticket`, `/research`, `/plan`, `/execute`, `/review` and `/document`) use the current repository or ask.
 
@@ -176,7 +176,7 @@ GitHub Issues has no native document type, so each Workbench document is posted 
 Because documents are comments, they are visible and searchable in the issue's comment thread. Editing or deleting one by hand breaks the append-only contract and the marker. Post new documents through the workflow, or use `/revert`.
 :::
 
-**Deletion.** `/revert` is the one exception to append-only. It deletes workbench document comments (each split part and each `(part N)` follow-up is a separate comment) and never deletes human comments, dependency marker comments or `Original PRD` documents. A 404 on delete is treated as already deleted. See [Reverting an issue](/workbench/using-it/reverting-an-issue/).
+**Deletion.** `/revert` is the one exception to append-only. It deletes workbench document comments (each split part and each `(part N)` follow-up is a separate comment) and never deletes human comments, dependency marker comments or `Original PRD` documents. A 404 on delete is treated as already deleted. See [Reverting an issue](/using-it/reverting-an-issue/).
 
 ### Status labels and the status guard
 
@@ -188,7 +188,7 @@ status:open → status:researched → status:planned → status:implemented → 
 
 - **`status:needs-revision`** is set by the orchestrator when a review requests changes and is valid at any point in the flow.
 - **`status:decomposed`** is the terminal state for a decomposed epic; no further workflow steps apply.
-- **Your own statuses** — a configured workflow extends the allowed status set with its own statuses. See [Workflow steps](/workbench/configuring-it/workflow-steps/).
+- **Your own statuses** — a configured workflow extends the allowed status set with its own statuses. See [Workflow steps](/configuring-it/workflow-steps/).
 
 :::note[Closing an issue does not change its status]
 GitHub's issue open/closed `state` field is ignored by the status guard: the `status:` labels are the only status signal, so change the label rather than closing or reopening the issue.
@@ -306,7 +306,7 @@ Sub-issues API not available for this repo — enable it at https://github.com/{
 
 **Cause:** `workbench setup` found `gh` not logged in.
 
-**What to do:** Run `gh auth login` and retry. See [Installation](/workbench/start-here/installation/).
+**What to do:** Run `gh auth login` and retry. See [Installation](/start-here/installation/).
 
 </details>
 
@@ -315,7 +315,7 @@ Sub-issues API not available for this repo — enable it at https://github.com/{
 
 **Cause:** `.workbench/settings.yml` is missing `project_management`.
 
-**What to do:** Add the key with `github-issues` (or another tool). See [`settings.yml`](/workbench/reference/settings-yml/).
+**What to do:** Add the key with `github-issues` (or another tool). See [`settings.yml`](/reference/settings-yml/).
 
 </details>
 
@@ -357,7 +357,7 @@ The message continues: `The target repo '{owner}/{repo}' has GitHub Issues disab
 
 **Cause:** The issue has multiple `status:` labels or a non-canonical status label.
 
-**What to do:** Keep exactly one allowed `status:` label, or remove all `status:` labels to reset to the start state. See [Workflow steps](/workbench/configuring-it/workflow-steps/) and [The workflow](/workbench/using-it/workflow/).
+**What to do:** Keep exactly one allowed `status:` label, or remove all `status:` labels to reset to the start state. See [Workflow steps](/configuring-it/workflow-steps/) and [The workflow](/using-it/workflow/).
 
 </details>
 
@@ -366,7 +366,7 @@ The message continues: `The target repo '{owner}/{repo}' has GitHub Issues disab
 
 **Cause:** The issue is not at the expected status for the operation.
 
-**What to do:** Confirm whether to proceed, or set the status to the expected value. See [The workflow](/workbench/using-it/workflow/).
+**What to do:** Confirm whether to proceed, or set the status to the expected value. See [The workflow](/using-it/workflow/).
 
 </details>
 
@@ -413,7 +413,7 @@ The message continues: `The target repo '{owner}/{repo}' has GitHub Issues disab
 
 **Cause:** Only workbench document comments (including split parts and `(part N)` follow-ups) are deleted; human comments, dependency markers and `Original PRD` documents are kept.
 
-**What to do:** See [Reverting an issue](/workbench/using-it/reverting-an-issue/) for what `/revert` deletes and keeps.
+**What to do:** See [Reverting an issue](/using-it/reverting-an-issue/) for what `/revert` deletes and keeps.
 
 </details>
 
@@ -426,13 +426,13 @@ The message continues: `The target repo '{owner}/{repo}' has GitHub Issues disab
 
 </details>
 
-For general problems see [Troubleshooting](/workbench/reference/troubleshooting/).
+For general problems see [Troubleshooting](/reference/troubleshooting/).
 
 ## Related pages
 
 <CardGrid>
-  <LinkCard title="Your first issue" description="Walk an issue through the whole workflow." href="/workbench/start-here/first-issue/" />
-  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
-  <LinkCard title="Reverting an issue" description="What /revert deletes and keeps on an issue." href="/workbench/using-it/reverting-an-issue/" />
-  <LinkCard title="Linear" description="The other backend, and how it differs." href="/workbench/configuring-it/linear/#differences-from-github-issues" />
+  <LinkCard title="Your first issue" description="Walk an issue through the whole workflow." href="/start-here/first-issue/" />
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/using-it/workflow/" />
+  <LinkCard title="Reverting an issue" description="What /revert deletes and keeps on an issue." href="/using-it/reverting-an-issue/" />
+  <LinkCard title="Linear" description="The other backend, and how it differs." href="/configuring-it/linear/#differences-from-github-issues" />
 </CardGrid>

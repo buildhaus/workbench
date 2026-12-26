@@ -55,4 +55,4 @@ The site describes the behaviour on `main`. When a change is unreleased (the ver
 
 Pages that are still placeholders show a `caution` block saying the page is not written yet (`:::caution[Coming soon]`). Replace a placeholder with real content only when the change supplies that content, and do not remove a placeholder for an unrelated change.
 
-Internal links must resolve. Use paths under the `/workbench` base path (or relative page links) and check that linked pages exist. Run `cd docs && npm run build` from the repository root; the build runs `starlight-links-validator` and fails on a broken internal link.
+Internal links must resolve. Use root-relative paths such as `/using-it/workflow/` (or relative page links) and check that linked pages exist. Run `cd docs && npm run build` from the repository root; the build runs `starlight-links-validator` and fails on a broken internal link.

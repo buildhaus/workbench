@@ -59,7 +59,7 @@ npm run dev    # local preview with hot reload
 npm run build  # production build; also checks internal links
 ```
 
-The site builds under the `/workbench` base path and is deployed to GitHub Pages by `.github/workflows/docs.yml` as part of each release, after npm and JSR have succeeded. It can also be published by hand with the **Docs** workflow. Deployments run from release tags, so the `github-pages` environment must allow `v*` tags. A pull request that touches `docs/` runs the build and the internal link check, and a broken internal link fails the check.
+The site is served from the root of `workbench.buildhaus.ai` and is deployed to GitHub Pages by `.github/workflows/docs.yml` as part of each release, after npm and JSR have succeeded. It can also be published by hand with the **Docs** workflow. Deployments run from release tags, so the `github-pages` environment must allow `v*` tags. A pull request that touches `docs/` runs the build and the internal link check, and a broken internal link fails the check.
 
 ## Submitting a pull request
 

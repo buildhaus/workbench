@@ -5,9 +5,9 @@
 [![JSR](https://jsr.io/badges/@buildhaus/workbench)](https://jsr.io/@buildhaus/workbench)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/buildhaus/workbench/blob/main/LICENSE)
 
-The `workbench` CLI creates and maintains a [Workbench](https://buildhaus.github.io/workbench/start-here/what-is-workbench/): a mono-repo template that gives teams a consistent environment and structured slash-command workflows for working with AI coding agents.
+The `workbench` CLI creates and maintains a [Workbench](https://workbench.buildhaus.ai/start-here/what-is-workbench/): a mono-repo template that gives teams a consistent environment and structured slash-command workflows for working with AI coding agents.
 
-**[Read the documentation →](https://buildhaus.github.io/workbench/)**
+**[Read the documentation →](https://workbench.buildhaus.ai/)**
 
 ## Quick start
 
@@ -31,7 +31,7 @@ Or without prompts:
 workbench init --no-tui --name my-project --org myorg --code-repository https://github.com/myorg/api
 ```
 
-[Installation](https://buildhaus.github.io/workbench/start-here/installation/) covers installing from JSR or source, the setup wizard and existing workbenches.
+[Installation](https://workbench.buildhaus.ai/start-here/installation/) covers installing from JSR or source, the setup wizard and existing workbenches.
 
 ## Commands
 
@@ -43,9 +43,9 @@ workbench init --no-tui --name my-project --org myorg --code-repository https://
 | `workbench auth` | Stores or removes credentials for external services |
 | `workbench judge` | Scores files against a rubric with TypeSafe Jev |
 
-Run any command with `--help` to see its options. [CLI commands](https://buildhaus.github.io/workbench/reference/cli-commands/) lists every flag, exit code and error message.
+Run any command with `--help` to see its options. [CLI commands](https://workbench.buildhaus.ai/reference/cli-commands/) lists every flag, exit code and error message.
 
-If something goes wrong, see [Troubleshooting](https://buildhaus.github.io/workbench/reference/troubleshooting/).
+If something goes wrong, see [Troubleshooting](https://workbench.buildhaus.ai/reference/troubleshooting/).
 
 ## Contributing
 
