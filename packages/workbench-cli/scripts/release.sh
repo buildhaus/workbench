@@ -8,6 +8,13 @@ if [[ "$RELEASE_TYPE" != "major" && "$RELEASE_TYPE" != "minor" && "$RELEASE_TYPE
   exit 1
 fi
 
+CURRENT_BRANCH="$(git branch --show-current)"
+
+if [[ "$CURRENT_BRANCH" != "main" ]]; then
+  echo "Error: releases can only be made from the main branch (currently on: '${CURRENT_BRANCH:-detached HEAD}')"
+  exit 1
+fi
+
 echo "This will:"
 echo "  1. Bump the $RELEASE_TYPE version number"
 echo "  2. Push main with the newly created tag to origin"
