@@ -4,8 +4,7 @@ import starlight from "@astrojs/starlight"
 import starlightLinksValidator from "starlight-links-validator"
 
 export default defineConfig({
-  site: "https://buildhaus.github.io",
-  base: "/workbench",
+  site: "https://workbench.buildhaus.ai",
   integrations: [
     starlight({
       title: "Workbench",

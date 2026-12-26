@@ -80,7 +80,7 @@ workflow:
 - `execute` is two-stage: `implemented` on agent success, then `reviewed` when the review passes.
 - The snippet is a complete `workflow` section, because a partial section is not merged with the default flow and must pass flow validation.
 
-The Workbench repository ships a second gate: its optional `document` step uses `review` with `agent: reviewer`, `rubric: docs` and `status: docs-reviewed`. See [Switching on the documentation step](/workbench/configuring-it/workflow-steps/#switching-on-the-documentation-step).
+The Workbench repository ships a second gate: its optional `document` step uses `review` with `agent: reviewer`, `rubric: docs` and `status: docs-reviewed`. See [Switching on the documentation step](/configuring-it/workflow-steps/#switching-on-the-documentation-step).
 
 ### Status effects
 
@@ -92,7 +92,7 @@ A gate changes when a step's statuses are set. A step's **completion status** is
 | Gate without `review.status` | The step's `status` is deferred past the review and set only when the review passes. |
 | Statusless step with a gate | No status changes at all. |
 
-The `review` stop-step alias resolves to the first enabled step declaring `review.status` (in this repository, `execute` with `reviewed`). See [The workflow](/workbench/using-it/workflow/) for the status model.
+The `review` stop-step alias resolves to the first enabled step declaring `review.status` (in this repository, `execute` with `reviewed`). See [The workflow](/using-it/workflow/) for the status model.
 
 ### Flow validation and runtime checks
 
@@ -104,7 +104,7 @@ Flow validation runs inside `/implement` before any agent is dispatched; there i
 
 Flow validation does **not** check that the rubric file at `.workbench/workflow/rubrics/{rubric}.yml` exists or is valid. The reviewer handles a missing rubric file at run time: for `code` it uses the built-in code review process, and for any other rubric it stops and reports `failed: rubric not found`.
 
-See [Flow validation](/workbench/configuring-it/workflow-steps/#flow-validation) for the full list of rules.
+See [Flow validation](/configuring-it/workflow-steps/#flow-validation) for the full list of rules.
 
 ### Changing or removing a gate
 
@@ -114,9 +114,9 @@ To remove a gate, delete the step's `review` object. Then:
 
 - **The step's status is no longer deferred.** With no gate, `status` is set when the step's agent succeeds.
 - **Check the completion status.** If `review.status` was the step's only completion status, add `status` or ensure another completion status, because the completion-status flow rule and the allowed status set are affected.
-- **Check in-flight issues.** An issue left on a removed `review.status` is no longer a valid starting point: `/implement` stops with `Status-ticket validation failed` (`invalid value`) and its status needs resetting. See [Removing a step](/workbench/configuring-it/workflow-steps/#removing-a-step) for the validation text.
+- **Check in-flight issues.** An issue left on a removed `review.status` is no longer a valid starting point: `/implement` stops with `Status-ticket validation failed` (`invalid value`) and its status needs resetting. See [Removing a step](/configuring-it/workflow-steps/#removing-a-step) for the validation text.
 
-For [`/revert`](/workbench/using-it/reverting-an-issue/), review-gate artefacts (`Review:` documents and local review copies) belong to the `review.status` point.
+For [`/revert`](/using-it/reverting-an-issue/), review-gate artefacts (`Review:` documents and local review copies) belong to the `review.status` point.
 
 ## How a review gate runs
 
@@ -215,7 +215,7 @@ A `pass` verdict ends the loop and leads to the completion status, or to the man
 
 - **The budget is per run.** It resets on each `/implement` run. `0` allows no revisions, so the first `revise` escalates immediately.
 - **Round numbers carry on.** Agent review round numbering starts at round `1`, or at the latest agent review round + 1 when resuming from `needs-revision`. It counts only agent review `Review:` documents and rounds; manual gate documents and manual rounds never advance it.
-- **Manual rounds are separate.** `max_review_rounds` caps agent review rounds only, and manual feedback rounds neither consume nor reset the budget. A manual feedback round that re-runs the review gate in the same `/implement` run continues the same run's loop: next agent round number, the same revisions-used-in-this-run budget and the same cap and escalation behaviour. See [Manual review](/workbench/configuring-it/workflow-steps/#manual-review).
+- **Manual rounds are separate.** `max_review_rounds` caps agent review rounds only, and manual feedback rounds neither consume nor reset the budget. A manual feedback round that re-runs the review gate in the same `/implement` run continues the same run's loop: next agent round number, the same revisions-used-in-this-run budget and the same cap and escalation behaviour. See [Manual review](/configuring-it/workflow-steps/#manual-review).
 
 ### Escalation
 
@@ -224,7 +224,7 @@ Escalation happens on an `escalate` verdict, or on `revise` at the cap (after `m
 You are shown the findings, the options (rerun `/implement` after addressing them, or adjust manually) and a `Recommended default:`. The run reports `Partial` with `Final Stop Reason: review escalated at {step} round {N}`.
 
 :::note[Not the same as question escalation]
-Review escalation is fixed by the implement skill. The `orchestrator.escalation` settings (`escalate_on_blocking`, `escalate_on_critical`, `max_auto_answers_per_step`) control when agent questions are escalated to you. See [`settings.yml`](/workbench/reference/settings-yml/#orchestrator).
+Review escalation is fixed by the implement skill. The `orchestrator.escalation` settings (`escalate_on_blocking`, `escalate_on_critical`, `max_auto_answers_per_step`) control when agent questions are escalated to you. See [`settings.yml`](/reference/settings-yml/#orchestrator).
 :::
 
 ### Resuming from needs-revision
@@ -240,10 +240,10 @@ Conditions are not evaluated when resuming from `needs-revision`; dispatch route
 
 `log_review_documents` is a workflow-level boolean, default `true`. Review documents drive resume routing and round numbering, so it is worth leaving on. They are append-only and the latest is used.
 
-- **When `true`** — the reviewer posts a `Review:` document titled `Review: {issue_id} - {step} (round {round})` with the full report, plus a local convenience copy at `thoughts/reviews/{issue_id}_{step}_round{round}_review.md`. The document is created through the project management tool's append-only document operation; see [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/) for how documents are stored.
+- **When `true`** — the reviewer posts a `Review:` document titled `Review: {issue_id} - {step} (round {round})` with the full report, plus a local convenience copy at `thoughts/reviews/{issue_id}_{step}_round{round}_review.md`. The document is created through the project management tool's append-only document operation; see [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/) for how documents are stored.
 - **When `false`** — no agent review document and no local copy are produced. The resume-from-`needs-revision` path then has no `Review:` document to name the step, and escalates asking which reviewed step to revise.
 
-Manual review gate documents use `(manual round N)` titles, a `Manual Review: yes` header and an `approval` or `feedback` verdict. They are covered in [Manual review](/workbench/configuring-it/workflow-steps/#manual-review).
+Manual review gate documents use `(manual round N)` titles, a `Manual Review: yes` header and an `approval` or `feedback` verdict. They are covered in [Manual review](/configuring-it/workflow-steps/#manual-review).
 
 ### The judge setting
 
@@ -254,7 +254,7 @@ Manual review gate documents use `(manual round N)` titles, a `Manual Review: ye
 
 Before running the judge, the gate requires `workbench` on PATH and `TYPESAFE_API_KEY` set; if either is missing, the review step `failed`. Judge exit codes map `0` → pass, `10` → revise, `20` → escalate, and `1`/`2` → the review step `failed` with the stderr message.
 
-See [Jev quality gate](/workbench/configuring-it/jev-quality-gate/) for what Jev adds, setup, scoring and the `workbench judge` command.
+See [Jev quality gate](/configuring-it/jev-quality-gate/) for what Jev adds, setup, scoring and the `workbench judge` command.
 
 ## Rubrics
 
@@ -329,7 +329,7 @@ Then reference it with `review.rubric: my-review`.
 Adding a `jev` block enables Jev scoring when `workflow.judge: jev`. It must follow the [validation rules](#validation-rules-and-when-they-apply).
 
 :::caution[Copy, do not edit, a shipped rubric]
-Shipped rubrics are workbench-owned and synced with `workbench sync`, and per-project overrides are not supported yet. `.workbench/workflow` is a managed `sync.paths` entry, so editing a shipped rubric in place is overwritten on the next sync. Sync merges over same-named files and keeps destination-only files: a distinct-named custom rubric (such as `my-review.yml`) survives, while a custom file reusing a shipped name can be overwritten. See [Syncing updates](/workbench/using-it/syncing-updates/).
+Shipped rubrics are workbench-owned and synced with `workbench sync`, and per-project overrides are not supported yet. `.workbench/workflow` is a managed `sync.paths` entry, so editing a shipped rubric in place is overwritten on the next sync. Sync merges over same-named files and keeps destination-only files: a distinct-named custom rubric (such as `my-review.yml`) survives, while a custom file reusing a shipped name can be overwritten. See [Syncing updates](/using-it/syncing-updates/).
 :::
 
 ### Rubric fields
@@ -402,7 +402,7 @@ The loader does not validate `target`, `description`, `checklist` or unknown ext
 
 **Cause:** Statuses must be unique across all configured steps (including disabled) and must not be `needs-revision` or `decomposed`.
 
-**What to do:** Pick a distinct, unreserved status value. See [Workflow steps](/workbench/configuring-it/workflow-steps/).
+**What to do:** Pick a distinct, unreserved status value. See [Workflow steps](/configuring-it/workflow-steps/).
 
 </details>
 
@@ -411,7 +411,7 @@ The loader does not validate `target`, `description`, `checklist` or unknown ext
 
 **Cause:** The issue still has a `review.status` label that is no longer in the allowed status set.
 
-**What to do:** Reset the issue's status to an allowed value, or restore the gate or step configuration. See [Workflow steps](/workbench/configuring-it/workflow-steps/).
+**What to do:** Reset the issue's status to an allowed value, or restore the gate or step configuration. See [Workflow steps](/configuring-it/workflow-steps/).
 
 </details>
 
@@ -429,7 +429,7 @@ The loader does not validate `target`, `description`, `checklist` or unknown ext
 
 **Cause:** The step is disabled, the step was skipped by its condition, the step has no `review` key, or you ran a stage command other than `/implement` or `/review`.
 
-**What to do:** Enable the step, check its condition, add `review`, or use `/implement` (or `/review` for a standalone default review). See [Workflow steps](/workbench/configuring-it/workflow-steps/).
+**What to do:** Enable the step, check its condition, add `review`, or use `/implement` (or `/review` for a standalone default review). See [Workflow steps](/configuring-it/workflow-steps/).
 
 </details>
 
@@ -465,7 +465,7 @@ The loader does not validate `target`, `description`, `checklist` or unknown ext
 
 **Cause:** Shipped rubrics live in `.workbench/workflow` (a managed sync path) and are workbench-owned.
 
-**What to do:** Create a distinct-named custom rubric (for example `my-review.yml`) and reference it, or change the source workbench. Per-project overrides are not supported yet. See [Syncing updates](/workbench/using-it/syncing-updates/).
+**What to do:** Create a distinct-named custom rubric (for example `my-review.yml`) and reference it, or change the source workbench. Per-project overrides are not supported yet. See [Syncing updates](/using-it/syncing-updates/).
 
 </details>
 
@@ -523,17 +523,17 @@ The loader does not validate `target`, `description`, `checklist` or unknown ext
 
 **Cause:** With `judge: jev`, `workbench` is not on PATH or `TYPESAFE_API_KEY` is unset; or the judge exited `1`/`2`, failing the step with the stderr message (for example `TYPESAFE_API_KEY is not set and no stored credential was found.`).
 
-**What to do:** Install the CLI on PATH and set `TYPESAFE_API_KEY` for the gate; check the stderr message for other judge errors. See [Jev quality gate](/workbench/configuring-it/jev-quality-gate/).
+**What to do:** Install the CLI on PATH and set `TYPESAFE_API_KEY` for the gate; check the stderr message for other judge errors. See [Jev quality gate](/configuring-it/jev-quality-gate/).
 
 </details>
 
-For general problems see [Troubleshooting](/workbench/reference/troubleshooting/); for step configuration problems see [Workflow steps](/workbench/configuring-it/workflow-steps/).
+For general problems see [Troubleshooting](/reference/troubleshooting/); for step configuration problems see [Workflow steps](/configuring-it/workflow-steps/).
 
 ## Related pages
 
 <CardGrid>
-  <LinkCard title="Workflow steps" description="Configure steps, statuses, conditions and manual reviews." href="/workbench/configuring-it/workflow-steps/" />
-  <LinkCard title="Jev quality gate" description="The optional judge for reviews." href="/workbench/configuring-it/jev-quality-gate/" />
-  <LinkCard title="Agents" description="What the reviewer reads and produces." href="/workbench/using-it/agents/#reviewer" />
-  <LinkCard title="settings.yml" description="Every key, type and default." href="/workbench/reference/settings-yml/" />
+  <LinkCard title="Workflow steps" description="Configure steps, statuses, conditions and manual reviews." href="/configuring-it/workflow-steps/" />
+  <LinkCard title="Jev quality gate" description="The optional judge for reviews." href="/configuring-it/jev-quality-gate/" />
+  <LinkCard title="Agents" description="What the reviewer reads and produces." href="/using-it/agents/#reviewer" />
+  <LinkCard title="settings.yml" description="Every key, type and default." href="/reference/settings-yml/" />
 </CardGrid>

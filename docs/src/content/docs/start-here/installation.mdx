@@ -5,7 +5,7 @@ description: Go from nothing to a working workbench. Install the CLI, create a n
 
 import { CardGrid, LinkCard, Steps, TabItem, Tabs } from "@astrojs/starlight/components"
 
-New to the idea? [What is Workbench](/workbench/start-here/what-is-workbench/) explains what a workbench is and why you might want one.
+New to the idea? [What is Workbench](/start-here/what-is-workbench/) explains what a workbench is and why you might want one.
 
 ## Prerequisites
 
@@ -61,7 +61,7 @@ Check that the CLI runs and reports its version:
 workbench --version
 ```
 
-For the complete command reference, see [CLI commands](/workbench/reference/cli-commands/).
+For the complete command reference, see [CLI commands](/reference/cli-commands/).
 
 ## Create a workbench
 
@@ -144,7 +144,7 @@ The outcomes depend on which flags you pass:
 - **With one or more repository flags**, setup runs in the same command, adding submodules, writing configuration and committing the result.
 - **With `--remote`**, it creates a private repository named `<org>/<name>` and sets it as `origin`.
 
-These are the common flags. See [CLI commands](/workbench/reference/cli-commands/#workbench-init) for the full reference.
+These are the common flags. See [CLI commands](/reference/cli-commands/#workbench-init) for the full reference.
 
 | Flag | Description | Default |
 |---|---|---|
@@ -209,13 +209,13 @@ workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/
 A successful install and setup leaves you with:
 
 - **`.workbench/config.yaml`** — the selected GitHub organisation, the code and resource repositories with their branches, and the source repository recorded by `workbench init` and preserved by `workbench setup`.
-- **`.workbench/settings.yml`** — the chosen project management backend in `project_management`. See the [`settings.yml`](/workbench/reference/settings-yml/) reference.
+- **`.workbench/settings.yml`** — the chosen project management backend in `project_management`. See the [`settings.yml`](/reference/settings-yml/) reference.
 - **Git submodules** — code repositories under `projects/` and resource repositories under `resources/`.
 - **A configuration commit** — the setup wizard commits the configuration with the message `(chore) configure workbench`.
 
 ## Troubleshooting
 
-If something goes wrong, look for your message below. [Troubleshooting](/workbench/reference/troubleshooting/) has the full guidance.
+If something goes wrong, look for your message below. [Troubleshooting](/reference/troubleshooting/) has the full guidance.
 
 <details>
 <summary>`A folder named "<name>" already exists in the current directory.`</summary>
@@ -262,10 +262,10 @@ You are not in a workbench root. Run setup from the workbench root.
 ## Next steps
 
 <CardGrid>
-  <LinkCard title="Your first issue" description="Walk through an issue from start to finish." href="/workbench/start-here/first-issue/" />
-  <LinkCard title="Workflow steps" description="Customise the pipeline for your team." href="/workbench/configuring-it/workflow-steps/" />
-  <LinkCard title="GitHub Issues" description="Set up the GitHub Issues backend." href="/workbench/configuring-it/github-issues/" />
-  <LinkCard title="Linear" description="Set up the Linear backend." href="/workbench/configuring-it/linear/" />
+  <LinkCard title="Your first issue" description="Walk through an issue from start to finish." href="/start-here/first-issue/" />
+  <LinkCard title="Workflow steps" description="Customise the pipeline for your team." href="/configuring-it/workflow-steps/" />
+  <LinkCard title="GitHub Issues" description="Set up the GitHub Issues backend." href="/configuring-it/github-issues/" />
+  <LinkCard title="Linear" description="Set up the Linear backend." href="/configuring-it/linear/" />
 </CardGrid>
 
-Once you are up and running, [Syncing updates](/workbench/using-it/syncing-updates/) shows how to keep your workbench current.
+Once you are up and running, [Syncing updates](/using-it/syncing-updates/) shows how to keep your workbench current.

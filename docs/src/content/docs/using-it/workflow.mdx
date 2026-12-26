@@ -15,7 +15,7 @@ There are two ways to work:
 - **Run it all** with `/implement`, for status-driven resume, gates and reporting.
 - **Take one step at a time** with the stage commands, to inspect or steer the work between steps.
 
-For a walked example, see [Your first issue](/workbench/start-here/first-issue/).
+For a walked example, see [Your first issue](/start-here/first-issue/).
 
 ## The default workflow
 
@@ -37,7 +37,7 @@ Here is what happens in each one:
 - **`execute`** — implements the plan and records progress and deviations in execution notes, setting `implemented`. A review gate then runs the `reviewer` agent against the `code` rubric; when the review passes, the status becomes `reviewed` and a `Review:` document is logged.
 - **`commit`** — groups the changes into atomic conventional commits after you confirm, with the `Delivers` trailer on the first commit. This step sets no status and produces no project management document.
 
-[Agents](/workbench/using-it/agents/) covers each agent in detail.
+[Agents](/using-it/agents/) covers each agent in detail.
 
 :::note[Where is the review step?]
 The review gate is part of `execute`, not a separate step in the default flow. `review` is also accepted as a stop-step alias; see [Stopping at a step](#stopping-at-a-step).
@@ -49,9 +49,9 @@ The review gate is part of `execute`, not a separate step in the default flow. `
 |---|---|---|
 | `max_review_rounds` | `2` | Up to two revisions per run |
 | `log_review_documents` | `true` | Review documents are logged |
-| `judge` | `none` | The optional [Jev judge](/workbench/configuring-it/jev-quality-gate/) is off |
+| `judge` | `none` | The optional [Jev judge](/configuring-it/jev-quality-gate/) is off |
 
-[Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) explains what these control.
+[Review gates and rubrics](/configuring-it/review-gates-and-rubrics/) explains what these control.
 
 ## What each step produces
 
@@ -61,7 +61,7 @@ The project management tool is the source of truth for the workflow. Each step e
 
 - Documents are append-only and titled with the issue ID and a subject.
 - Follow-ups add `(part N)` and are complete on their own.
-- On [GitHub Issues](/workbench/configuring-it/github-issues/) they are stored as issue comments; on [Linear](/workbench/configuring-it/linear/) they are stored as documents on the issue.
+- On [GitHub Issues](/configuring-it/github-issues/) they are stored as issue comments; on [Linear](/configuring-it/linear/) they are stored as documents on the issue.
 
 ### The implementation report
 
@@ -99,8 +99,8 @@ none → open → researched → planned → implemented → reviewed
 
 Status is stored as labels on the project management issue, and non-status labels are always preserved:
 
-- [GitHub Issues](/workbench/configuring-it/github-issues/) uses `status:`-prefixed labels (`status:open`, `status:researched` and so on).
-- [Linear](/workbench/configuring-it/linear/) uses the `status-ticket` label group with the same lowercase values.
+- [GitHub Issues](/configuring-it/github-issues/) uses `status:`-prefixed labels (`status:open`, `status:researched` and so on).
+- [Linear](/configuring-it/linear/) uses the `status-ticket` label group with the same lowercase values.
 
 ### How /implement resumes
 
@@ -125,7 +125,7 @@ A step can carry an optional natural-language condition that `/implement` evalua
 - **A skipped step leaves no trace on the issue.** It runs no agent or gate, sets no status and creates no documents; the skip is recorded in the run report.
 - **Conditions do not always apply.** They are not evaluated when resuming from `needs-revision`, and direct stage commands ignore them.
 
-See [Step conditions](/workbench/configuring-it/workflow-steps/#step-conditions) for how to configure them.
+See [Step conditions](/configuring-it/workflow-steps/#step-conditions) for how to configure them.
 
 ### Reviews and needs-revision
 
@@ -137,7 +137,7 @@ The default `execute` review gate runs the `reviewer` agent against the `code` r
 
 When a run stops this way, address the findings yourself and run `/implement` again. Resuming from `needs-revision` re-runs the review first at the next round, and sends findings back to the producing agent only if that review still requests changes. The revision budget resets on each run, while review round numbering continues from the existing `Review:` documents.
 
-See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) for the full loop.
+See [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/) for the full loop.
 
 ### Manual review gates
 
@@ -147,7 +147,7 @@ A step can be configured with `manual_review: true` to pause `/implement` for yo
 - There is no waiting status label while a run waits at a manual gate.
 - Only `/implement` enforces manual review; stage commands ignore it.
 
-See [Manual review](/workbench/configuring-it/workflow-steps/#manual-review) for how to configure it.
+See [Manual review](/configuring-it/workflow-steps/#manual-review) for how to configure it.
 
 ## Running everything with /implement
 
@@ -190,7 +190,7 @@ The orchestrator announces and runs each step in turn. Along the way it:
 - writes the `Implementation Report:`
 - stops on a blocker, failure or escalated review
 
-The final summary reports Complete or Partial with a stop reason. If a run stops unexpectedly, see [Troubleshooting](/workbench/reference/troubleshooting/).
+The final summary reports Complete or Partial with a stop reason. If a run stops unexpectedly, see [Troubleshooting](/reference/troubleshooting/).
 
 ### Stopping at a step
 
@@ -202,10 +202,10 @@ The optional second argument is the name of an enabled step or the alias `review
 | `/implement 54 execute` | `implemented` (before review) |
 | `/implement 54 review` | `reviewed` |
 
-The argument is case-insensitive, normalised to lowercase and validated before any agent runs, and its stop point must be later than the issue's current progression. See [Slash commands](/workbench/using-it/slash-commands/#implement) for the full reference.
+The argument is case-insensitive, normalised to lowercase and validated before any agent runs, and its stop point must be later than the issue's current progression. See [Slash commands](/using-it/slash-commands/#implement) for the full reference.
 
 :::tip[Need to go backwards?]
-To roll an issue back to an earlier state, use `/revert`; it is user-invoked and never run by `/implement`. See [Reverting an issue](/workbench/using-it/reverting-an-issue/).
+To roll an issue back to an earlier state, use `/revert`; it is user-invoked and never run by `/implement`. See [Reverting an issue](/using-it/reverting-an-issue/).
 :::
 
 ## Running one step at a time
@@ -223,7 +223,7 @@ In the manual flow, `/review` is run separately after `/execute`:
 /commit 54
 ```
 
-Each takes an issue ID and is best run in a fresh session. See [Slash commands](/workbench/using-it/slash-commands/) for argument details and examples.
+Each takes an issue ID and is best run in a fresh session. See [Slash commands](/using-it/slash-commands/) for argument details and examples.
 
 :::caution[Stage commands do not move the status label]
 Stage commands do not change the issue's status label, do not evaluate step conditions and ignore `manual_review`; only `/implement` drives statuses and resume. A later `/implement` therefore starts from the issue's current status label rather than from the steps you ran manually.
@@ -236,8 +236,8 @@ Steps, agents, statuses, review gates, manual gates and step conditions are all 
 As an example of a configurable extra step, the Workbench repository itself adds a `document` step that runs the `documenter` agent with a `docs` review gate. New workbenches created by `workbench init` do not include it.
 
 <CardGrid>
-  <LinkCard title="Workflow steps" description="Configure steps, statuses, conditions and manual reviews." href="/workbench/configuring-it/workflow-steps/" />
-  <LinkCard title="Review gates and rubrics" description="Decide what gets reviewed, and against what." href="/workbench/configuring-it/review-gates-and-rubrics/" />
-  <LinkCard title="Agents" description="Meet the agent behind each step." href="/workbench/using-it/agents/" />
-  <LinkCard title="settings.yml" description="Look up any setting, its type and its default." href="/workbench/reference/settings-yml/" />
+  <LinkCard title="Workflow steps" description="Configure steps, statuses, conditions and manual reviews." href="/configuring-it/workflow-steps/" />
+  <LinkCard title="Review gates and rubrics" description="Decide what gets reviewed, and against what." href="/configuring-it/review-gates-and-rubrics/" />
+  <LinkCard title="Agents" description="Meet the agent behind each step." href="/using-it/agents/" />
+  <LinkCard title="settings.yml" description="Look up any setting, its type and its default." href="/reference/settings-yml/" />
 </CardGrid>

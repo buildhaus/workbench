@@ -10,14 +10,14 @@ This walkthrough uses a workbench created by `workbench init`, and `/implement`,
 
 <Pipeline />
 
-Command output and the exact questions you are asked vary between issues and runs, so treat the excerpts below as illustrative. You can also run each step on its own with the individual [slash commands](/workbench/using-it/slash-commands/).
+Command output and the exact questions you are asked vary between issues and runs, so treat the excerpts below as illustrative. You can also run each step on its own with the individual [slash commands](/using-it/slash-commands/).
 
 ## Before you start
 
 Check that you have:
 
-- **A workbench** — installed, and created with `workbench init`. See [Installation](/workbench/start-here/installation/), or [What is Workbench](/workbench/start-here/what-is-workbench/) for the background.
-- **A project management tool** — connected and authenticated: [GitHub Issues](/workbench/configuring-it/github-issues/) or [Linear](/workbench/configuring-it/linear/).
+- **A workbench** — installed, and created with `workbench init`. See [Installation](/start-here/installation/), or [What is Workbench](/start-here/what-is-workbench/) for the background.
+- **A project management tool** — connected and authenticated: [GitHub Issues](/configuring-it/github-issues/) or [Linear](/configuring-it/linear/).
 - **A harness** — OpenCode or Claude Code, to run the slash commands.
 - **The right folder** — run the commands from the workbench root.
 
@@ -65,7 +65,7 @@ With Linear, pass the issue identifier on its own, for example `/implement PAP-1
 
 Status labels are how `/implement` knows where to resume. The orchestrator sets them as steps complete, while running a single stage command on its own does not change them.
 
-A workflow can include optional steps too, such as a documentation step. The generic documentation agent is available in every workbench, and the step is switched on in [configuration](/workbench/configuring-it/workflow-steps/).
+A workflow can include optional steps too, such as a documentation step. The generic documentation agent is available in every workbench, and the step is switched on in [configuration](/configuring-it/workflow-steps/).
 
 ### Ticket
 
@@ -184,11 +184,11 @@ On an `escalate` verdict, or once the revision cap is reached, the status become
 
 </Steps>
 
-See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) for how gates work.
+See [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/) for how gates work.
 
 ### Manual review gates
 
-A workflow step can set `manual_review: true` to pause for your explicit approval. See [Manual review](/workbench/configuring-it/workflow-steps/#manual-review).
+A workflow step can set `manual_review: true` to pause for your explicit approval. See [Manual review](/configuring-it/workflow-steps/#manual-review).
 
 ## Stopping early and resuming
 
@@ -200,13 +200,13 @@ A workflow step can set `manual_review: true` to pause for your explicit approva
 
 Stop-step names are case-insensitive and validated before any agent runs. A stop point at or before the current status fails fast with an error.
 
-To resume, run `/implement 42` again. It picks up from the issue's status label, so `status:planned` resumes at `execute`. A run that stops because a step is blocked or a review escalates resumes the same way: address what was asked, then run `/implement 42` again. If you get stuck, see [Troubleshooting](/workbench/reference/troubleshooting/).
+To resume, run `/implement 42` again. It picks up from the issue's status label, so `status:planned` resumes at `execute`. A run that stops because a step is blocked or a review escalates resumes the same way: address what was asked, then run `/implement 42` again. If you get stuck, see [Troubleshooting](/reference/troubleshooting/).
 
 ## What next
 
 Review the commits and open a pull request. The pull request template includes a "Docs updated, or not needed" checkbox.
 
 <CardGrid>
-  <LinkCard title="The workflow" description="See how the steps fit together, then run /implement on your next issue." href="/workbench/using-it/workflow/" />
-  <LinkCard title="Reverting an issue" description="Roll an issue back with /revert if you need to." href="/workbench/using-it/reverting-an-issue/" />
+  <LinkCard title="The workflow" description="See how the steps fit together, then run /implement on your next issue." href="/using-it/workflow/" />
+  <LinkCard title="Reverting an issue" description="Roll an issue back with /revert if you need to." href="/using-it/reverting-an-issue/" />
 </CardGrid>

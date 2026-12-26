@@ -49,11 +49,11 @@ If it is missing, the workbench context and PM start-up check stops with:
 No project management tool configured. Add `project_management: <tool>` to `.workbench/settings.yml`
 ```
 
-See [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/) for choosing the backend, authentication, status labels and documents.
+See [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/) for choosing the backend, authentication, status labels and documents.
 
 ## workflow
 
-The ordered steps `/implement` runs, plus settings for the review loop. See [Workflow steps](/workbench/configuring-it/workflow-steps/) for the default flow block and how to edit the flow.
+The ordered steps `/implement` runs, plus settings for the review loop. See [Workflow steps](/configuring-it/workflow-steps/) for the default flow block and how to edit the flow.
 
 - When the section is absent, the built-in default flow in `.workbench/workflow/skills/implement/SKILL.md` applies.
 - A partial `workflow` section is not merged with the default: the remaining configuration is resolved and [flow validation](#flow-validation-in-implement) applies.
@@ -76,7 +76,7 @@ Maximum number of revisions after a `revise` review verdict before the orchestra
 |---|---|---|---|
 | `workflow.max_review_rounds` | integer | `0` | `2` |
 
-See [Review rounds and escalation](/workbench/configuring-it/review-gates-and-rubrics/#review-rounds-and-escalation).
+See [Review rounds and escalation](/configuring-it/review-gates-and-rubrics/#review-rounds-and-escalation).
 
 ### log_review_documents
 
@@ -86,7 +86,7 @@ When true, each review round is saved as a `Review:` PM document.
 |---|---|---|
 | `workflow.log_review_documents` | boolean | `true` |
 
-See [Logging review documents](/workbench/configuring-it/review-gates-and-rubrics/#logging-review-documents).
+See [Logging review documents](/configuring-it/review-gates-and-rubrics/#logging-review-documents).
 
 ### judge
 
@@ -96,13 +96,13 @@ Quality gate used to decide review verdicts. `jev` requires `TYPESAFE_API_KEY` i
 |---|---|---|---|
 | `workflow.judge` | string | `none`, `jev` | `none` |
 
-This is one workflow-level setting for the whole workflow, not a per-gate field; `review` rejects extra keys. The key is never stored in or read from `settings.yml`. See [Jev quality gate](/workbench/configuring-it/jev-quality-gate/).
+This is one workflow-level setting for the whole workflow, not a per-gate field; `review` rejects extra keys. The key is never stored in or read from `settings.yml`. See [Jev quality gate](/configuring-it/jev-quality-gate/).
 
 ### steps
 
 An ordered array of step objects. It is required when `workflow` is present and has `minItems: 1`. Steps run in order.
 
-Each step needs a `name` and an `agent`, and unknown keys in a step are not allowed. See [Workflow steps](/workbench/configuring-it/workflow-steps/) for adding, removing, reordering and disabling steps.
+Each step needs a `name` and an `agent`, and unknown keys in a step are not allowed. See [Workflow steps](/configuring-it/workflow-steps/) for adding, removing, reordering and disabling steps.
 
 ### Step fields
 
@@ -134,7 +134,7 @@ The `review` object configures the review gate run after the step succeeds. Unkn
 | `review.agent` | string | `reviewer` | Agent body file name of the review agent. |
 | `review.status` | string | — | Status set when the review passes. Same reserved-status and uniqueness rules as `status`. |
 
-All three use the pattern `^[a-z][a-z0-9-]*$`. `review.rubric` is required in both the schema and flow validation, but flow validation does not check that the rubric file exists; the reviewer handles a missing rubric. See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/).
+All three use the pattern `^[a-z][a-z0-9-]*$`. `review.rubric` is required in both the schema and flow validation, but flow validation does not check that the rubric file exists; the reviewer handles a missing rubric. See [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/).
 
 ## orchestrator
 
@@ -163,7 +163,7 @@ Controls when the orchestrator escalates questions to the user.
 | `escalate_on_critical` | boolean | `true` |
 | `max_auto_answers_per_step` | integer, minimum `0` | `2` |
 
-`max_auto_answers_per_step` bounds auto-answers for agent questions; the manual review gate is outside this policy and is not counted. Review escalation (`max_review_rounds` and review verdicts) is separate; see [Escalation](/workbench/configuring-it/review-gates-and-rubrics/#escalation).
+`max_auto_answers_per_step` bounds auto-answers for agent questions; the manual review gate is outside this policy and is not counted. Review escalation (`max_review_rounds` and review verdicts) is separate; see [Escalation](/configuring-it/review-gates-and-rubrics/#escalation).
 
 The individual `strategy` and `escalation` settings have no schema description.
 
@@ -207,7 +207,7 @@ A path declared in the source that does not exist in the fetched source logs a w
   ⚠  Source path "<path>" does not exist in the fetched source. Skipping.
 ```
 
-`.workbench/settings.yml` itself is not synced and is not one of the managed paths; `.workbench/schemas` is a managed directory. See [Syncing updates](/workbench/using-it/syncing-updates/) for the procedure, merge rules and managed paths.
+`.workbench/settings.yml` itself is not synced and is not one of the managed paths; `.workbench/schemas` is a managed directory. See [Syncing updates](/using-it/syncing-updates/) for the procedure, merge rules and managed paths.
 
 ## ticketer
 
@@ -223,7 +223,7 @@ No shipped agent body, workflow skill, PM skill or CLI currently reads `ticketer
 
 ## Complete example
 
-A complete `.workbench/settings.yml` using the default five-step flow and schema-default values for every setting. The [documentation step](/workbench/configuring-it/workflow-steps/#switching-on-the-documentation-step) and its instructions file are an optional addition.
+A complete `.workbench/settings.yml` using the default five-step flow and schema-default values for every setting. The [documentation step](/configuring-it/workflow-steps/#switching-on-the-documentation-step) and its instructions file are an optional addition.
 
 ```yaml
 project_management: github-issues
@@ -378,7 +378,7 @@ Workflow validation failed
 - Remediation: fix the `workflow` section in .workbench/settings.yml, or remove it to use the default flow
 ```
 
-Flow validation does not check that a `review.rubric` file exists; the reviewer handles a missing rubric. There is no CLI workflow-validation command. See [Flow validation](/workbench/configuring-it/workflow-steps/#flow-validation) for how to fix each failure.
+Flow validation does not check that a `review.rubric` file exists; the reviewer handles a missing rubric. There is no CLI workflow-validation command. See [Flow validation](/configuring-it/workflow-steps/#flow-validation) for how to fix each failure.
 
 ### Runtime checks and messages
 
@@ -389,7 +389,7 @@ These are the verified runtime checks; schema validation is not among them.
 
 **Cause:** `project_management` is missing.
 
-**What to do:** Add the key with `github-issues` or `linear`; see [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/).
+**What to do:** Add the key with `github-issues` or `linear`; see [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/).
 
 </details>
 
@@ -398,7 +398,7 @@ These are the verified runtime checks; schema validation is not among them.
 
 **Cause:** The settings file parses to a non-mapping value (for example a list or scalar) when `workbench init` or `workbench setup` reads or writes settings; the command reports an error and exits `1`.
 
-**What to do:** Fix the file to be a YAML mapping; see [CLI commands](/workbench/reference/cli-commands/) and [Installation](/workbench/start-here/installation/).
+**What to do:** Fix the file to be a YAML mapping; see [CLI commands](/reference/cli-commands/) and [Installation](/start-here/installation/).
 
 </details>
 
@@ -416,7 +416,7 @@ These are the verified runtime checks; schema validation is not among them.
 
 **Cause:** An invalid `--pm` value (exit `2`, nothing written).
 
-**What to do:** Pass `github-issues` or `linear`; see [GitHub Issues](/workbench/configuring-it/github-issues/) and [Linear](/workbench/configuring-it/linear/).
+**What to do:** Pass `github-issues` or `linear`; see [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/).
 
 </details>
 
@@ -425,7 +425,7 @@ These are the verified runtime checks; schema validation is not among them.
 
 **Cause:** `workbench sync` found no or empty `sync.paths` in the fetched source's settings (exit `1`).
 
-**What to do:** Declare `sync.paths` in the source workbench's settings; see [Syncing updates](/workbench/using-it/syncing-updates/).
+**What to do:** Declare `sync.paths` in the source workbench's settings; see [Syncing updates](/using-it/syncing-updates/).
 
 </details>
 
@@ -434,15 +434,15 @@ These are the verified runtime checks; schema validation is not among them.
 
 **Cause:** `workbench sync` found a declared path missing from the fetched source (warning; sync continues).
 
-**What to do:** Check the source's `sync.paths` and managed paths; see [Syncing updates](/workbench/using-it/syncing-updates/).
+**What to do:** Check the source's `sync.paths` and managed paths; see [Syncing updates](/using-it/syncing-updates/).
 
 </details>
 
-For anything else, see [Troubleshooting](/workbench/reference/troubleshooting/).
+For anything else, see [Troubleshooting](/reference/troubleshooting/).
 
 ## What is not in settings.yml
 
-- **Source and repositories** — the source repository and branch, GitHub organisation, and code and resource repositories are in `.workbench/config.yaml`. See [Installation](/workbench/start-here/installation/).
+- **Source and repositories** — the source repository and branch, GitHub organisation, and code and resource repositories are in `.workbench/config.yaml`. See [Installation](/start-here/installation/).
 - **Credentials and secrets** — `TYPESAFE_API_KEY` (environment or stored credentials) and the stored `typesafe` credential; GitHub authentication via `gh`; Linear authentication via the harness MCP connection. No tokens or keys belong in `settings.yml`.
 - **Referenced files** — agent bodies (`.workbench/workflow/agents/{agent}.body.md`), rubrics (`.workbench/workflow/rubrics/{rubric}.yml`) and repository-specific instructions files (the path given by `instructions`).
 - **The schema file** — `.workbench/schemas/settings.json` is the separate JSON Schema contract and is a managed sync path.
@@ -451,8 +451,8 @@ For anything else, see [Troubleshooting](/workbench/reference/troubleshooting/).
 ## Related pages
 
 <CardGrid>
-  <LinkCard title="Workflow steps" description="Configure steps, statuses, conditions and manual reviews." href="/workbench/configuring-it/workflow-steps/" />
-  <LinkCard title="Review gates and rubrics" description="Gate configuration and the review loop." href="/workbench/configuring-it/review-gates-and-rubrics/" />
-  <LinkCard title="Syncing updates" description="What sync overwrites, and what is safe to customise." href="/workbench/using-it/syncing-updates/" />
-  <LinkCard title="CLI commands" description="Reference for the workbench CLI." href="/workbench/reference/cli-commands/" />
+  <LinkCard title="Workflow steps" description="Configure steps, statuses, conditions and manual reviews." href="/configuring-it/workflow-steps/" />
+  <LinkCard title="Review gates and rubrics" description="Gate configuration and the review loop." href="/configuring-it/review-gates-and-rubrics/" />
+  <LinkCard title="Syncing updates" description="What sync overwrites, and what is safe to customise." href="/using-it/syncing-updates/" />
+  <LinkCard title="CLI commands" description="Reference for the workbench CLI." href="/reference/cli-commands/" />
 </CardGrid>

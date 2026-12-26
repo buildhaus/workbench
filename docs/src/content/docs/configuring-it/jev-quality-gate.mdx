@@ -9,7 +9,7 @@ Jev is the optional quality gate for review verdicts, built on TypeSafe's "Syste
 
 When you switch it on, the reviewer still runs with its rubric and writes its report, but Jev scores the result and its verdict replaces the reviewer's.
 
-Before you start, it helps to know how [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) work.
+Before you start, it helps to know how [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/) work.
 
 ## What it adds and when it is worth using
 
@@ -72,7 +72,7 @@ A few details about the setting:
 
 - `workflow.judge` is a string, either `none` or `jev`, defaulting to `none`. The shipped `.workbench/settings.yml` sets `judge: none`. The settings schema describes it as: "Quality gate used to decide review verdicts. jev requires TYPESAFE_API_KEY in the environment and the workbench CLI on PATH."
 - It is not a per-gate field: `review` rejects unknown keys. An invalid value is rejected by the settings schema (`none` and `jev` only).
-- A partial `workflow` section is not merged with the defaults, so the real file lists its steps. When the section is absent, the built-in default flow applies, with `judge: none`. See [Workflow steps](/workbench/configuring-it/workflow-steps/) for the full structure.
+- A partial `workflow` section is not merged with the defaults, so the real file lists its steps. When the section is absent, the built-in default flow applies, with `judge: none`. See [Workflow steps](/configuring-it/workflow-steps/) for the full structure.
 
 ## Storing the key
 
@@ -116,7 +116,7 @@ It prints `Credentials removed for TypeSafe`, or `No credentials stored for Type
 | Unix-like | `~/.config/workbench/credentials.json` | Directory `0700`, file `0600` |
 | Windows | `%USERPROFILE%\.config\workbench\credentials.json` | User-only ACL |
 
-See [CLI commands](/workbench/reference/cli-commands/#workbench-auth) for the full `auth` reference.
+See [CLI commands](/reference/cli-commands/#workbench-auth) for the full `auth` reference.
 
 ## How verdicts and scores work
 
@@ -191,7 +191,7 @@ The judge verdict replaces the reviewer's verdict and then follows the normal re
 
 A missing `workbench` on PATH or an unset `TYPESAFE_API_KEY` also makes the review step `failed`, naming what is missing.
 
-See [Review rounds and escalation](/workbench/configuring-it/review-gates-and-rubrics/#review-rounds-and-escalation) for the review loop, statuses and escalation.
+See [Review rounds and escalation](/configuring-it/review-gates-and-rubrics/#review-rounds-and-escalation) for the review loop, statuses and escalation.
 
 ## Running `workbench judge` directly
 
@@ -307,7 +307,7 @@ With `--json`, a single result object is printed to stdout with keys `verdict`, 
 
 **Cause:** Rubric name, structure or file problem.
 
-**What to do:** Fix the rubric file or run from the repository root. See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) for the structure rules.
+**What to do:** Fix the rubric file or run from the repository root. See [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/) for the structure rules.
 
 </details>
 
@@ -354,7 +354,7 @@ With `--json`, a single result object is printed to stdout with keys `verdict`, 
 
 **Cause:** `workflow.judge` is `none` or absent, the rubric has no `jev` block, the step has no gate or is disabled or skipped by its condition, or a stage command other than `/implement` ran.
 
-**What to do:** Check `workflow.judge`, the rubric and the gate. See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) and [Workflow steps](/workbench/configuring-it/workflow-steps/).
+**What to do:** Check `workflow.judge`, the rubric and the gate. See [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/) and [Workflow steps](/configuring-it/workflow-steps/).
 
 </details>
 
@@ -363,15 +363,15 @@ With `--json`, a single result object is printed to stdout with keys `verdict`, 
 
 **Cause:** The judge's score fell below a threshold.
 
-**What to do:** Inspect the `workbench judge` score and confidence against the rubric thresholds, and adjust the thresholds or question weights in the rubric. See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) for rubric fields.
+**What to do:** Inspect the `workbench judge` score and confidence against the rubric thresholds, and adjust the thresholds or question weights in the rubric. See [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/) for rubric fields.
 
 </details>
 
 ## Related pages
 
 <CardGrid>
-  <LinkCard title="Review gates and rubrics" description="Gate configuration, the review loop, rubric fields and the shipped rubrics." href="/workbench/configuring-it/review-gates-and-rubrics/" />
-  <LinkCard title="Workflow steps" description="Where the judge setting sits in the workflow section." href="/workbench/configuring-it/workflow-steps/" />
-  <LinkCard title="CLI commands" description="Full reference for workbench judge and workbench auth." href="/workbench/reference/cli-commands/#workbench-judge" />
-  <LinkCard title="Troubleshooting" description="Common problems and fixes." href="/workbench/reference/troubleshooting/" />
+  <LinkCard title="Review gates and rubrics" description="Gate configuration, the review loop, rubric fields and the shipped rubrics." href="/configuring-it/review-gates-and-rubrics/" />
+  <LinkCard title="Workflow steps" description="Where the judge setting sits in the workflow section." href="/configuring-it/workflow-steps/" />
+  <LinkCard title="CLI commands" description="Full reference for workbench judge and workbench auth." href="/reference/cli-commands/#workbench-judge" />
+  <LinkCard title="Troubleshooting" description="Common problems and fixes." href="/reference/troubleshooting/" />
 </CardGrid>

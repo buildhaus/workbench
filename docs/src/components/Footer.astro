@@ -65,7 +65,8 @@ const isPublishedBuild = process.env.GITHUB_ACTIONS === "true"
       page.dataLayer.push(arguments)
     }
     page.gtag("js", new Date())
-    page.gtag("config", id)
+    // By default the cookies go on the parent domain, where stopAnalytics can't clear them.
+    page.gtag("config", id, { cookie_domain: location.hostname })
 
     const script = document.createElement("script")
     script.async = true

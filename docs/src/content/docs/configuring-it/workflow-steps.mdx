@@ -19,12 +19,12 @@ The default flow shipped with a workbench is five steps: `ticket → research �
 - [Fix a validation error](#flow-validation-and-common-problems)
 
 :::note[Who does what]
-Workflow step agents never change status. Only `/implement` sets status labels, evaluates step conditions, enforces `manual_review` and runs review and manual gates; direct stage commands produce the same documents and local copies without changing status. The user-invoked `/revert` restores or removes the status label only as part of a confirmed revert. See [The workflow](/workbench/using-it/workflow/).
+Workflow step agents never change status. Only `/implement` sets status labels, evaluates step conditions, enforces `manual_review` and runs review and manual gates; direct stage commands produce the same documents and local copies without changing status. The user-invoked `/revert` restores or removes the status label only as part of a confirmed revert. See [The workflow](/using-it/workflow/).
 :::
 
 ## How the workflow is defined
 
-`workflow.steps` is the ordered list of steps. `max_review_rounds`, `log_review_documents` and `judge` are workflow-level settings, covered in [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) and [Jev quality gate](/workbench/configuring-it/jev-quality-gate/).
+`workflow.steps` is the ordered list of steps. `max_review_rounds`, `log_review_documents` and `judge` are workflow-level settings, covered in [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/) and [Jev quality gate](/configuring-it/jev-quality-gate/).
 
 The default five-step flow is:
 
@@ -115,7 +115,7 @@ Only `name` and `agent` are required.
 - **Completion status** — a step's **completion status** is `review.status` when present, otherwise `status`. Every enabled step except the last enabled step must have one.
 - **Unknown keys** — rejected by the settings schema at `.workbench/schemas/settings.json`.
 
-See [`settings.yml`](/workbench/reference/settings-yml/) for the full key reference, schema and defaults.
+See [`settings.yml`](/reference/settings-yml/) for the full key reference, schema and defaults.
 
 ## Changing the flow
 
@@ -242,10 +242,10 @@ A custom agent needs only its body file for the workflow to resolve it. A refere
 - **OpenCode** — `/implement` uses `.opencode/agent/{agent}.md` when that wrapper exists and otherwise the built-in general-purpose subagent, prompted to load the `workbench-context` skill and follow the body file. Add a wrapper under `.opencode/agent/` only when you need to change OpenCode permissions.
 - **Claude Code** — workflow agents are spawned through the Agent tool with the body path in the prompt, and `CLAUDE.md` maps shipped agents and helpers.
 
-See [Using a custom agent](/workbench/using-it/agents/#using-a-custom-agent) for more on dispatch behaviour.
+See [Using a custom agent](/using-it/agents/#using-a-custom-agent) for more on dispatch behaviour.
 
 :::caution[Pick a distinct name, or sync can overwrite it]
-`.workbench/workflow` and `.opencode` are managed sync paths (`sync.paths`), so `workbench sync` merges source files over same-named local files. A custom file with a distinct name such as `my-planner.body.md` survives sync, while a custom file that reuses a shipped name can be overwritten. `.workbench/settings.yml` is not a sync path. See [Syncing updates](/workbench/using-it/syncing-updates/).
+`.workbench/workflow` and `.opencode` are managed sync paths (`sync.paths`), so `workbench sync` merges source files over same-named local files. A custom file with a distinct name such as `my-planner.body.md` survives sync, while a custom file that reuses a shipped name can be overwritten. `.workbench/settings.yml` is not a sync path. See [Syncing updates](/using-it/syncing-updates/).
 :::
 
 ## Step conditions
@@ -365,7 +365,7 @@ Status deferral depends on the step's shape:
 | Review gate without `review.status` | `status` stays deferred past the agent review and is further deferred until approval. |
 | Statusless step | No status changes at all, including no `needs-revision` on manual feedback. |
 
-See [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/) for the agent review gate loop, `max_review_rounds` and logging details.
+See [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/) for the agent review gate loop, `max_review_rounds` and logging details.
 
 ## Switching on the documentation step
 
@@ -384,7 +384,7 @@ The `instructions` field is a repository-relative path to a file of repository-s
 Create the file before enabling the step, because flow validation requires it to exist. A new workbench has `docs/` removed, so you need to create your own instructions file, or omit `instructions`. Omitting it is not a failure, but if a configured file cannot be read at run time, the documenter stops and reports `failed` naming the path.
 
 :::caution[Keep it out of managed sync paths]
-Store the instructions at a path that `workbench sync` does not overwrite, for example `docs/` (excluded from `sync.paths`) or another non-synced location. Storing it inside `.workbench/workflow` or `.opencode` risks overwrite. See [What is safe to customise](/workbench/using-it/syncing-updates/#what-is-safe-to-customise).
+Store the instructions at a path that `workbench sync` does not overwrite, for example `docs/` (excluded from `sync.paths`) or another non-synced location. Storing it inside `.workbench/workflow` or `.opencode` risks overwrite. See [What is safe to customise](/using-it/syncing-updates/#what-is-safe-to-customise).
 :::
 
 What to put in it, using the Workbench repository's own `docs/documentation-instructions.md` as a model:
@@ -466,7 +466,7 @@ The example adds the statuses `documented` and `docs-reviewed`. The usual [rules
 
 ### What to expect
 
-The documentation agent works from the ticket, plan, execution notes and actual changes, and may validly report `Nothing to update`. See [the documenter](/workbench/using-it/agents/#documenter) for detail.
+The documentation agent works from the ticket, plan, execution notes and actual changes, and may validly report `Nothing to update`. See [the documenter](/using-it/agents/#documenter) for detail.
 
 A documentation-only issue can skip the code `execute` step via its condition, as this repository does (see [Step conditions](#step-conditions)). The condition is not present in new workbenches by default.
 
@@ -526,13 +526,13 @@ Flow validation does not check that a `review.rubric` file exists; the reviewer 
 
 </details>
 
-For general problems see [Troubleshooting](/workbench/reference/troubleshooting/); for rubric problems see [Review gates and rubrics](/workbench/configuring-it/review-gates-and-rubrics/).
+For general problems see [Troubleshooting](/reference/troubleshooting/); for rubric problems see [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/).
 
 ## Related pages
 
 <CardGrid>
-  <LinkCard title="Review gates and rubrics" description="Have a reviewer check a step's work before it moves on." href="/workbench/configuring-it/review-gates-and-rubrics/" />
-  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
-  <LinkCard title="Agents" description="The agent behind each step, and custom-agent detail." href="/workbench/using-it/agents/" />
-  <LinkCard title="settings.yml" description="Every key, type and default." href="/workbench/reference/settings-yml/" />
+  <LinkCard title="Review gates and rubrics" description="Have a reviewer check a step's work before it moves on." href="/configuring-it/review-gates-and-rubrics/" />
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/using-it/workflow/" />
+  <LinkCard title="Agents" description="The agent behind each step, and custom-agent detail." href="/using-it/agents/" />
+  <LinkCard title="settings.yml" description="Every key, type and default." href="/reference/settings-yml/" />
 </CardGrid>

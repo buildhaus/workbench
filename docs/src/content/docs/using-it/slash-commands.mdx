@@ -48,11 +48,11 @@ Issue numbers are unique only within a repository, so Workbench needs to know wh
 2. From the current repository.
 3. By asking you for `owner/repo`.
 
-`/implement` and the stage commands do not take an `owner/repo` argument, so for those commands Workbench uses the current repository or asks you. See [GitHub Issues](/workbench/configuring-it/github-issues/) for setup.
+`/implement` and the stage commands do not take an `owner/repo` argument, so for those commands Workbench uses the current repository or asks you. See [GitHub Issues](/configuring-it/github-issues/) for setup.
 
 ### Linear
 
-Identifiers are unique across the workspace, so no repository is needed. Write them as Linear displays them; Workbench normalises identifiers to uppercase where it handles them (for example `/context` turns `pap-123` into `PAP-123`). See [Linear](/workbench/configuring-it/linear/) for setup.
+Identifiers are unique across the workspace, so no repository is needed. Write them as Linear displays them; Workbench normalises identifiers to uppercase where it handles them (for example `/context` turns `pap-123` into `PAP-123`). See [Linear](/configuring-it/linear/) for setup.
 
 ## Orchestrator
 
@@ -89,7 +89,7 @@ The orchestrator announces and runs each step in turn.
 - **Reporting** — it writes a new `Implementation Report:` document on every run, including partial runs (the report has no local copy).
 - **Finishing** — it stops on a blocker, failure or escalated review and finishes with a Complete or Partial summary and a stop reason.
 
-See [The workflow](/workbench/using-it/workflow/) for the full explanation and rules.
+See [The workflow](/using-it/workflow/) for the full explanation and rules.
 
 ## Stage commands
 
@@ -101,7 +101,7 @@ They produce the same project management documents and local `thoughts/` copies 
 Stage commands do not change the issue's status label, do not evaluate step conditions and ignore `manual_review`. Only `/implement` drives statuses, resume, gates and the `Implementation Report:`.
 :::
 
-For more on the agent behind each command, see [Agents](/workbench/using-it/agents/).
+For more on the agent behind each command, see [Agents](/using-it/agents/).
 
 ### /ticket
 
@@ -214,7 +214,7 @@ Updates the repository's documentation for the issue, or reports `Nothing to upd
 - **Arguments:** `issue-id` (required).
 - **Produces:** edits to documentation files only. It never commits, and produces no project management document or local copy.
 
-The command and the documenter agent are available in every workbench, including new workbenches created by `workbench init`. The documentation workflow step is off by default in new workbenches and must be [enabled in settings](/workbench/configuring-it/workflow-steps/#switching-on-the-documentation-step). When run directly, the agent resolves its instructions from the configured documenter step when present.
+The command and the documenter agent are available in every workbench, including new workbenches created by `workbench init`. The documentation workflow step is off by default in new workbenches and must be [enabled in settings](/configuring-it/workflow-steps/#switching-on-the-documentation-step). When run directly, the agent resolves its instructions from the configured documenter step when present.
 
 ```text
 /document 54
@@ -255,7 +255,7 @@ It always presents a complete plan and waits for explicit confirmation before de
 - It posts no new project management document or local file, preserves non-status labels and never modifies the issue title or description.
 - Linear does not support document deletion, so there `/revert` stops before making any change and reports the limitation.
 
-See [Reverting an issue](/workbench/using-it/reverting-an-issue/) for the procedure.
+See [Reverting an issue](/using-it/reverting-an-issue/) for the procedure.
 
 ### /context
 
@@ -290,8 +290,8 @@ OpenCode also includes `/opentui`, a development helper for building terminal in
 ## Related pages
 
 <CardGrid>
-  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/workbench/using-it/workflow/" />
-  <LinkCard title="Your first issue" description="See the commands at work on one small change." href="/workbench/start-here/first-issue/" />
-  <LinkCard title="Agents" description="The agent behind each command." href="/workbench/using-it/agents/" />
-  <LinkCard title="Reverting an issue" description="Roll an issue back with /revert." href="/workbench/using-it/reverting-an-issue/" />
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/using-it/workflow/" />
+  <LinkCard title="Your first issue" description="See the commands at work on one small change." href="/start-here/first-issue/" />
+  <LinkCard title="Agents" description="The agent behind each command." href="/using-it/agents/" />
+  <LinkCard title="Reverting an issue" description="Roll an issue back with /revert." href="/using-it/reverting-an-issue/" />
 </CardGrid>
