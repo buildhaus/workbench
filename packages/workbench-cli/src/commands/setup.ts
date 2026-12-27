@@ -8,6 +8,7 @@ import { setupFlags, toSetupOptions, type SetupOptions } from "./flags.ts"
 import type { CommandIO } from "./io.ts"
 import { detectMode } from "../theme"
 import { runWorkbenchTui } from "../tui/session.ts"
+import { requireTool } from "../utils/tools.ts"
 
 function hasRepositories(options: SetupOptions): boolean {
   return options.codeRepositories.length > 0 || options.resourceRepositories.length > 0
@@ -68,6 +69,8 @@ export function createSetupCommand() {
       command
         .flags({ ...setupFlags })
         .action(async (ctx) => {
+          requireTool("git")
+          requireTool("gh")
           const options = toSetupOptions(ctx.flags)
           if (!options.tui) {
             const exitCode = await runNonInteractiveSetup(options, ctx)

@@ -22,6 +22,7 @@ import { detectMode } from "../theme"
 import { setupFlags, toSetupOptions, type SetupOptions } from "./flags.ts"
 import type { CommandIO } from "./io.ts"
 import { runWorkbenchTui } from "../tui/session.ts"
+import { requireTool } from "../utils/tools.ts"
 
 export interface InitialiseState {
   name: string
@@ -308,12 +309,16 @@ export function createInitCommand() {
           ...setupFlags,
         })
         .action(async (ctx) => {
+          requireTool("git")
           const setup = toSetupOptions(ctx.flags)
           const options: InitOptions = {
             ...setup,
             name: ctx.flags.name,
             source: ctx.flags.source,
             remote: ctx.flags.remote,
+          }
+          if (setup.tui || options.remote) {
+            requireTool("gh")
           }
           if (!setup.tui) {
             const exitCode = await runNonInteractiveInit(options, ctx)
