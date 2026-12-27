@@ -59,7 +59,7 @@ A "retrieve issue" operation returns the task description, its comments, and ref
 - **Task fields used**: `name` (title), `description`, `tags`, `id` (built-in task ID), `custom_id`, `list.id`, `space.id` and the task URL. Take the `list.id`, `space.id` and built-in `id` from the `clickup_get_task` response rather than assuming a form from the supplied identifier.
 - **Comments**: read with `clickup_get_task_comments`, paged. Cap reading at 100 comments for the retrieve-issue operation and note when the cap is hit so large tasks cannot flood context. When only locating a `workbench:doc:` marker, stop reading as soon as the needed markers are found.
 - **Document references**: `workbench:doc:{document_id}` markers in comments identify Workbench documents; human comments may also link other ClickUp documents.
-- **Document pages**: list pages with `clickup_list_document_pages` first, then fetch only the needed page IDs with `clickup_get_document_pages` using `content_format: "text/md"`. Pick the latest page per `(type, part)` prefix. Do not load every page into context.
+- **Document pages**: list pages with `clickup_list_document_pages` first, then fetch only the needed page IDs with `clickup_get_document_pages` using `content_format: "text/md"`. For each page type, select the latest page: the one with the highest `(part N)` (a page without a part number is part 1); for `Review:` and `Implementation Report:` pages, use the newest `date_created` (returned by `clickup_get_document_pages`, not `clickup_list_document_pages`) because agent and manual review rounds are numbered separately. Do not load every page into context.
 - Original requirement context may live in the task description, its comments, attached or linked documents, or document pages.
 
 ## Status Management
@@ -216,7 +216,7 @@ Follow-ups and multi-part outputs use `(part N)` (for example `Research: {task_i
 1. Read the task comments (`clickup_get_task_comments`, paged) and find comments containing `workbench:doc:{document_id}`. Stop early once the needed markers are found.
 2. Duplicate markers: if a task has two marker comments with different document IDs, write new pages to the oldest document and read existing pages from both.
 3. `clickup_search` is a laggy fallback only when the marker cannot be found in comments; match search results on the task ID in the result.
-4. For each document, list pages with `clickup_list_document_pages({ document_id })`, then read only the needed page IDs with `clickup_get_document_pages({ document_id, page_ids: [...], content_format: "text/md" })` — the latest page per `(type, part)` prefix. Never dump every page into one context.
+4. For each document, list pages with `clickup_list_document_pages({ document_id })`, then read only the needed page IDs with `clickup_get_document_pages({ document_id, page_ids: [...], content_format: "text/md" })`. Select the latest page per type: the one with the highest `(part N)` (a page without a part number is part 1); for `Review:` and `Implementation Report:` pages, use the newest `date_created` returned by `clickup_get_document_pages` because agent and manual review rounds are numbered separately. Never dump every page into one context.
 
 ### Deleting Documents
 
