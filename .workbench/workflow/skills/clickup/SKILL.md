@@ -28,11 +28,11 @@ All project management operations use ClickUp MCP tools. This skill maps generic
 | List documents for an issue | Read the task comments and collect every visible `workbench:doc:{document_id}` marker, then list each document's pages with `clickup_list_document_pages({ document_id })` so the result includes the document's outputs; `clickup_search` is a fallback only |
 | Retrieve a document | `clickup_list_document_pages({ document_id })` then `clickup_get_document_pages({ document_id, page_ids: [...], content_format: "text/md" })` |
 | Create a document (or add an output) | 1. Look for a `workbench:doc:{document_id}` marker in the task's comments. 2. If there isn't one, use `clickup_search` as a fallback and match on the task ID in the result; if it finds the document, post the missing marker comment. 3. If neither finds a document, create it with `clickup_create_document({ name, parent: { id: "{list_id}", type: "6" }, visibility: "PUBLIC", create_page: false })` in the task's list, attach it and post the marker comment. 4. Add the output as a new page with `clickup_create_document_page({ document_id, name, content })` |
-| Attach a document to a task | `clickup_execute_operator` operator `doc.update` with `parent: { id: "{built-in task ID}", type: 1 }` |
+| Attach a document to a task | `clickup_execute_operator({ model: "doc", operator: "update", parameters: { doc_id: "{document_id}" }, body: { parent: { id: "{built-in task ID}", type: 1 } } })` |
 | Record a document on a task | `clickup_create_comment({ entity_id: "{task_id}", comment_text })` with a link and the visible marker `workbench:doc:{document_id}` |
 | Add a document page | `clickup_create_document_page({ document_id, name, content })` |
 | List document pages | `clickup_list_document_pages({ document_id })` |
-| Delete a document/page (`/revert`) | `clickup_execute_operator` operator `page.archive` with `archived: true` (see [Deleting Documents](#deleting-documents)) |
+| Delete a document/page (`/revert`) | `clickup_execute_operator({ model: "page", operator: "archive", parameters: { doc_id: "{document_id}", page_id: "{page_id}" }, body: { archived: true } })` (see [Deleting Documents](#deleting-documents)) |
 | Create a sub-task | `clickup_create_task({ name, list_id, parent: "{parent_task_id}" })` |
 | List sub-tasks | `clickup_get_task({ task_id, include: ["subtasks"] })` — the response includes `subtasks`; do not use `clickup_filter_tasks` as a primary path |
 | Create a space tag | `clickup_create_space_tag({ space_id, name })` |
@@ -184,7 +184,7 @@ One document per task, named `Workbench: {task_id} - {task title}`. Every step o
       `clickup_create_document({ name: "Workbench: {task_id} - {task title}", parent: { id: "{list_id}", type: "6" }, visibility: "PUBLIC", create_page: false })`
       Use the task's `list.id` from `clickup_get_task`.
    2. Attach it to the task with `clickup_execute_operator`:
-      operator `doc.update`, `parent: { id: "{built-in task ID}", type: 1 }`.
+      `clickup_execute_operator({ model: "doc", operator: "update", parameters: { doc_id: "{document_id}" }, body: { parent: { id: "{built-in task ID}", type: 1 } } })`.
       Use the task's built-in `id` from `clickup_get_task`, not its custom ID.
    3. Record it on the task with `clickup_create_comment({ entity_id: "{task_id}", comment_text })` containing a link to the document and the visible marker `workbench:doc:{document_id}`.
 4. Add the step output as a new page with `clickup_create_document_page({ document_id, name, content })` using the page name from [Page Names](#page-names).
@@ -220,14 +220,14 @@ Follow-ups and multi-part outputs use `(part N)` (for example `Research: {task_i
 
 ### Deleting Documents
 
-Deletion is the explicit `/revert` exception to the append-only rule. The MCP has no page delete, so deletion means **archiving the page** with `clickup_execute_operator` using operator `page.archive` and `archived: true` (confirm the operator's identifier shape with `clickup_get_schema` if needed). The unit of deletion is the page, not the task document container.
+Deletion is the explicit `/revert` exception to the append-only rule. The MCP has no page delete, so deletion means **archiving the page** with `clickup_execute_operator({ model: "page", operator: "archive", parameters: { doc_id: "{document_id}", page_id: "{page_id}" }, body: { archived: true } })`. The unit of deletion is the page, not the task document container.
 
 1. List the document's pages with `clickup_list_document_pages({ document_id })`.
 2. Select only workbench output pages whose names match the reverted prefixes (including `(part N)` and `(round N)` variants). Never archive:
    - `Original PRD:` pages;
    - human content;
    - dependency markers or human comments.
-3. Archive each selected page. Archived pages leave `clickup_list_document_pages`, can be restored in ClickUp, and can still be read by ID.
+3. Archive each selected page with the `clickup_execute_operator` call above. Archived pages leave `clickup_list_document_pages`, can be restored in ClickUp, and can still be read by ID.
 4. Treat a page absent from `clickup_list_document_pages` as already archived and continue.
 
 ## Sub-tasks and Decomposition Protocol
