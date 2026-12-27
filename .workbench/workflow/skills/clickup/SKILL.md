@@ -40,7 +40,7 @@ All project management operations use ClickUp MCP tools. This skill maps generic
 
 **Workspace selection**: Every ClickUp tool accepts an optional `workspace_id`. When the user belongs to more than one workspace, pass the user's workspace ID on calls; if the server lists workspace choices, ask the user and reuse the chosen workspace ID for the rest of the task.
 
-**Operators and schemas**: Use `clickup_get_operators` to confirm the allowed `clickup_execute_operator` operators (`doc.update`, `page.archive`) and `clickup_get_schema` to confirm exact input shapes for any tool or operator whose arguments are not shown here.
+**Operators and parameters**: Use `clickup_get_operators` with `model_operators: ["doc.update", "page.archive"]` to confirm the enabled operators and their parameters and request bodies for any tool or operator whose arguments are not shown here.
 
 ## Task ID Resolution
 
