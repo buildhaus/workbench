@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - 'packages/workbench-cli/**'
+      # The CLI tests also check these shared files.
+      - '.opencode/**'
+      - '.workbench/**'
 
 jobs:
   validate:
