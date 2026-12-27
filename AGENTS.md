@@ -22,14 +22,22 @@ Harness mechanics — how to load a skill, run a command, read a directory, sear
 
 ### Pathway Detection
 
-Check for `.workbench/config.yaml` in the repository root:
+Check for `.workbench/config.yaml` in the repository root using the presence check for your shell.
+
+POSIX shell:
 
 ```bash
 test -f .workbench/config.yaml
 ```
 
-- **Present** (exit code 0): **Pathway 2** — configured project mode
-- **Absent** (exit code 1): **Pathway 1** — workbench development mode
+Windows PowerShell:
+
+```powershell
+Test-Path .workbench/config.yaml
+```
+
+- **Present** → **Pathway 2** — configured project mode (POSIX exit code 0; PowerShell `$True`)
+- **Absent** → **Pathway 1** — workbench development mode (POSIX exit code 1; PowerShell `$False`)
 
 This is a presence-only check. Do not parse or read `config.yaml`.
 
@@ -74,6 +82,26 @@ PM tool: {pm_tool}
 ```
 
 And name the body file the agent must follow: `.workbench/workflow/agents/{name}.body.md`.
+
+### Windows Tool Fallback (gh / git)
+
+Some Windows shells spawn without `gh` or `git` on `PATH`. If the shell reports `The term 'gh' is not recognized...` or `The term 'git' is not recognized...`, resolve the binary and invoke it by full path:
+
+```powershell
+$gh = (Get-Command gh -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+if (-not $gh) { $gh = 'C:\Program Files\GitHub CLI\gh.exe' }
+& $gh --version
+
+& 'C:\Program Files\Git\cmd\git.exe' --version
+```
+
+`gh` commands that invoke git internally (for example `gh repo view`) also need git on `PATH`. Prepend Git's directory when needed:
+
+```powershell
+$env:PATH = "C:\Program Files\Git\cmd;$env:PATH"
+```
+
+The root cause (consistent `PATH` in spawned shells) is outside this repository.
 
 ---
 

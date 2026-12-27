@@ -103,7 +103,7 @@ Install and authenticate `gh` with `gh auth login` as in [Installation](/start-h
 
 ### Synced configuration and skill
 
-The ClickUp integration is the skill at `.workbench/workflow/skills/clickup/SKILL.md`, linked into `.opencode` at `.opencode/skill/clickup` (the same file). Both harness configurations ship with the workbench: `.opencode/opencode.json` and the root `.mcp.json`.
+The ClickUp integration is the skill at `.workbench/workflow/skills/clickup/SKILL.md`. OpenCode loads a synced copy at `.opencode/skill/clickup/SKILL.md`, because OpenCode loads skills from `.opencode/skill/`. Both harness configurations ship with the workbench: `.opencode/opencode.json` and the root `.mcp.json`.
 
 `.workbench/workflow`, `.opencode`, `.claude` and `.mcp.json` are synced paths, so customisations to the skill and to the ClickUp MCP entries in `.opencode/opencode.json` and `.mcp.json` are overwritten by `workbench sync`. See [Syncing updates](/using-it/syncing-updates/).
 

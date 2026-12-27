@@ -9,14 +9,22 @@ This skill provides instructions for detecting the workbench's operational mode.
 
 ## Pathway Detection
 
-Check for `.workbench/config.yaml` in the repository root:
+Check for `.workbench/config.yaml` in the repository root using the presence check for your shell.
 
-```
+POSIX shell:
+
+```bash
 test -f .workbench/config.yaml
 ```
 
-- **Present** (exit code 0): Pathway 2 (configured project mode)
-- **Absent** (exit code 1): Pathway 1 (workbench development mode)
+Windows PowerShell:
+
+```powershell
+Test-Path .workbench/config.yaml
+```
+
+- **Present** → Pathway 2 (configured project mode; POSIX exit code 0, PowerShell `$True`)
+- **Absent** → Pathway 1 (workbench development mode; POSIX exit code 1, PowerShell `$False`)
 
 This is a presence-only check. Do not parse or read `config.yaml`.
 

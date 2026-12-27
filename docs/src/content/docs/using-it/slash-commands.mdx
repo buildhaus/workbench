@@ -288,7 +288,7 @@ It is read-only: no status changes, no documents written, no code edits and no c
 
 ## Claude Code and OpenCode
 
-Workbench ships the same ten workflow slash commands in OpenCode (`.opencode/command/`) and Claude Code (`.claude/commands/`), with the same names, arguments and behaviour. Both load the shared agent bodies from `.workbench/workflow/agents/*.body.md` and the shared skills from `.workbench/workflow/skills/`.
+Workbench ships the same ten workflow slash commands in OpenCode (`.opencode/command/`) and Claude Code (`.claude/commands/`), with the same names, arguments and behaviour. Both load the shared agent bodies from `.workbench/workflow/agents/*.body.md` and the shared skills, which live in `.workbench/workflow/skills/` and are copied to `.opencode/skill/` for OpenCode.
 
 Any differences between the harnesses are internal mechanics, such as agent dispatch and session resume, and do not change how you invoke the commands or what they produce. Slash-menu descriptions can differ slightly in wording for some commands, without changing invocation or behaviour.
 
