@@ -21,7 +21,7 @@ All project management operations use ClickUp MCP tools. This skill maps generic
 | Retrieve an issue | `clickup_get_task({ task_id })` plus `clickup_get_task_comments({ task_id })` (paged) and the attached/linked document references found in marker comments |
 | Retrieve an issue with relations | `clickup_get_task({ task_id, include: ["subtasks"] })` — the response lists the task's sub-tasks; use the parent field/relations for the parent |
 | Update an issue | `clickup_update_task({ task_id, ...fields })` |
-| Overwrite issue description | `clickup_update_task({ task_id, description: "{content}" })` with the full new description |
+| Overwrite issue description | `clickup_update_task({ task_id, markdown_description: "{content}" })` with the full new description |
 | Update task tags | `clickup_add_tag_to_task({ task_id, tag_name })`, `clickup_remove_tag_from_task({ task_id, tag_name })` |
 | Create a comment | `clickup_create_comment({ entity_id: "{task_id}", comment_text: "{content}" })` — use this tool, not the legacy `clickup_create_task_comment` alias |
 | List task comments | `clickup_get_task_comments({ task_id })` (paged) |
@@ -233,11 +233,11 @@ Deletion is the explicit `/revert` exception to the append-only rule. The MCP ha
 
 ## Sub-tasks and Decomposition Protocol
 
-- **Create a sub-task**: `clickup_create_task({ name, list_id, parent: "{parent_task_id}" })`, passing the original task's ID as `parent`. Sub-tasks start with no `status:` tag; the user runs the workflow on each individually.
+- **Create a sub-task**: `clickup_create_task({ name, list_id, parent: "{parent_task_id}", markdown_description })`, passing the original task's ID as `parent` (use `markdown_description` if a sub-task description is needed). Sub-tasks start with no `status:` tag; the user runs the workflow on each individually.
 - **List sub-tasks**: use `clickup_get_task({ task_id, include: ["subtasks"] })`; the response contains a `subtasks` array.
 - **Decomposition**:
   1. Preserve the original task description as an `Original PRD: {task_id}` page before overwriting it; never archive that page.
-  2. Overwrite the task description with the epic template using `clickup_update_task({ task_id, description })`.
+  2. Overwrite the task description with the epic template using `clickup_update_task({ task_id, markdown_description })`.
   3. Ensure the `epic` and `status:decomposed` tags exist in the task's space with `clickup_create_space_tag`, then apply them with `clickup_add_tag_to_task`. `Epic` is a type tag and is never removed by status transitions.
   4. Create the sub-tasks with `parent` set to the original task ID, list them, and terminate. `status:decomposed` is terminal — no further workflow steps apply.
 
