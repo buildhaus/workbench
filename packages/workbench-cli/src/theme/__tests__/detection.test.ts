@@ -26,6 +26,11 @@ vi.mock("@opentui/core", () => ({
 describe("terminal detection", () => {
   const origStdout = process.stdout
   const origStdin = process.stdin
+  const origPlatform = process.platform
+
+  const setPlatform = (value: NodeJS.Platform) => {
+    Object.defineProperty(process, "platform", { value, configurable: true })
+  }
 
   // Create mock stream objects with configurable isTTY
   const createMockStream = (isTTYValue: boolean) => ({
@@ -60,6 +65,8 @@ describe("terminal detection", () => {
   }
 
   beforeEach(() => {
+    // Run as a Unix platform so OSC detection tests are platform-independent
+    setPlatform("darwin")
     // Default: enable TTY so tests can focus on their specific behavior
     enableTTY()
     // Reset mock state
@@ -72,6 +79,19 @@ describe("terminal detection", () => {
   afterEach(() => {
     Object.defineProperty(process, "stdout", { value: origStdout, configurable: true })
     Object.defineProperty(process, "stdin", { value: origStdin, configurable: true })
+    setPlatform(origPlatform)
+  })
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Test: Windows short-circuit (OSC queries leak replies on Windows consoles)
+  // ───────────────────────────────────────────────────────────────────────────
+  describe("Windows short-circuit", () => {
+    it("returns 'dark' without querying the terminal", async () => {
+      setPlatform("win32")
+      const mode = await detectTerminalMode()
+      expect(mode).toBe("dark")
+      expect(mockState.paletteOptions).toBeUndefined()
+    })
   })
 
   // ───────────────────────────────────────────────────────────────────────────

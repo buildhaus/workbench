@@ -22,6 +22,9 @@ function luminance(hex: string): number {
  * Falls back to "dark" on any failure (timeout, unsupported terminal, etc.).
  */
 export async function detectTerminalMode(): Promise<"light" | "dark"> {
+  // OSC palette queries leak reply escape sequences into Windows console input.
+  // Skip detection and use the default dark theme on Windows.
+  if (process.platform === "win32") return "dark"
   if (!process.stdout.isTTY || !process.stdin.isTTY) return "dark"
   const detector = new TerminalPalette({ stdin: process.stdin, stdout: process.stdout })
   try {
