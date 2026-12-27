@@ -158,7 +158,7 @@ To remove the status entirely (returning the task to the original state before a
 
 `status:decomposed` is a **status tag** — it is the terminal state of a decomposed epic. Once a task reaches `status:decomposed`, no further workflow steps apply.
 
-**Ensuring tags exist**: Before applying `status:decomposed` or `epic`, ensure the tag exists in the task's space with `clickup_create_space_tag({ space_id: "{space.id}", name })`. `clickup_create_space_tag` is a no-op when the tag already exists.
+**Ensuring tags exist**: `status:decomposed` is applied through the [Tag Preservation Protocol](#tag-preservation-protocol), which creates the tag on demand if it is missing. Before applying the `epic` type tag, ensure it exists in the task's space with `clickup_create_space_tag({ space_id: "{space.id}", name: "epic" })`; `clickup_create_space_tag` is a no-op when the tag already exists.
 
 **Sub-task creation pattern**: When creating sub-tasks during decomposition, sub-tasks start with **no** `status:` tag — the user begins the workflow on each individually.
 
@@ -238,7 +238,7 @@ Deletion is the explicit `/revert` exception to the append-only rule. The MCP ha
 - **Decomposition**:
   1. Preserve the original task description as an `Original PRD: {task_id}` page before overwriting it; fetch the full description with `clickup_get_task({ task_id, include: ["description"] })` first so the saved copy is complete, and never archive that page.
   2. Overwrite the task description with the epic template using `clickup_update_task({ task_id, markdown_description })`.
-  3. Ensure the `epic` and `status:decomposed` tags exist in the task's space with `clickup_create_space_tag`, then apply them with `clickup_add_tag_to_task`. `Epic` is a type tag and is never removed by status transitions.
+  3. Set `status:decomposed` through the [Tag Preservation Protocol](#tag-preservation-protocol) so the new tag is assigned, created in the task's space only if missing, and the old status tag is then removed. Add the `epic` type tag separately with `clickup_create_space_tag` (if missing) and `clickup_add_tag_to_task`. `Epic` is a type tag and is never removed by status transitions.
   4. Create the sub-tasks with `parent` set to the original task ID, list them, and terminate. `status:decomposed` is terminal — no further workflow steps apply.
 
 ## Dependencies — Not Supported
