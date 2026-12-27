@@ -213,6 +213,7 @@ The page name must be the full output title, including the prefix and task ID. F
 - Add a page with `clickup_create_document_page({ document_id, name, content })`. Content is literal Markdown; tables, code blocks and checkboxes read back intact.
 - On a 502, the page may not have been saved: call `clickup_list_document_pages({ document_id })` before retrying so a partial save does not create a duplicate.
 - Do not use `clickup_update_document_page`; pages are append-only.
+- ClickUp can restart numbered lists after a heading or table. When requirements refer to each other, use explicit IDs such as S1 instead of list numbers.
 
 ### Fetching Documents
 
