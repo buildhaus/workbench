@@ -5,6 +5,7 @@ import { tmpdir } from "os"
 import { defineCommand } from "crustjs"
 import { load } from "js-yaml"
 import { runCommand } from "../utils/spawn.ts"
+import { requireTool } from "../utils/tools.ts"
 import { readConfig, type WorkbenchConfig } from "../utils/config.ts"
 
 export function createSyncCommand() {
@@ -15,6 +16,7 @@ export function createSyncCommand() {
     },
     (command) =>
       command.action(async (ctx) => {
+        requireTool("git")
         const result = await executeSync()
         if (!result.success) {
           if (result.error) {

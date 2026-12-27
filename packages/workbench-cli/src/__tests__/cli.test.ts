@@ -363,6 +363,25 @@ describe("TUI Ctrl+C", () => {
   )
 })
 
+describe("sync", () => {
+  test(
+    "reports a missing git instead of a repository problem",
+    async () => {
+      await inTempDir(async (cwd) => {
+        mkdirSync(join(cwd, ".workbench"))
+        writeFileSync(join(cwd, ".workbench/config.yaml"), "source:\n  repository: x/y\n  branch: main\n")
+
+        // Windows names the variable Path, so clear both spellings.
+        const result = await runCli(cwd, ["sync"], { PATH: "", Path: "" })
+
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toContain("git is not installed or not on PATH")
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
 describe("setup TUI flag validation", () => {
   test.each([
     ["--org", "probe"],
