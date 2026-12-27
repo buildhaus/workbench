@@ -226,6 +226,13 @@ export async function runNonInteractiveInit(options: InitOptions, io: CommandIO)
     return 1
   }
 
+  const hasRepos =
+    options.codeRepositories.length > 0 || options.resourceRepositories.length > 0
+  // gh creates the remote, and looks up the account when repositories are given without --org.
+  if (options.remote || (hasRepos && !options.org)) {
+    requireTool("gh")
+  }
+
   const progress = createInitProgress(io)
   const result = await executeInitialise(state, progress)
   if (!result.success) {
@@ -242,8 +249,6 @@ export async function runNonInteractiveInit(options: InitOptions, io: CommandIO)
     }
   }
 
-  const hasRepos =
-    options.codeRepositories.length > 0 || options.resourceRepositories.length > 0
   if (!hasRepos) {
     if (options.remote) {
       io.stdout(`\nWorkbench initialised and remote configured in ./${state.name}/`)
@@ -317,9 +322,6 @@ export function createInitCommand() {
             source: ctx.flags.source,
             remote: ctx.flags.remote,
           }
-          if (setup.tui || options.remote) {
-            requireTool("gh")
-          }
           if (!setup.tui) {
             const exitCode = await runNonInteractiveInit(options, ctx)
             if (exitCode !== 0) {
@@ -364,10 +366,25 @@ export function runInitialiseFlow(
               return
             }
             setTimeout(() => {
+              const ghMissing = (): boolean => {
+                try {
+                  requireTool("gh")
+                  return false
+                } catch (error) {
+                  onDone({
+                    success: false,
+                    error: `Workbench initialised in ./${name}/, but this step needs gh.\n${(error as Error).message}\nThen run \`workbench setup\` in ./${name}/.`,
+                    deferred: false,
+                  })
+                  return true
+                }
+              }
               showRemotePrompt(renderer, (shouldCreateRemote) => {
+                if (shouldCreateRemote && ghMissing()) return
                 const showSetupPrompt = () => {
                   showInitSetupPrompt(renderer, (shouldSetup) => {
                     if (shouldSetup) {
+                      if (ghMissing()) return
                       void runTuiSetupAfterInit(
                         renderer,
                         (initialized) => {
