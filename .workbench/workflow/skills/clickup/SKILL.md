@@ -27,7 +27,7 @@ All project management operations use ClickUp MCP tools. This skill maps generic
 | List task comments | `clickup_get_task_comments({ task_id })` (paged) |
 | List documents for an issue | Read the task comments and collect every visible `workbench:doc:{document_id}` marker, then list each document's pages with `clickup_list_document_pages({ document_id })` so the result includes the document's outputs; `clickup_search` is a fallback only |
 | Retrieve a document | `clickup_list_document_pages({ document_id })` then `clickup_get_document_pages({ document_id, page_ids: [...], content_format: "text/md" })` |
-| Create a document (or add an output) | 1. Look for a `workbench:doc:{document_id}` marker in the task's comments. 2. If there isn't one, use `clickup_search` as a fallback and match on the task ID in the result; if it finds the document, post the missing marker comment. 3. If neither finds a document, create it with `clickup_create_document({ name, parent: { id: "{list_id}", type: "6" }, create_page: false })` in the task's list, attach it and post the marker comment. 4. Add the output as a new page with `clickup_create_document_page({ document_id, name, content })` |
+| Create a document (or add an output) | 1. Look for a `workbench:doc:{document_id}` marker in the task's comments. 2. If there isn't one, use `clickup_search` as a fallback and match on the task ID in the result; if it finds the document, post the missing marker comment. 3. If neither finds a document, create it with `clickup_create_document({ name, parent: { id: "{list_id}", type: "6" }, visibility: "PUBLIC", create_page: false })` in the task's list, attach it and post the marker comment. 4. Add the output as a new page with `clickup_create_document_page({ document_id, name, content })` |
 | Attach a document to a task | `clickup_execute_operator` operator `doc.update` with `parent: { id: "{built-in task ID}", type: 1 }` |
 | Record a document on a task | `clickup_create_comment({ entity_id: "{task_id}", comment_text })` with a link and the visible marker `workbench:doc:{document_id}` |
 | Add a document page | `clickup_create_document_page({ document_id, name, content })` |
@@ -181,7 +181,7 @@ One document per task, named `Workbench: {task_id} - {task title}`. Every step o
 2. If there is no marker, use `clickup_search` as a fallback and match on the task ID in the result. If this finds the document, post the missing marker comment and continue from step 4.
 3. If neither finds a document, create it in the task's list, attach it, and record it on the task:
    1. Create the document in the task's list:
-      `clickup_create_document({ name: "Workbench: {task_id} - {task title}", parent: { id: "{list_id}", type: "6" }, create_page: false })`
+      `clickup_create_document({ name: "Workbench: {task_id} - {task title}", parent: { id: "{list_id}", type: "6" }, visibility: "PUBLIC", create_page: false })`
       Use the task's `list.id` from `clickup_get_task`.
    2. Attach it to the task with `clickup_execute_operator`:
       operator `doc.update`, `parent: { id: "{built-in task ID}", type: 1 }`.
