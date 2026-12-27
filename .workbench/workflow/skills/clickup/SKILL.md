@@ -49,6 +49,7 @@ Apply this single rule to every ClickUp task lookup — get, update, comment, ta
 1. Try the task ID exactly as supplied.
 2. If the tool returns a not-found-type failure, retry once with the alternate casing: uppercase the ID if it contains lowercase letters, or lowercase it if it contains uppercase letters.
 3. If both attempts fail, stop with an actionable not-found error naming the task ID and both forms tried.
+4. After a successful lookup, use the corrected task ID form everywhere — document names, page names, local files and the commit trailer: use the task's `custom_id` when it has one, otherwise its built-in `id` exactly as ClickUp returns it. Do not reuse the casing supplied to the command once it differs.
 
 Custom task IDs (for example `WB-1`) are uppercase-safe and fail in lowercase; built-in ClickUp IDs are lowercase and fail when uppercased. Some command wrappers normalise issue IDs to uppercase while others pass them unchanged — this skill absorbs the casing retry, and generic command wrappers and branch-name parsing stay unchanged.
 
@@ -259,6 +260,8 @@ Example:
 ```
 Delivers #WB-1
 ```
+
+Use the canonical task ID form from [Task ID Resolution](#task-id-resolution): the task's `custom_id` when it has one, otherwise its built-in `id` as ClickUp returns it. If the ID is not already in that form (for example a command wrapper uppercased it), look up the task first and use the returned `custom_id` or `id` — do not write the uppercased form into the trailer.
 
 ClickUp's GitHub integration links commits that mention the task ID in this form once the space is connected to the repository. Include this trailer on the first commit only when an issue ID is associated with the changes.
 
