@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "fs"
+import { existsSync, readFileSync, rmSync, writeFileSync } from "fs"
 import type { CliRenderer } from "@opentui/core"
 import { defineCommand } from "crustjs"
 import { runCommand } from "../utils/spawn.ts"
@@ -89,7 +89,7 @@ export async function executeCleanup(
   onLine("--- Cleaning up CLI-specific files ---", true, false)
   for (const target of targets) {
     try {
-      await runCommand("rm", ["-rf", target], () => {})
+      rmSync(target, { recursive: true, force: true })
     } catch {}
   }
 
@@ -111,7 +111,7 @@ export async function executeReinit(
 
   try {
     onLine("--- Reinitialising git repository ---", true, false)
-    await runCommand("rm", ["-rf", ".git"], () => {})
+    rmSync(".git", { recursive: true, force: true })
     await runCommand("git", ["init", "-b", "main"], (line, _, isCR) => onLine(line, false, isCR))
     await runCommand("git", ["add", "."], (line, _, isCR) => onLine(line, false, isCR))
     await runCommand("git", ["commit", "-m", "Source Import"], (line, _, isCR) => onLine(line, false, isCR))

@@ -13,7 +13,8 @@ import {
   writeSettings,
   type ProjectManagement,
 } from "../utils/config.ts"
-import { mkdirSync } from "fs"
+import { mkdirSync, rmSync } from "fs"
+import { join } from "path"
 
 export interface InitState {
   selectedOrg: string
@@ -76,7 +77,7 @@ export async function executeInit(
         onLine(`--- Cleaning up stale submodule metadata for ${destPath} ---`, true, false)
         try { await runCommand("git", ["submodule", "deinit", "-f", destPath], () => {}) } catch {}
         try { await runCommand("git", ["rm", "-f", destPath], () => {}) } catch {}
-        try { await runCommand("rm", ["-rf", `.git/modules/${destPath}`], () => {}) } catch {}
+        try { rmSync(join(".git", "modules", destPath), { recursive: true, force: true }) } catch {}
         startThrottle()
         await runCommand("git", ["submodule", "add", repo.url, destPath], (line, _, isCR) =>
           onLine(line, false, isCR)
@@ -115,7 +116,7 @@ export async function executeInit(
         onLine(`--- Cleaning up stale submodule metadata for ${destPath} ---`, true, false)
         try { await runCommand("git", ["submodule", "deinit", "-f", destPath], () => {}) } catch {}
         try { await runCommand("git", ["rm", "-f", destPath], () => {}) } catch {}
-        try { await runCommand("rm", ["-rf", `.git/modules/${destPath}`], () => {}) } catch {}
+        try { rmSync(join(".git", "modules", destPath), { recursive: true, force: true }) } catch {}
         startThrottle()
         await runCommand("git", ["submodule", "add", repo.url, destPath], (line, _, isCR) =>
           onLine(line, false, isCR)
