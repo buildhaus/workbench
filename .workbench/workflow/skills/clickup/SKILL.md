@@ -18,7 +18,7 @@ All project management operations use ClickUp MCP tools. This skill maps generic
 
 | Generic Operation | ClickUp MCP Tool |
 |---|---|
-| Retrieve an issue | `clickup_get_task({ task_id })` plus `clickup_get_task_comments({ task_id })` (paged) and the attached/linked document references found in marker comments |
+| Retrieve an issue | `clickup_get_task({ task_id, include: ["description"] })` (the default truncates descriptions at 10,000 characters) plus `clickup_get_task_comments({ task_id })` (paged) and the attached/linked document references found in marker comments |
 | Retrieve an issue with relations | `clickup_get_task({ task_id, include: ["subtasks"] })` — the response lists the task's sub-tasks; use the parent field/relations for the parent |
 | Update an issue | `clickup_update_task({ task_id, ...fields })` |
 | Overwrite issue description | `clickup_update_task({ task_id, markdown_description: "{content}" })` with the full new description |
@@ -57,7 +57,7 @@ Custom task IDs (for example `WB-1`) are uppercase-safe and fail in lowercase; b
 
 A "retrieve issue" operation returns the task description, its comments, and references to attached or linked documents.
 
-- **Task fields used**: `name` (title), `description`, `tags`, `id` (built-in task ID), `custom_id`, `list.id`, `space.id` and the task URL. Take the `list.id`, `space.id` and built-in `id` from the `clickup_get_task` response rather than assuming a form from the supplied identifier.
+- **Task fields used**: `name` (title), `description`, `tags`, `id` (built-in task ID), `custom_id`, `list.id`, `space.id` and the task URL. Take the `list.id`, `space.id` and built-in `id` from the `clickup_get_task` response rather than assuming a form from the supplied identifier. Always pass `include: ["description"]` so long descriptions are not truncated at 10,000 characters.
 - **Comments**: read with `clickup_get_task_comments`, paged. For general context, cap reading at 100 comments and note when the cap is hit so large tasks cannot flood context. When locating `workbench:doc:` markers, read all of the task's comments (no cap) and collect every marker before choosing a document; do not stop at the first marker.
 - **Document references**: `workbench:doc:{document_id}` markers in comments identify Workbench documents; human comments may also link other ClickUp documents.
 - **Document pages**: list pages with `clickup_list_document_pages` first, then fetch only the needed page IDs with `clickup_get_document_pages` using `content_format: "text/md"`. For each page type, select the latest page: the one with the highest `(part N)` (a page without a part number is part 1); for `Review:` and `Implementation Report:` pages, use the newest `date_created` (returned by `clickup_get_document_pages`, not `clickup_list_document_pages`) because agent and manual review rounds are numbered separately. Do not load every page into context.
@@ -236,7 +236,7 @@ Deletion is the explicit `/revert` exception to the append-only rule. The MCP ha
 - **Create a sub-task**: `clickup_create_task({ name, list_id, parent: "{parent_task_id}", markdown_description })`, passing the original task's ID as `parent` (use `markdown_description` if a sub-task description is needed). Sub-tasks start with no `status:` tag; the user runs the workflow on each individually.
 - **List sub-tasks**: use `clickup_get_task({ task_id, include: ["subtasks"] })`; the response contains a `subtasks` array.
 - **Decomposition**:
-  1. Preserve the original task description as an `Original PRD: {task_id}` page before overwriting it; never archive that page.
+  1. Preserve the original task description as an `Original PRD: {task_id}` page before overwriting it; fetch the full description with `clickup_get_task({ task_id, include: ["description"] })` first so the saved copy is complete, and never archive that page.
   2. Overwrite the task description with the epic template using `clickup_update_task({ task_id, markdown_description })`.
   3. Ensure the `epic` and `status:decomposed` tags exist in the task's space with `clickup_create_space_tag`, then apply them with `clickup_add_tag_to_task`. `Epic` is a type tag and is never removed by status transitions.
   4. Create the sub-tasks with `parent` set to the original task ID, list them, and terminate. `status:decomposed` is terminal — no further workflow steps apply.
