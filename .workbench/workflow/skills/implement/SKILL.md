@@ -246,7 +246,7 @@ When an enabled step sets `manual_review: true`, run the manual gate after the s
 
 1. **Prompt**. The gate is a synchronous user interaction inside the `/implement` run: the run stays alive and waits for the user's response. Present the step, a concise summary of the final output and artifacts, and ask the user to approve or give feedback. This is a blocking user interaction, not an auto-answerable question; it is never auto-answered and is not counted by `max_auto_answers_per_step` (see "Question Handling Policy").
 2. **Round numbering**. Manual round `N` starts at 1, or at the latest manual round for that step + 1 when prior manual gate documents exist. Manual round numbering counts only manual rounds and is independent from agent review round numbering.
-3. **Logging**. When `workflow.log_review_documents` is true, log every manual round (feedback and approval) as a `Review:` PM document using the PM skill's create-document operation (append-only), with:
+3. **Logging**. When `workflow.log_review_documents` is true, log every manual round (feedback and approval) as a `Review:` output using the PM skill's Creating Documents section (append-only), with:
    - Title: `Review: {issue_id} - {step} (manual round {N})`
    - Header block at the start of the body:
      ```markdown
@@ -353,8 +353,8 @@ A successful orchestrator run includes:
   - Per-step summary of what happened, questions asked, answers provided, documents and artifacts created, manual gate rounds and verdicts where present, and runtime if known; for skipped steps, state the skip and that the condition was not satisfied
   - `Workflow outcome: completed or first failure/blocker`
 - Final summary includes notable artifacts created by agents
-- A new PM document is created on every run with title `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ`
-- Document content is the full human-readable markdown implementation report
+- A new `Implementation Report:` output is saved on every run with title `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ`
+- Output content is the full human-readable markdown implementation report
 
 Reporting aggregates:
 
@@ -364,7 +364,7 @@ Reporting aggregates:
 - Cost data is omitted unless agent metadata exposes it.
 - Prefer concise per-step summaries over raw agent output.
 
-PM document detail: create a new PM document on every orchestrator run using the PM skill's create-document operation without `id`, with the title above and the full markdown report as content. Never overwrite existing PM documents; create a new Implementation Report document for each `/implement` run.
+Report output detail: on every run, save the report as a new output using the PM skill's Creating Documents section, with the title above and the full markdown report as content. Never overwrite an earlier report; add a new `Implementation Report:` output for each `/implement` run.
 
 ## Maintenance Guidance
 

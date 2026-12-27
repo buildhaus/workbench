@@ -164,6 +164,8 @@ To remove the status entirely (returning the task to the original state before a
 
 ## Document Operations
 
+**Rule:** When an agent or the orchestrator is told to create a new PM document, add a new page to the task's document instead. This includes `Implementation Report:` and `Review:` outputs — never create a separate PM document for a task output.
+
 ### Document Marker Format
 
 Documents are discovered through a comment on the task containing a visible marker:
@@ -200,11 +202,11 @@ One page per step output using the existing prefixes:
 | Research | `Research: {task_id} - {topic}` |
 | Plan | `Plan: {task_id} - {topic}` |
 | Execution Notes | `Execution Notes: {task_id} - {topic}` |
-| Implementation Report | `Implementation Report: {task_id} - {topic}` |
-| Review | `Review: {task_id} - {topic}` |
+| Implementation Report | `Implementation Report: {task_id} - YYYY-MM-DDTHH-MM-SSZ` |
+| Review | `Review: {task_id} - {step} (round N)` or `(manual round N)` |
 | Original PRD | `Original PRD: {task_id}` |
 
-Follow-ups and multi-part outputs use `(part N)` (for example `Research: {task_id} - {topic} (part 2)`); review rounds use `(round N)` or `(manual round N)` where the existing convention uses it. Later steps find outputs by these prefixes. Never edit an earlier page — add a new page.
+The page name must be the full output title, including the prefix and task ID. Follow-ups and multi-part outputs use `(part N)` (for example `Research: {task_id} - {topic} (part 2)`). Later steps find outputs by these prefixes. Never edit an earlier page — add a new page.
 
 ### Adding Pages and Failures
 
