@@ -65,3 +65,4 @@ sync:
     - .workbench/schemas
     - README.md
     - .workbench/workflow
+    - .mcp.json

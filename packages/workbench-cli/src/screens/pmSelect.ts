@@ -13,6 +13,7 @@ const SCREEN_ID = "pm-select-screen"
 const DESCRIPTIONS: Record<ProjectManagement, string> = {
   "github-issues": "GitHub issues and pull requests",
   linear: "Linear issues",
+  clickup: "ClickUp tasks",
 }
 
 export function showPmSelect(
@@ -54,7 +55,7 @@ export function showPmSelect(
   const select = new SelectRenderable(renderer, {
     id: "pm-select-list",
     width: 40,
-    height: 4,
+    height: 6,
     options,
     selectedIndex: Math.max(0, PM_BACKENDS.indexOf(initialPm)),
   })

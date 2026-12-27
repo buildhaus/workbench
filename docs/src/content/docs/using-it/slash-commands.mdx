@@ -28,17 +28,17 @@ Slash commands are the entry points for the workflow. Each one runs a dedicated 
 ### Conventions
 
 - Arguments in angle brackets are required, for example `<issue-id>`. Arguments in square brackets are optional, for example `[stop-step]`.
-- Examples are illustrative. They use GitHub Issues numbers such as `54` (without a `#`) and Linear identifiers such as `PAP-1234`.
+- Examples are illustrative. They use GitHub Issues numbers such as `54` (without a `#`), Linear identifiers such as `PAP-1234` and ClickUp task IDs such as `WB-123`.
 
 ## Issue IDs across project management tools
 
-GitHub Issues and Linear take issue IDs in different forms, which affects whether you need to supply a repository.
+GitHub Issues, Linear and ClickUp take issue IDs in different forms, which affects whether you need to supply a repository.
 
-| | GitHub Issues | Linear |
-|---|---|---|
-| Form | Numeric, for example `54` | `{PREFIX}-{NUMBER}`, for example `PAP-1234` |
-| Unique within | A repository | The workspace |
-| Repository | Must be known | Not needed |
+| | GitHub Issues | Linear | ClickUp |
+|---|---|---|---|
+| Form | Numeric, for example `54` | `{PREFIX}-{NUMBER}`, for example `PAP-1234` | Custom task ID, for example `WB-123`, or built-in ID |
+| Unique within | A repository | The workspace | The workspace |
+| Repository | Must be known | Not needed | Not needed |
 
 ### GitHub Issues
 
@@ -53,6 +53,10 @@ Issue numbers are unique only within a repository, so Workbench needs to know wh
 ### Linear
 
 Identifiers are unique across the workspace, so no repository is needed. Write them as Linear displays them; Workbench normalises identifiers to uppercase where it handles them (for example `/context` turns `pap-123` into `PAP-123`). See [Linear](/configuring-it/linear/) for setup.
+
+### ClickUp
+
+Task IDs are unique across the workspace, so no repository is needed. Both custom task IDs (for example `WB-123`, uppercase-safe) and built-in ClickUp IDs (lowercase) are supported. Some command wrappers normalise issue IDs to uppercase; the ClickUp skill retries the alternate casing, so built-in lowercase IDs still resolve. See [ClickUp](/configuring-it/clickup/) for setup.
 
 ## Orchestrator
 
@@ -195,12 +199,13 @@ Groups the changes into atomic conventional commits, shows the proposed commit p
 - **Arguments:** `issue-id` (optional). The committer resolves the issue ID from the prompt, then from the branch name (`{PREFIX}-{NUMBER}`, uppercased). If it still cannot tell, it asks you (`"Is there an issue associated with these changes?"`), and omits the trailer if no issue is associated.
 - **Produces:** git commits. There is no project management document and no local copy, and it sets no status.
 
-The first commit carries the issue trailer: `Delivers #<n>` for GitHub Issues (for example `Delivers #54`) or `Delivers <issue-id>` for Linear (for example `Delivers PAP-1234`).
+The first commit carries the issue trailer: `Delivers #<n>` for GitHub Issues (for example `Delivers #54`), `Delivers <issue-id>` for Linear (for example `Delivers PAP-1234`) or `Delivers #{task_id}` for ClickUp (for example `Delivers #WB-123`).
 
 ```text
 /commit
 /commit 54
 /commit PAP-1234
+/commit WB-123
 ```
 
 ### /document
@@ -245,6 +250,7 @@ Extra or unrecognised arguments fail with the usage message.
 /revert 54 reviewed
 /revert 54 reviewed buildhaus/workbench
 /revert PAP-1234 researched
+/revert WB-123 researched
 ```
 
 :::caution[`/revert` is destructive]
@@ -254,6 +260,7 @@ It always presents a complete plan and waits for explicit confirmation before de
 - Reverting to the current state, or to original with no artefacts, is a no-op.
 - It posts no new project management document or local file, preserves non-status labels and never modifies the issue title or description.
 - Linear does not support document deletion, so there `/revert` stops before making any change and reports the limitation.
+- ClickUp has no page delete, so `/revert` archives workbench pages (`page.archive` with `archived: true`); archived pages leave the page list but can be restored and read by ID.
 
 See [Reverting an issue](/using-it/reverting-an-issue/) for the procedure.
 
@@ -265,7 +272,7 @@ Builds context from one or more issues so you can ask questions about them.
 /context <issue-id> [issue-id ...]
 ```
 
-It takes one or more space-separated issue IDs, normalised to uppercase (for example `pap-123` → `PAP-123`), and then:
+It takes one or more space-separated issue IDs, normalised to uppercase where Workbench handles them (for example `pap-123` → `PAP-123`; the ClickUp skill retries casing for built-in IDs), and then:
 
 1. fetches each issue with its parent, sub-issues (one level) and linked documents from the project management tool
 2. summarises the context

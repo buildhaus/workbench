@@ -81,7 +81,7 @@ describe("command metadata", () => {
       expect(flag([name], "pm")).toMatchObject({
         type: "string",
         default: "github-issues",
-        choices: ["github-issues", "linear"],
+        choices: ["github-issues", "linear", "clickup"],
       })
       expect(flag([name], "tui")).toMatchObject({
         type: "boolean",
@@ -222,5 +222,9 @@ describe("command help", () => {
 describe("isProjectManagement", () => {
   test("rejects a backend outside the enum", () => {
     expect(isProjectManagement("jira")).toBe(false)
+  })
+
+  test("accepts the clickup backend", () => {
+    expect(isProjectManagement("clickup")).toBe(true)
   })
 })

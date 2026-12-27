@@ -30,7 +30,7 @@ There is a [complete example](#complete-example) further down.
 `project_management` is a string (enum); the other four are objects. `additionalProperties: false` at the root means unknown top-level keys are not allowed by the schema.
 
 :::caution[No secrets here]
-There are no credentials, tokens or API keys in `settings.yml`. GitHub authentication stays with `gh`, Linear authentication is the harness MCP connection, and Jev's `TYPESAFE_API_KEY` is in the environment or stored credentials.
+There are no credentials, tokens or API keys in `settings.yml`. GitHub authentication stays with `gh`, Linear and ClickUp authentication is the harness MCP connection, and Jev's `TYPESAFE_API_KEY` is in the environment or stored credentials.
 :::
 
 ## project_management
@@ -39,7 +39,7 @@ The project management tool to use for issue tracking and workflow management.
 
 | Type | Required | Valid values | Default |
 |---|---|---|---|
-| string | Yes | `linear`, `github-issues` | No schema default. `workbench init` and `workbench setup` write `github-issues` unless `--pm linear` is chosen |
+| string | Yes | `linear`, `github-issues`, `clickup` | No schema default. `workbench init` and `workbench setup` write `github-issues` unless `--pm linear` or `--pm clickup` is chosen |
 
 Editing `.workbench/settings.yml` directly is valid. `workbench init` writes `project_management` only when setup also runs, and `workbench setup` always writes settings.
 
@@ -49,7 +49,7 @@ If it is missing, the workbench context and PM start-up check stops with:
 No project management tool configured. Add `project_management: <tool>` to `.workbench/settings.yml`
 ```
 
-See [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/) for choosing the backend, authentication, status labels and documents.
+See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/) for choosing the backend, authentication, status labels and documents.
 
 ## workflow
 
@@ -189,6 +189,7 @@ sync:
     - .workbench/schemas
     - README.md
     - .workbench/workflow
+    - .mcp.json
 ```
 
 :::note[Changing this locally has no effect on sync]
@@ -280,6 +281,7 @@ sync:
     - .workbench/schemas
     - README.md
     - .workbench/workflow
+    - .mcp.json
 ticketer:
   allow_decomposition: true
 ```
@@ -308,7 +310,7 @@ Defaults come from four layers:
 | `orchestrator.escalation.escalate_on_blocking` | `true` |
 | `orchestrator.escalation.escalate_on_critical` | `true` |
 | `orchestrator.escalation.max_auto_answers_per_step` | `2` |
-| `sync.paths` | the seven-path list under [paths](#paths) |
+| `sync.paths` | the eight-path list under [paths](#paths) |
 | `ticketer.allow_decomposition` | `true` |
 
 When a whole section is absent:
@@ -351,7 +353,7 @@ The schema describes a valid file and is checked against the shipped settings an
 | `required` | `project_management` (root); `workflow.steps`; step `name` and `agent`; `review.rubric` |
 | `additionalProperties: false` | every object level: root, `workflow`, each step, `review`, `orchestrator`, `strategy`, `escalation`, `sync`, `ticketer` — unknown keys are not allowed |
 | `type` | every key |
-| `enum` | `project_management` (`linear`, `github-issues`); `workflow.judge` (`none`, `jev`) |
+| `enum` | `project_management` (`linear`, `github-issues`, `clickup`); `workflow.judge` (`none`, `jev`) |
 | `pattern: ^[a-z][a-z0-9-]*$` | step `name`, `agent`, `status`, `review.agent`, `review.status`, `review.rubric` |
 | `minimum: 0` | `max_review_rounds`; `max_auto_answers_per_step` |
 | `minLength: 1` | `instructions`; `sync.paths` items |
@@ -389,7 +391,7 @@ These are the verified runtime checks; schema validation is not among them.
 
 **Cause:** `project_management` is missing.
 
-**What to do:** Add the key with `github-issues` or `linear`; see [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/).
+**What to do:** Add the key with `github-issues`, `linear` or `clickup`; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
 
 </details>
 
@@ -412,11 +414,11 @@ These are the verified runtime checks; schema validation is not among them.
 </details>
 
 <details>
-<summary>`Invalid value for --pm. Expected one of: github-issues, linear`</summary>
+<summary>`Invalid value for --pm. Expected one of: github-issues, linear, clickup`</summary>
 
 **Cause:** An invalid `--pm` value (exit `2`, nothing written).
 
-**What to do:** Pass `github-issues` or `linear`; see [GitHub Issues](/configuring-it/github-issues/) and [Linear](/configuring-it/linear/).
+**What to do:** Pass `github-issues`, `linear` or `clickup`; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
 
 </details>
 
@@ -443,7 +445,7 @@ For anything else, see [Troubleshooting](/reference/troubleshooting/).
 ## What is not in settings.yml
 
 - **Source and repositories** — the source repository and branch, GitHub organisation, and code and resource repositories are in `.workbench/config.yaml`. See [Installation](/start-here/installation/).
-- **Credentials and secrets** — `TYPESAFE_API_KEY` (environment or stored credentials) and the stored `typesafe` credential; GitHub authentication via `gh`; Linear authentication via the harness MCP connection. No tokens or keys belong in `settings.yml`.
+- **Credentials and secrets** — `TYPESAFE_API_KEY` (environment or stored credentials) and the stored `typesafe` credential; GitHub authentication via `gh`; Linear and ClickUp authentication via the harness MCP connection. No tokens or keys belong in `settings.yml`.
 - **Referenced files** — agent bodies (`.workbench/workflow/agents/{agent}.body.md`), rubrics (`.workbench/workflow/rubrics/{rubric}.yml`) and repository-specific instructions files (the path given by `instructions`).
 - **The schema file** — `.workbench/schemas/settings.json` is the separate JSON Schema contract and is a managed sync path.
 - **Control over sync** — local `sync.paths` does not control what `workbench sync` pulls; the source workbench's file does.

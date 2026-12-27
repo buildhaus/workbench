@@ -46,11 +46,11 @@ Run this in the folder where the workbench folder should be created:
 workbench init
 ```
 
-An interactive flow clones the template, connects your repositories and sets your project management tool: GitHub Issues or Linear. [Installation](https://workbench.buildhaus.ai/start-here/installation/) covers the other ways to install and set up.
+An interactive flow clones the template, connects your repositories and sets your project management tool: GitHub Issues, Linear or ClickUp. [Installation](https://workbench.buildhaus.ai/start-here/installation/) covers the other ways to install and set up.
 
 ### 3. Work on an issue
 
-Connect [GitHub Issues](https://workbench.buildhaus.ai/configuring-it/github-issues/) or [Linear](https://workbench.buildhaus.ai/configuring-it/linear/), open the workbench in OpenCode or Claude Code, and run `/implement` with an issue ID:
+Connect [GitHub Issues](https://workbench.buildhaus.ai/configuring-it/github-issues/), [Linear](https://workbench.buildhaus.ai/configuring-it/linear/) or [ClickUp](https://workbench.buildhaus.ai/configuring-it/clickup/), open the workbench in OpenCode or Claude Code, and run `/implement` with an issue ID:
 
 ```text
 /implement 54

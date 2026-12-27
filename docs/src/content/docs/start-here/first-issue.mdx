@@ -17,7 +17,7 @@ Command output and the exact questions you are asked vary between issues and run
 Check that you have:
 
 - **A workbench** — installed, and created with `workbench init`. See [Installation](/start-here/installation/), or [What is Workbench](/start-here/what-is-workbench/) for the background.
-- **A project management tool** — connected and authenticated: [GitHub Issues](/configuring-it/github-issues/) or [Linear](/configuring-it/linear/).
+- **A project management tool** — connected and authenticated: [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) or [ClickUp](/configuring-it/clickup/).
 - **A harness** — OpenCode or Claude Code, to run the slash commands.
 - **The right folder** — run the commands from the workbench root.
 
@@ -51,6 +51,8 @@ Start the workflow by running:
 With GitHub Issues, Workbench also needs to know which GitHub repository holds the issue. It uses the current repository, and if it cannot tell which repository the issue belongs to it asks you for `owner/repo`. For this walkthrough, answer `acme/app`.
 
 With Linear, pass the issue identifier on its own, for example `/implement PAP-1234`.
+
+With ClickUp, pass the task ID on its own, for example `/implement WB-123`.
 :::
 
 ## What happens at each step
@@ -141,7 +143,7 @@ The committer never commits without your explicit confirmation.
 
 **On the issue**
 
-- **Documents:** `Ticket:`, `Research:`, `Plan:`, `Execution Notes:`, `Review:`, and the `Implementation Report:` created on every `/implement` run (including partial runs). Documents are append-only; follow-ups add `(part N)`. On GitHub Issues they appear as issue comments.
+- **Documents:** `Ticket:`, `Research:`, `Plan:`, `Execution Notes:`, `Review:`, and the `Implementation Report:` created on every `/implement` run (including partial runs). Documents are append-only; follow-ups add `(part N)`. On GitHub Issues they appear as issue comments; on ClickUp they are pages in the task's document.
 - **Status labels:** `status:open`, `status:researched`, `status:planned`, `status:implemented` and `status:reviewed`, plus `status:needs-revision` when a review asks for changes. `commit` changes no status.
 
 **In your workbench**

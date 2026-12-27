@@ -61,7 +61,7 @@ The project management tool is the source of truth for the workflow. Each step e
 
 - Documents are append-only and titled with the issue ID and a subject.
 - Follow-ups add `(part N)` and are complete on their own.
-- On [GitHub Issues](/configuring-it/github-issues/) they are stored as issue comments; on [Linear](/configuring-it/linear/) they are stored as documents on the issue.
+- On [GitHub Issues](/configuring-it/github-issues/) they are stored as issue comments; on [Linear](/configuring-it/linear/) they are stored as documents on the issue; on [ClickUp](/configuring-it/clickup/) they are stored as pages in the task's Workbench document.
 
 ### The implementation report
 
@@ -77,6 +77,7 @@ Each step also saves a copy under `thoughts/`: `tickets/`, `research/`, `plans/`
 
 - **GitHub Issues** — `Delivers #42`
 - **Linear** — `Delivers <issue-id>`, for example `Delivers PAP-7018`
+- **ClickUp** — `Delivers #{task_id}`, for example `Delivers #WB-123`
 
 `Delivers` is deliberate: it avoids auto-closing keywords, so closing an issue stays a manual step after review. The commit step has no status and no project management document.
 
@@ -101,6 +102,7 @@ Status is stored as labels on the project management issue, and non-status label
 
 - [GitHub Issues](/configuring-it/github-issues/) uses `status:`-prefixed labels (`status:open`, `status:researched` and so on).
 - [Linear](/configuring-it/linear/) uses the `status-ticket` label group with the same lowercase values.
+- [ClickUp](/configuring-it/clickup/) uses `status:` tags (stored lowercase and compared case-insensitively) and leaves the native ClickUp status untouched.
 
 ### How /implement resumes
 
@@ -174,6 +176,15 @@ Pass the issue identifier on its own:
 
 ```text
 /implement PAP-1234
+```
+
+</TabItem>
+<TabItem label="ClickUp">
+
+Pass the task ID on its own:
+
+```text
+/implement WB-123
 ```
 
 </TabItem>

@@ -3,6 +3,7 @@ import { createTestRenderer } from "@opentui/core/testing"
 import { showSourceInput } from "../initSourceInput.ts"
 import { showInitNameInput } from "../initNameInput.ts"
 import { showMainMenu } from "../mainMenu.ts"
+import { showPmSelect } from "../pmSelect.ts"
 
 describe("screen transitions", () => {
   test("re-rendering a screen replaces the existing node", async () => {
@@ -43,6 +44,26 @@ describe("screen transitions", () => {
       test.mockInput.pressEnter()
       await test.renderOnce()
       expect(exits).toBe(1)
+    } finally {
+      await test.dispose()
+    }
+  })
+
+  test("showPmSelect renders ClickUp and selects it as the third option", async () => {
+    const test = await createTestRenderer({ width: 80, height: 24 })
+    try {
+      let selected = ""
+      showPmSelect(test.renderer, "github-issues", (pm) => {
+        selected = pm
+      })
+      await test.renderOnce()
+      expect(test.captureCharFrame()).toContain("ClickUp tasks")
+
+      test.mockInput.pressArrow("down")
+      test.mockInput.pressArrow("down")
+      test.mockInput.pressEnter()
+      await test.renderOnce()
+      expect(selected).toBe("clickup")
     } finally {
       await test.dispose()
     }

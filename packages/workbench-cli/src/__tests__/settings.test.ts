@@ -22,6 +22,10 @@ interface SettingsDocument {
 interface SettingsSchema {
   properties: {
     project_management: { enum: string[] }
+    sync: {
+      properties: { paths: { default: string[] } }
+      default: { paths: string[] }
+    }
     [key: string]: unknown
   }
 }
@@ -92,6 +96,24 @@ describe("serializeSettings", () => {
       project_management: "linear",
       workflow: EXPECTED_DEFAULT_WORKFLOW,
     })
+  })
+
+  test("creates the clickup backend and default workflow when no document exists", () => {
+    expect(toDocument(serializeSettings(null, "clickup"))).toEqual({
+      project_management: "clickup",
+      workflow: EXPECTED_DEFAULT_WORKFLOW,
+    })
+  })
+
+  test("replaces project_management with clickup while preserving every other key", () => {
+    const original = toDocument(EXISTING_SETTINGS)
+    const updated = toDocument(serializeSettings(EXISTING_SETTINGS, "clickup"))
+
+    expect(updated.project_management).toBe("clickup")
+    expect(updated.orchestrator).toEqual(original.orchestrator)
+    expect(updated.sync).toEqual(original.sync)
+    expect(updated.ticketer).toEqual(original.ticketer)
+    expect(updated.future_tooling).toEqual(original.future_tooling)
   })
 
   test("treats empty input as an empty document", () => {
@@ -367,5 +389,18 @@ describe("settings schema contract", () => {
     const emittedKeys = Object.keys(toDocument(serializeSettings(yaml, "linear")))
 
     expect(emittedKeys.filter((key) => !(key in schema.properties))).toEqual([])
+  })
+
+  test("both schema sync path defaults include .mcp.json", async () => {
+    const schema = await readSchema()
+
+    expect(schema.properties.sync.properties.paths.default).toContain(".mcp.json")
+    expect(schema.properties.sync.default.paths).toContain(".mcp.json")
+  })
+
+  test("the shipped settings sync.paths includes .mcp.json", async () => {
+    const { document } = await readTemplate()
+
+    expect((document.sync as { paths: string[] }).paths).toContain(".mcp.json")
   })
 })

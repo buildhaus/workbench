@@ -5,11 +5,11 @@ description: Use Linear as the home for your workflow. Connect it, see how Workb
 
 import { CardGrid, LinkCard, Steps, TabItem, Tabs } from "@astrojs/starlight/components"
 
-Linear is one of the two `project_management` backends. Workbench drives your issues, labels, documents and sub-issues through Linear MCP tools connected through your harness.
+Linear is one of the `project_management` backends. Workbench drives your issues, labels, documents and sub-issues through Linear MCP tools connected through your harness.
 
 The Linear issue is the source of truth: its description and its documents hold the workflow artefacts, and status is tracked with the `status-ticket` label group. Linear identifiers such as `PAP-1234` are unique across the workspace, so Workbench needs no repository for them.
 
-Using GitHub Issues instead? See [GitHub Issues](/configuring-it/github-issues/), or [how the two differ](#differences-from-github-issues).
+Using another backend? See [GitHub Issues](/configuring-it/github-issues/), [ClickUp](/configuring-it/clickup/), or [how Linear differs from GitHub Issues](#differences-from-github-issues).
 
 ## Setup and authentication
 
@@ -33,7 +33,7 @@ The sections below explain each part.
 
 ### Choosing the backend
 
-The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, either `linear` or `github-issues`. `github-issues` is the default that `workbench init` writes, so `linear` is an explicit choice.
+The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, one of `github-issues`, `linear` or `clickup`. `github-issues` is the default that `workbench init` writes, so `linear` is an explicit choice.
 
 ```yaml
 project_management: linear
@@ -41,15 +41,15 @@ project_management: linear
 
 You can set it in any of these ways:
 
-- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen, where `linear` is described as "Linear issues". Non-interactively, pass `--pm <github-issues|linear>`, which defaults to `github-issues`.
-- **`workbench setup --pm <github-issues|linear>`** — sets the default choice in the setup menu.
+- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen, where `linear` is described as "Linear issues". Non-interactively, pass `--pm <github-issues|linear|clickup>`, which defaults to `github-issues`.
+- **`workbench setup --pm <github-issues|linear|clickup>`** — sets the default choice in the setup menu.
 - **Hand editing** — editing `.workbench/settings.yml` directly remains valid.
 
 :::note
 `workbench init` writes `project_management` when it also sets up repositories. Without repositories it finishes initialisation and prints the command to run `workbench setup`.
 :::
 
-An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear` (exit code 2) and writes nothing.
+An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup` (exit code 2) and writes nothing.
 
 ### Linear MCP server and authentication
 
@@ -71,7 +71,7 @@ The server is configured under `mcp.servers` in `.opencode/opencode.json`. See [
 
 Run `/mcp`, select the server and sign in.
 
-The server is configured under `mcpServers` in `.claude/settings.json`. See [Claude Code MCP](https://code.claude.com/docs/en/mcp).
+The server is configured under `mcpServers` in `.mcp.json` at the workbench root with `type: "http"`. See [Claude Code MCP](https://code.claude.com/docs/en/mcp).
 
 </TabItem>
 </Tabs>
@@ -99,9 +99,9 @@ Install and authenticate `gh` with `gh auth login` as in [Installation](/start-h
 
 ### Synced configuration and skill
 
-The Linear integration is the skill at `.workbench/workflow/skills/linear/SKILL.md`, linked into `.opencode` at `.opencode/skill/linear/SKILL.md` (the same file). Both harness configurations ship with the workbench.
+The Linear integration is the skill at `.workbench/workflow/skills/linear/SKILL.md`, linked into `.opencode` at `.opencode/skill/linear/SKILL.md` (the same file). Both harness configurations ship with the workbench: `.opencode/opencode.json` and the root `.mcp.json`.
 
-`.workbench/workflow`, `.opencode` and `.claude` are synced paths, so customisations to the skill and to the Linear MCP entries in `.opencode/opencode.json` and `.claude/settings.json` are overwritten by `workbench sync`. See [Syncing updates](/using-it/syncing-updates/).
+`.workbench/workflow`, `.opencode`, `.claude` and `.mcp.json` are synced paths, so customisations to the skill and to the Linear MCP entries in `.opencode/opencode.json` and `.mcp.json` are overwritten by `workbench sync`. See [Syncing updates](/using-it/syncing-updates/).
 
 ## How issues, labels and documents are used
 
@@ -331,5 +331,6 @@ For general problems see [Troubleshooting](/reference/troubleshooting/).
   <LinkCard title="Your first issue" description="Walk an issue through the whole workflow." href="/start-here/first-issue/" />
   <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/using-it/workflow/" />
   <LinkCard title="Slash commands" description="Argument syntax and issue identifiers." href="/using-it/slash-commands/" />
-  <LinkCard title="GitHub Issues" description="The other backend." href="/configuring-it/github-issues/" />
+  <LinkCard title="GitHub Issues" description="Set up the GitHub Issues backend." href="/configuring-it/github-issues/" />
+  <LinkCard title="ClickUp" description="Set up the ClickUp backend." href="/configuring-it/clickup/" />
 </CardGrid>

@@ -9,7 +9,7 @@ GitHub Issues is the default `project_management` backend. Workbench drives your
 
 The GitHub issue is the source of truth: its description and its document comments hold the workflow artefacts, and status is tracked with `status:` labels.
 
-Using Linear instead? See [Linear](/configuring-it/linear/).
+Using another backend? See [Linear](/configuring-it/linear/) or [ClickUp](/configuring-it/clickup/).
 
 ## Setup and authentication
 
@@ -33,7 +33,7 @@ The sections below explain each part.
 
 ### Choosing the backend
 
-The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, either `linear` or `github-issues`. `github-issues` is the default that `workbench init` writes.
+The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, one of `github-issues`, `linear` or `clickup`. `github-issues` is the default that `workbench init` writes.
 
 ```yaml
 project_management: github-issues
@@ -41,11 +41,11 @@ project_management: github-issues
 
 You can set it in any of these ways:
 
-- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen. Non-interactively, pass `--pm <github-issues|linear>`, which defaults to `github-issues`.
-- **`workbench setup --pm <github-issues|linear>`** — sets the default choice in the setup menu.
+- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen. Non-interactively, pass `--pm <github-issues|linear|clickup>`, which defaults to `github-issues`.
+- **`workbench setup --pm <github-issues|linear|clickup>`** — sets the default choice in the setup menu.
 - **Hand editing** — editing `.workbench/settings.yml` directly remains valid.
 
-An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear` (exit code 2) and writes nothing.
+An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup` (exit code 2) and writes nothing.
 
 ### `gh` CLI and authentication
 
@@ -97,7 +97,7 @@ The GitHub Issues integration is the skill at `.workbench/workflow/skills/github
 
 ## Passing the repository with an issue number
 
-GitHub issue numbers are unique only within a repository, so a bare issue number such as `54` is ambiguous without one. (Linear identifiers such as `PAP-1234` are unique across the workspace.)
+GitHub issue numbers are unique only within a repository, so a bare issue number such as `54` is ambiguous without one. (Linear identifiers such as `PAP-1234` and ClickUp task IDs are unique across the workspace.)
 
 The simplest fix is to set a default repository once:
 
@@ -315,7 +315,7 @@ Sub-issues API not available for this repo — enable it at https://github.com/{
 
 **Cause:** `.workbench/settings.yml` is missing `project_management`.
 
-**What to do:** Add the key with `github-issues` (or another tool). See [`settings.yml`](/reference/settings-yml/).
+**What to do:** Add the key with `github-issues`, `linear` or `clickup`. See [`settings.yml`](/reference/settings-yml/).
 
 </details>
 
@@ -434,5 +434,6 @@ For general problems see [Troubleshooting](/reference/troubleshooting/).
   <LinkCard title="Your first issue" description="Walk an issue through the whole workflow." href="/start-here/first-issue/" />
   <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/using-it/workflow/" />
   <LinkCard title="Reverting an issue" description="What /revert deletes and keeps on an issue." href="/using-it/reverting-an-issue/" />
-  <LinkCard title="Linear" description="The other backend, and how it differs." href="/configuring-it/linear/#differences-from-github-issues" />
+  <LinkCard title="Linear" description="Set up the Linear backend and how it differs." href="/configuring-it/linear/#differences-from-github-issues" />
+  <LinkCard title="ClickUp" description="Set up the ClickUp backend." href="/configuring-it/clickup/" />
 </CardGrid>
