@@ -55,10 +55,10 @@ $query = @'
 query { repository(owner:"buildhaus", name:"workbench") { issue(number:154) { subIssues(first: 50) { nodes { number title } } parent { number title } } } }
 '@
 [System.IO.File]::WriteAllText($gqlPath, $query, [System.Text.UTF8Encoding]::new($false))
-& $gh api graphql -F "query=@$gqlPath"
+gh api graphql -F "query=@$gqlPath"
 ```
 
-A JSON body file passed with `--input <file>` (`{"query":"..."}`) works the same way. GraphQL variables without embedded double quotes also work: `& $gh api graphql -f 'query=query($owner: String!, $name: String!) { repository(owner:$owner, name:$name) { issue(number:154) { number } } }' -f owner=buildhaus -f name=workbench`.
+A JSON body file passed with `--input <file>` (`{"query":"..."}`) works the same way. GraphQL variables without embedded double quotes also work: `gh api graphql -f 'query=query($owner: String!, $name: String!) { repository(owner:$owner, name:$name) { issue(number:154) { number } } }' -f owner=buildhaus -f name=workbench`.
 
 ### Text encoding
 
@@ -78,7 +78,7 @@ Quote-free `--jq` expressions (e.g. `--jq '.labels[].name'`, `--jq '.number'`) a
 
 ```powershell
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$comments = & $gh api "repos/$owner/$repo/issues/$n/comments" | ConvertFrom-Json
+$comments = gh api "repos/$owner/$repo/issues/$n/comments" | ConvertFrom-Json
 $comments | Where-Object { $_.body.Contains('<!-- workbench:document:Ticket -->') } | ForEach-Object { $_.id }
 ```
 
@@ -98,7 +98,7 @@ Content...
 <!-- workbench:document:Ticket -->
 '@
 [System.IO.File]::WriteAllText($bodyPath, $body, [System.Text.UTF8Encoding]::new($false))
-& $gh issue comment 154 --repo "$owner/$repo" --body-file $bodyPath
+gh issue comment 154 --repo "$owner/$repo" --body-file $bodyPath
 ```
 
 Note the flag collision: `-F` means `--body-file` on `gh issue comment` / `gh issue edit` / `gh issue create`, but `--field` on `gh api` — always write `--body-file` explicitly.
@@ -109,16 +109,16 @@ The `$(...)`, `grep`, `cut`, `[ -n ... ] &&` snippets in [Label Management](#lab
 
 ```powershell
 # Read labels and filter (replaces: ... --jq '.labels[].name' | grep '^priority:' | cut -d: -f2)
-$labels = & $gh issue view 154 --repo "$owner/$repo" --json labels --jq '.labels[].name'
+$labels = gh issue view 154 --repo "$owner/$repo" --json labels --jq '.labels[].name'
 $priority = $labels | Where-Object { $_ -like 'priority:*' } | ForEach-Object { $_.Split(':')[1] }
 
 # Remove the old label if present, then add the new one (replaces: [ -n ... ] && ...)
-if ($priority) { & $gh issue edit 154 --repo "$owner/$repo" --remove-label "priority:$priority" }
-& $gh issue edit 154 --repo "$owner/$repo" --add-label 'priority:high'
+if ($priority) { gh issue edit 154 --repo "$owner/$repo" --remove-label "priority:$priority" }
+gh issue edit 154 --repo "$owner/$repo" --add-label 'priority:high'
 
 # Label existence check (replaces: EXISTING=$(...); if [ -z "$EXISTING" ]; then ... fi)
-$existing = & $gh label list --repo "$owner/$repo" --search 'priority:high' --json name --jq '.[].name'
-if (-not $existing) { & $gh label create 'priority:high' --repo "$owner/$repo" --color '#d9730d' --description 'Workbench: Priority' }
+$existing = gh label list --repo "$owner/$repo" --search 'priority:high' --json name --jq '.[].name'
+if (-not $existing) { gh label create 'priority:high' --repo "$owner/$repo" --color '#d9730d' --description 'Workbench: Priority' }
 ```
 
 `&&` is not valid in PowerShell 5.1 — use separate statements or `if`.
@@ -128,7 +128,7 @@ if (-not $existing) { & $gh label create 'priority:high' --repo "$owner/$repo" -
 `gh api` returns HTTP 404 for a genuinely absent resource (for example `gh api repos/{owner}/{repo}/issues/{n}/parent`), and that is an expected outcome, not a command failure. In PowerShell, never merge stderr with `2>&1` for these calls — PowerShell wraps the stderr line as a `NativeCommandError`. Redirect stderr to `$null` and check `$LASTEXITCODE`:
 
 ```powershell
-$parent = & $gh api "repos/$owner/$repo/issues/$n/parent" --jq '.number' 2>$null
+$parent = gh api "repos/$owner/$repo/issues/$n/parent" --jq '.number' 2>$null
 if ($LASTEXITCODE -ne 0) {
     # No parent issue (expected HTTP 404)
 } else {
@@ -140,7 +140,7 @@ On non-zero exit, stdout can still contain the error JSON body, so parse the res
 
 ### Tool fallback
 
-If the shell reports `The term 'gh' is not recognized...` or `The term 'git' is not recognized...`, the shell was spawned without the binary on `PATH`. Follow `### Windows Tool Fallback (gh / git)` in `AGENTS.md` and invoke the binary by full path.
+If the shell reports `The term 'gh' is not recognized...` or `The term 'git' is not recognized...`, the shell was spawned without the binary on `PATH`. Follow `### Windows Tool Fallback (gh / git)` in `AGENTS.md`.
 
 ## Status Management
 
@@ -593,7 +593,7 @@ If exit code is non-zero → **hard stop**:
 GitHub CLI is not authenticated. Run `gh auth login` first.
 ```
 
-If the shell reports `gh` is not recognized (`CommandNotFoundException`), that is a missing-`PATH` problem, not an auth failure — use `### Windows Tool Fallback (gh / git)` in `AGENTS.md` and re-run the check with the full path.
+If the shell reports `gh` is not recognized (`CommandNotFoundException`), that is a missing-`PATH` problem, not an auth failure — use `### Windows Tool Fallback (gh / git)` in `AGENTS.md` and re-run the check.
 
 ### GitHub Projects V2 Rejection (FR31)
 

@@ -85,21 +85,13 @@ And name the body file the agent must follow: `.workbench/workflow/agents/{name}
 
 ### Windows Tool Fallback (gh / git)
 
-Some Windows shells spawn without `gh` or `git` on `PATH`. If the shell reports `The term 'gh' is not recognized...` or `The term 'git' is not recognized...`, resolve the binary and invoke it by full path:
+Use plain `gh` and `git`. Some Windows shells spawn without them on `PATH`. Only if the shell reports `The term 'gh' is not recognized...` or `The term 'git' is not recognized...`, start the command with this line and keep using the plain names:
 
 ```powershell
-$gh = (Get-Command gh -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-if (-not $gh) { $gh = 'C:\Program Files\GitHub CLI\gh.exe' }
-& $gh --version
-
-& 'C:\Program Files\Git\cmd\git.exe' --version
+$env:PATH = "C:\Program Files\GitHub CLI;C:\Program Files\Git\cmd;$env:PATH"
 ```
 
-`gh` commands that invoke git internally (for example `gh repo view`) also need git on `PATH`. Prepend Git's directory when needed:
-
-```powershell
-$env:PATH = "C:\Program Files\Git\cmd;$env:PATH"
-```
+Each shell call can start a new shell, so repeat the line in every call that needs it. `gh` commands that run git internally (for example `gh repo view`) need both folders. If a tool is installed somewhere else, use that folder instead.
 
 The root cause (consistent `PATH` in spawned shells) is outside this repository.
 
