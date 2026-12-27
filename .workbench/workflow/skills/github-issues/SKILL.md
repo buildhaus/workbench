@@ -58,15 +58,26 @@ query { repository(owner:"buildhaus", name:"workbench") { issue(number:154) { su
 & $gh api graphql -F "query=@$gqlPath"
 ```
 
-PowerShell 5.1 — pipe a here-string to stdin (`-F query=@-` or `--input -`), or pass a JSON body file with `--input <file>` (`{"query":"..."}`). GraphQL variables without embedded double quotes also work: `& $gh api graphql -f 'query=query($owner: String!, $name: String!) { repository(owner:$owner, name:$name) { issue(number:154) { number } } }' -f owner=buildhaus -f name=workbench`.
+A JSON body file passed with `--input <file>` (`{"query":"..."}`) works the same way. GraphQL variables without embedded double quotes also work: `& $gh api graphql -f 'query=query($owner: String!, $name: String!) { repository(owner:$owner, name:$name) { issue(number:154) { number } } }' -f owner=buildhaus -f name=workbench`.
 
-> **Temp-file encoding:** `Set-Content -Encoding UTF8` and `Out-File -Encoding utf8` in PowerShell 5.1 prepend a BOM that breaks `--input` and `-F query=@file`. Write temp files with `[System.IO.File]::WriteAllText($path, $content, [System.Text.UTF8Encoding]::new($false))` or pipe a here-string instead.
+### Text encoding
+
+PowerShell 5.1 does not use UTF-8 by default, so dashes, arrows and other non-ASCII characters are corrupted (`—` becomes `?` or `â€”`) unless every step names the encoding:
+
+- **Sending text to `gh`:** write it to a temp file with `[System.IO.File]::WriteAllText($path, $content, [System.Text.UTF8Encoding]::new($false))` and pass the file. Do not pipe text to `gh`: the pipe converts it to ASCII. Do not use `Set-Content -Encoding UTF8` or `Out-File -Encoding utf8`: they add a BOM that breaks `--input` and `-F query=@file`.
+- **Sending an existing UTF-8 file:** pass its path straight to `--body-file` without reading it first. If you must read it, use `Get-Content -Raw -Encoding UTF8 <path>`; the default encoding corrupts it.
+- **Capturing `gh` output:** run this first in the same shell call, before assigning or piping any output that can contain issue text:
+
+```powershell
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+```
 
 ### Structured output and `--jq`
 
 Quote-free `--jq` expressions (e.g. `--jq '.labels[].name'`, `--jq '.number'`) are safe on PowerShell 5.1. Avoid embedded double quotes in `--jq`; parse JSON in PowerShell instead:
 
 ```powershell
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $comments = & $gh api "repos/$owner/$repo/issues/$n/comments" | ConvertFrom-Json
 $comments | Where-Object { $_.body.Contains('<!-- workbench:document:Ticket -->') } | ForEach-Object { $_.id }
 ```
@@ -75,7 +86,7 @@ Wrap array results with `@(...)` when you need to iterate or count them. `gh ...
 
 ### Bodies
 
-Pass multi-line Markdown or JSON bodies with `--body-file <path>` or `--body-file -` (stdin here-string), using a temp path under `$env:TEMP` on Windows:
+Pass multi-line Markdown bodies with `--body-file <path>`, using a temp path under `$env:TEMP`:
 
 ```powershell
 $bodyPath = Join-Path $env:TEMP 'body.md'
@@ -287,7 +298,7 @@ gh issue comment {number} --repo {owner}/{repo} --body "### {Prefix}: {issue_id}
 <!-- workbench:document:{Type} -->"
 ```
 
-On Windows PowerShell 5.1, do not pass multi-line Markdown inline with `--body "..."` — write the body (including the `<!-- workbench:document:{Type} -->` marker on its own line) to a temp file and pass `--body-file <path>` (or `--body-file -` with a here-string); see [Bodies](#windows--powershell-notes).
+On Windows PowerShell 5.1, do not pass multi-line Markdown inline with `--body "..."` — write the body (including the `<!-- workbench:document:{Type} -->` marker on its own line) to a temp file and pass `--body-file <path>`; see [Bodies](#windows--powershell-notes).
 
 The heading `### {Prefix}: {issue_id} - {topic}` is the human-readable title. The marker `<!-- workbench:document:{Type} -->` is the machine-parseable identifier.
 
@@ -467,7 +478,7 @@ $ORIGINAL_BODY
 <!-- workbench:document:OriginalPRD -->"
 ```
 
-The snippet above is POSIX shell. On Windows PowerShell 5.1, capture the body and post it via `--body-file` instead of inline expansion: save the body plus heading and marker to a temp file and run `gh issue comment {number} --repo {o}/{r} --body-file <path>` — see [Bodies](#windows--powershell-notes).
+The snippet above is POSIX shell. On Windows PowerShell 5.1, set the output encoding before capturing the body (see [Text encoding](#windows--powershell-notes)), then post it via `--body-file` instead of inline expansion: save the body plus heading and marker to a temp file and run `gh issue comment {number} --repo {o}/{r} --body-file <path>` — see [Bodies](#windows--powershell-notes).
 
 ### Step 2: Overwrite Body with Epic Template
 
