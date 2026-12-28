@@ -19,7 +19,7 @@ jobs:
       pull-requests: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Label from the PR title
         run: .github/scripts/label-pr.sh "$PR_NUMBER"
