@@ -96,7 +96,7 @@
       "type": "object",
       "properties": {
         "paths": {
-          "description": "Paths to sync from the source workbench (directories are merged, files are overwritten)",
+          "description": "Paths to sync from the source workbench (locally changed files are skipped and reported; use `workbench sync --force` to overwrite them)",
           "type": "array",
           "items": {
             "type": "string",
@@ -110,8 +110,7 @@
             "AGENTS.md",
             ".workbench/schemas",
             "README.md",
-            ".workbench/workflow",
-            ".mcp.json"
+            ".workbench/workflow"
           ]
         }
       },
@@ -124,8 +123,7 @@
           "AGENTS.md",
           ".workbench/schemas",
           "README.md",
-          ".workbench/workflow",
-          ".mcp.json"
+          ".workbench/workflow"
         ]
       }
     },

@@ -23,7 +23,7 @@ Using another backend? See [GitHub Issues](/configuring-it/github-issues/), [Cli
 
 3. Set `project_management: linear` in `.workbench/settings.yml`.
 
-4. In your harness, connect and authenticate the `linear` MCP server.
+4. Choose `linear` when running `workbench init` or `workbench setup` (the wizard or `--pm linear`). Workbench adds the `linear` MCP server during that setup for a new workbench, so connect and authenticate it in your harness. `workbench setup` refuses an already configured workbench.
 
 5. Run `/ticket <issue-id>` or `/implement <issue-id>`, for example `/implement PAP-1234`.
 
@@ -53,7 +53,7 @@ An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: git
 
 ### Linear MCP server and authentication
 
-All Linear project management operations use Linear MCP tools. The `linear` MCP server is preconfigured at `https://mcp.linear.app/mcp`, so you only need to sign in. Authentication is an OAuth sign-in to Linear through your harness's MCP client:
+All Linear project management operations use Linear MCP tools. When the backend is `linear`, `workbench init` and `workbench setup` add the `linear` MCP server at `https://mcp.linear.app/mcp` to both harness configurations, so you only need to sign in. Authentication is an OAuth sign-in to Linear through your harness's MCP client:
 
 <Tabs>
 <TabItem label="OpenCode">
@@ -64,14 +64,14 @@ Open `/mcps`, select the `linear` server and sign in, or run:
 opencode mcp auth linear
 ```
 
-The server is configured under `mcp.servers` in `.opencode/opencode.json`. See [OpenCode MCP servers](https://opencode.ai/docs/mcp-servers/).
+The server is configured under `mcp.servers.linear` in `.opencode/opencode.json` as `{ "type": "remote", "url": "https://mcp.linear.app/mcp", "codemode": false }`. See [OpenCode MCP servers](https://opencode.ai/docs/mcp-servers/).
 
 </TabItem>
 <TabItem label="Claude Code">
 
 Run `/mcp`, select the server and sign in.
 
-The server is configured under `mcpServers` in `.mcp.json` at the workbench root with `type: "http"`. See [Claude Code MCP](https://code.claude.com/docs/en/mcp).
+The server is configured under `mcpServers.linear` in `.mcp.json` at the workbench root as `{ "type": "http", "url": "https://mcp.linear.app/mcp" }`. See [Claude Code MCP](https://code.claude.com/docs/en/mcp).
 
 </TabItem>
 </Tabs>
@@ -99,9 +99,9 @@ Install and authenticate `gh` with `gh auth login` as in [Installation](/start-h
 
 ### Synced configuration and skill
 
-The Linear integration is the skill at `.workbench/workflow/skills/linear/SKILL.md`. OpenCode loads it from there through the `skills` entry in `.opencode/opencode.json`, so start OpenCode from the workbench root. Both harness configurations ship with the workbench: `.opencode/opencode.json` and the root `.mcp.json`.
+The Linear integration is the skill at `.workbench/workflow/skills/linear/SKILL.md`. OpenCode loads it from there through the `skills` entry in `.opencode/opencode.json`, so start OpenCode from the workbench root. Both harness configurations ship with empty server maps; setup adds the `linear` entry to `.opencode/opencode.json` and `.mcp.json` when `project_management: linear`.
 
-`.workbench/workflow`, `.opencode`, `.claude` and `.mcp.json` are synced paths, so customisations to the skill and to the Linear MCP entries in `.opencode/opencode.json` and `.mcp.json` are overwritten by `workbench sync`. See [Syncing updates](/using-it/syncing-updates/).
+`.workbench/workflow` and `.opencode` are synced paths. `workbench sync` re-applies the `linear` entry to `.opencode/opencode.json` whenever that file is managed and not skipped, based on your local `project_management` setting, and skips locally changed files unless you use `--force`. `.mcp.json` is setup-managed and is not a synced path. See [Syncing updates](/using-it/syncing-updates/).
 
 ## How issues, labels and documents are used
 
@@ -213,7 +213,7 @@ The trailer creates bidirectional links in the Linear UI between the commit and 
 | | GitHub Issues | Linear |
 |---|---|---|
 | **Default backend** | Yes | No |
-| **Authentication** | The `gh` CLI and `gh auth status`, including the skill's startup checks | The preconfigured Linear MCP server with OAuth sign-in in your harness. No token in settings and no skill startup check; the workbench repository setup still uses `gh` |
+| **Authentication** | The `gh` CLI and `gh auth status`, including the skill's startup checks | The Linear MCP server added by `workbench init`/`workbench setup` when `project_management: linear`, with OAuth sign-in in your harness. No token in settings and no skill startup check; the workbench repository setup still uses `gh` |
 | **Issue IDs** | Numeric (`54`), unique within a repository, so `owner/repo` is needed | `{PREFIX}-{NUMBER}` (`PAP-1234`), unique across the workspace and passed on their own |
 | **Documents** | Append-only issue comments with `<!-- workbench:document:{Type} -->` markers and headings `### {Prefix}: {issue_id} - {topic}` | Native documents on the issue with the six prefixes and no markers |
 | **Long documents** | `part=N/M` splitting | No splitting |
@@ -234,7 +234,7 @@ The trailer creates bidirectional links in the Linear UI between the commit and 
 
 **Cause:** Agents cannot read or update the issue.
 
-**What to do:** Connect and authenticate the `linear` MCP server in your harness and sign in again; see [Linear MCP server](https://linear.app/docs/mcp).
+**What to do:** Confirm the workbench was set up with `linear` chosen (the wizard or `--pm linear`) so the `linear` server is in `.opencode/opencode.json` and `.mcp.json`, then connect and authenticate it in your harness and sign in again; see [Linear MCP server](https://linear.app/docs/mcp).
 
 </details>
 

@@ -15,6 +15,11 @@ import {
 } from "../utils/config.ts"
 import { mkdirSync, rmSync } from "fs"
 import { join } from "path"
+import {
+  CLAUDE_MCP_CONFIG_PATH,
+  OPENCODE_CONFIG_PATH,
+  provisionTrackerMcpServers,
+} from "../utils/mcp.ts"
 
 export interface InitState {
   selectedOrg: string
@@ -148,10 +153,16 @@ export async function executeInit(
     writeSettings(state.pm)
     onLine("Settings written successfully.", false, false)
 
+    onLine("--- Provisioning MCP servers for the selected tracker ---", true, false)
+    provisionTrackerMcpServers(state.pm)
+    onLine("MCP configuration written successfully.", false, false)
+
     onLine("--- Committing workbench configuration ---", true, false)
     const ownedPaths = [
       ".workbench",
       ".gitmodules",
+      OPENCODE_CONFIG_PATH,
+      CLAUDE_MCP_CONFIG_PATH,
       ...state.codeRepos.map((repo) => `projects/${repo.name}`),
       ...state.resourceRepos.map((repo) => `resources/${repo.name}`),
     ]

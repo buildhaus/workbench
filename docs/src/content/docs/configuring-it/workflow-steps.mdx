@@ -244,8 +244,8 @@ A custom agent needs only its body file for the workflow to resolve it. A refere
 
 See [Using a custom agent](/using-it/agents/#using-a-custom-agent) for more on dispatch behaviour.
 
-:::caution[Pick a distinct name, or sync can overwrite it]
-`.workbench/workflow` and `.opencode` are managed sync paths (`sync.paths`), so `workbench sync` merges source files over same-named local files. A custom file with a distinct name such as `my-planner.body.md` survives sync, while a custom file that reuses a shipped name can be overwritten. `.workbench/settings.yml` is not a sync path. See [Syncing updates](/using-it/syncing-updates/).
+:::caution[Pick a distinct name, or sync can skip or overwrite it]
+`.workbench/workflow` and `.opencode` are managed sync paths (`sync.paths`). A custom file with a distinct name such as `my-planner.body.md` survives sync, while a custom file that reuses a shipped name is skipped and reported when locally changed and can be overwritten with `--force`. `.workbench/settings.yml` is not a sync path. See [Syncing updates](/using-it/syncing-updates/).
 :::
 
 ## Step conditions
@@ -384,7 +384,7 @@ The `instructions` field is a repository-relative path to a file of repository-s
 Create the file before enabling the step, because flow validation requires it to exist. A new workbench has `docs/` removed, so you need to create your own instructions file, or omit `instructions`. Omitting it is not a failure, but if a configured file cannot be read at run time, the documenter stops and reports `failed` naming the path.
 
 :::caution[Keep it out of managed sync paths]
-Store the instructions at a path that `workbench sync` does not overwrite, for example `docs/` (excluded from `sync.paths`) or another non-synced location. Storing it inside `.workbench/workflow` or `.opencode` risks overwrite. See [What is safe to customise](/using-it/syncing-updates/#what-is-safe-to-customise).
+Store the instructions at a path that `workbench sync` does not touch, for example `docs/` (excluded from `sync.paths`) or another non-synced location. Storing it inside `.workbench/workflow` or `.opencode` risks being skipped or overwritten with `--force`. See [What is safe to customise](/using-it/syncing-updates/#what-is-safe-to-customise).
 :::
 
 What to put in it, using the Workbench repository's own `docs/documentation-instructions.md` as a model:

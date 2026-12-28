@@ -44,6 +44,15 @@ export async function commitPaths(
     }
 
     await run(["add", "-A", "--", ...existingPaths])
+    // Staging can normalise line endings and leave nothing in the index, so
+    // check the staged diff for `paths` before attempting the commit.
+    const stagedLines: string[] = []
+    await run(["diff", "--cached", "--name-only", "--", ...existingPaths], (line) =>
+      stagedLines.push(line)
+    )
+    if (!stagedLines.some((line) => line.trim().length > 0)) {
+      return { outcome: "nothing-to-commit" }
+    }
     await run(["commit", "-m", message, "--", ...existingPaths])
     return { outcome: "committed" }
   } catch (error) {

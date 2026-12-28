@@ -298,8 +298,8 @@ A custom agent needs only its body file for the workflow to resolve it.
 
 A step's `instructions` field passes a repository-relative file of repository-specific instructions to the step's agent and its review gate; the `documenter` also resolves it when run directly. See [Workflow steps](/configuring-it/workflow-steps/) for configuration.
 
-:::caution[Pick a distinct name, or sync can overwrite it]
-`.workbench/workflow` and `.opencode` are managed sync paths (`sync.paths`), so `workbench sync` merges source files over same-named local files. A custom file that reuses a shipped name can be overwritten, while a distinct name (like `my-planner.body.md`) survives. `.workbench/settings.yml` is not a sync path. See [Syncing updates](/using-it/syncing-updates/).
+:::caution[Pick a distinct name, or sync can skip or overwrite it]
+`.workbench/workflow` and `.opencode` are managed sync paths (`sync.paths`). `workbench sync` skips and reports locally changed files, including a custom file that reuses a shipped name, and `workbench sync --force` can overwrite it; a distinct name (like `my-planner.body.md`) survives. `.workbench/settings.yml` is not a sync path. See [Syncing updates](/using-it/syncing-updates/).
 :::
 
 ## Related pages

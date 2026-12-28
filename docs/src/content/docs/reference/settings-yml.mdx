@@ -173,7 +173,7 @@ Controls which files and directories are synced from the source workbench. It is
 
 ### paths
 
-Paths to sync from the source workbench. Directories are merged and files are overwritten.
+Paths to sync from the source workbench. Each file is compared with its recorded hash: unchanged files are copied, and locally changed files are skipped and reported. Use `workbench sync --force` to overwrite them.
 
 | Path | Type | Required | Default |
 |---|---|---|---|
@@ -189,7 +189,6 @@ sync:
     - .workbench/schemas
     - README.md
     - .workbench/workflow
-    - .mcp.json
 ```
 
 :::note[Changing this locally has no effect on sync]
@@ -208,7 +207,7 @@ A path declared in the source that does not exist in the fetched source logs a w
   ⚠  Source path "<path>" does not exist in the fetched source. Skipping.
 ```
 
-`.workbench/settings.yml` itself is not synced and is not one of the managed paths; `.workbench/schemas` is a managed directory. See [Syncing updates](/using-it/syncing-updates/) for the procedure, merge rules and managed paths.
+`.workbench/settings.yml` itself is not synced and is not one of the managed paths; `.workbench/schemas` is a managed directory. `.mcp.json` is setup-managed rather than synced, and `.workbench/sync-manifest.json` is the internal committed hash record that sync writes and is not a `sync.paths` entry. See [Syncing updates](/using-it/syncing-updates/) for the procedure, per-file rules and managed paths.
 
 ## ticketer
 
@@ -281,7 +280,6 @@ sync:
     - .workbench/schemas
     - README.md
     - .workbench/workflow
-    - .mcp.json
 ticketer:
   allow_decomposition: true
 ```
@@ -310,7 +308,7 @@ Defaults come from four layers:
 | `orchestrator.escalation.escalate_on_blocking` | `true` |
 | `orchestrator.escalation.escalate_on_critical` | `true` |
 | `orchestrator.escalation.max_auto_answers_per_step` | `2` |
-| `sync.paths` | the eight-path list under [paths](#paths) |
+| `sync.paths` | the seven-path list under [paths](#paths) |
 | `ticketer.allow_decomposition` | `true` |
 
 When a whole section is absent:
@@ -419,6 +417,24 @@ These are the verified runtime checks; schema validation is not among them.
 **Cause:** An invalid `--pm` value (exit `2`, nothing written).
 
 **What to do:** Pass `github-issues`, `linear` or `clickup`; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
+
+</details>
+
+<details>
+<summary>`Error: Failed to read .workbench/sync-manifest.json: ...`</summary>
+
+**Cause:** The sync manifest is unreadable or corrupt (exit `1`, writes nothing).
+
+**What to do:** Fix the JSON, or run `workbench sync --force` to rebuild it; see [Syncing updates](/using-it/syncing-updates/#common-problems).
+
+</details>
+
+<details>
+<summary>`Error: Failed to read .workbench/settings.yml: ...`</summary>
+
+**Cause:** Local settings are malformed while sync reads `project_management` (exit `1`, writes nothing).
+
+**What to do:** Fix the YAML syntax or restore the file; see [Syncing updates](/using-it/syncing-updates/#common-problems).
 
 </details>
 

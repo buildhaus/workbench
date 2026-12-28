@@ -1,12 +1,33 @@
 import { createInterface } from "readline"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, statSync } from "fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "fs"
 import { join, dirname } from "path"
 import { tmpdir } from "os"
 import { defineCommand } from "crustjs"
-import { load } from "js-yaml"
 import { runCommand } from "../utils/spawn.ts"
 import { requireTool } from "../utils/tools.ts"
-import { readConfig, type WorkbenchConfig } from "../utils/config.ts"
+import {
+  readConfig,
+  readLocalProjectManagement,
+  readSyncPaths,
+  type WorkbenchConfig,
+} from "../utils/config.ts"
+import { commitPaths } from "../utils/git.ts"
+import {
+  collectManagedFiles,
+  hashFile,
+  manifestEntriesEqual,
+  readSyncManifest,
+  SYNC_MANIFEST_PATH,
+  writeSyncManifest,
+  type SyncManifest,
+} from "../utils/syncManifest.ts"
+import { OPENCODE_CONFIG_PATH, reapplyTrackerServerToOpencode } from "../utils/mcp.ts"
+import {
+  bootstrapHash,
+  planSync,
+  type SkippedFile,
+  type SourceFile,
+} from "../utils/syncPlan.ts"
 
 export function createSyncCommand() {
   return defineCommand(
@@ -15,16 +36,24 @@ export function createSyncCommand() {
       description: "Sync workbench files from the source repository",
     },
     (command) =>
-      command.action(async (ctx) => {
-        requireTool("git")
-        const result = await executeSync()
-        if (!result.success) {
-          if (result.error) {
-            ctx.stderr(result.error)
+      command
+        .flags({
+          force: {
+            type: "boolean",
+            default: false,
+            description: "Overwrite locally changed managed files with the source version",
+          },
+        })
+        .action(async (ctx) => {
+          requireTool("git")
+          const result = await executeSync({ force: ctx.flags.force })
+          if (!result.success) {
+            if (result.error) {
+              ctx.stderr(result.error)
+            }
+            ctx.exitCode(1)
           }
-          ctx.exitCode(1)
-        }
-      })
+        })
   )
 }
 
@@ -34,6 +63,13 @@ export interface SyncResult {
   error?: string
   upToDate?: boolean
   commitMessage?: string
+  skipped?: SkippedFile[]
+}
+
+export interface SyncOptions {
+  force?: boolean
+  sourceUrl?: string
+  confirm?: (prompt: string) => Promise<boolean>
 }
 
 // --- Confirmation Prompt ---
@@ -47,47 +83,51 @@ function confirm(prompt: string): Promise<boolean> {
   })
 }
 
-// --- Sync Path Parsing ---
-interface RemoteSettings {
-  sync?: {
-    paths?: string[]
+function printSkippedReport(skipped: SkippedFile[]): void {
+  if (skipped.length === 0) return
+  console.log("")
+  for (const file of skipped) {
+    console.log(`  ⚠  Skipped ${file.path} (${file.reason})`)
   }
+  console.log("")
+  console.log(
+    `${skipped.length} file(s) skipped because of local changes. Your workbench may now mix source versions.`
+  )
+  console.log(
+    "Run `workbench sync --force` to overwrite local changes with the source version."
+  )
 }
 
-function readSettingsFromPath(dirPath: string): RemoteSettings {
-  const settingsPath = join(dirPath, ".workbench", "settings.yml")
-  if (!existsSync(settingsPath)) {
-    return {}
+function printForcePrompt(overwriteList: string[], repository: string, branch: string): void {
+  console.log("WARNING: --force overwrites locally changed managed files with the latest")
+  console.log("version from the source workbench. Any local customisations to these files")
+  console.log("will be lost.")
+  console.log("")
+  console.log("Files to overwrite:")
+  if (overwriteList.length === 0) {
+    console.log("  (none)")
+  } else {
+    for (const path of overwriteList) console.log(`  ${path}`)
   }
-  const raw = readFileSync(settingsPath, "utf-8")
-  return load(raw) as RemoteSettings
+  console.log("")
+  console.log(`Source: ${repository} (${branch})`)
+  console.log("")
 }
 
-// --- File Operations ---
-function mergeDirectory(srcDir: string, destDir: string): void {
-  mkdirSync(destDir, { recursive: true })
-
-  const entries = readdirSync(srcDir, { recursive: true }) as string[]
-  for (const entry of entries) {
-    const srcPath = join(srcDir, entry)
-    const destPath = join(destDir, entry)
-
-    if (statSync(srcPath).isDirectory()) {
-      mkdirSync(destPath, { recursive: true })
-    } else {
-      mkdirSync(dirname(destPath), { recursive: true })
-      copyFileSync(srcPath, destPath)
-    }
-  }
+function printNormalPrompt(repository: string, branch: string): void {
+  console.log("Updating managed files from the source workbench.")
+  console.log("Locally changed files are skipped and reported; use --force to overwrite them.")
+  console.log("")
+  console.log(`Source: ${repository} (${branch})`)
+  console.log("")
 }
 
-function mergeFile(srcPath: string, destPath: string): void {
-  mkdirSync(dirname(destPath), { recursive: true })
-  copyFileSync(srcPath, destPath)
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 // --- Main Sync Function ---
-export async function executeSync(): Promise<SyncResult> {
+export async function executeSync(options: SyncOptions = {}): Promise<SyncResult> {
   // Step 1: Validate location
   if (!existsSync(".workbench/config.yaml")) {
     return {
@@ -115,6 +155,8 @@ export async function executeSync(): Promise<SyncResult> {
 
   const { repository, branch } = config.source
   const sourceUrl = `https://github.com/${repository}.git`
+  const cwd = process.cwd()
+  const force = options.force === true
 
   // Step 2: Check working tree cleanliness
   console.log("Checking working tree status...")
@@ -138,18 +180,22 @@ export async function executeSync(): Promise<SyncResult> {
     }
   }
 
-  // Step 3: Warn and confirm
-  console.log("\n⚠️  WARNING: This will overwrite local managed files with the latest")
-  console.log("   version from the source workbench. Any customisations to managed")
-  console.log("   paths will be lost.\n")
-  console.log(`Source: ${repository} (${branch})`)
-  console.log("")
-
-  const confirmed = await confirm("Do you want to continue? [y/N] ")
-  if (!confirmed) {
-    console.log("Sync aborted.")
-    return { success: false }
+  // Step 3: Read the local sync manifest (force ignores a corrupt one)
+  let existingManifest: SyncManifest
+  if (force) {
+    try {
+      existingManifest = readSyncManifest(cwd)
+    } catch {
+      existingManifest = { exists: false, entries: {} }
+    }
+  } else {
+    try {
+      existingManifest = readSyncManifest(cwd)
+    } catch (err) {
+      return { success: false, error: `Error: ${errorMessage(err)}` }
+    }
   }
+  const manifest = existingManifest.entries
 
   // Step 4: Fetch source into temp directory
   let tempDir: string
@@ -162,21 +208,15 @@ export async function executeSync(): Promise<SyncResult> {
     }
   }
 
-  const cleanupTempDir = () => {
-    try { rmdirSync(tempDir, { recursive: true }) } catch {}
-  }
-
   try {
     console.log(`Fetching source from ${repository} (branch: ${branch})...`)
     await runCommand("git", [
       "clone", "--depth", "1", "--single-branch",
-      "--branch", branch, sourceUrl, tempDir
+      "--branch", branch, options.sourceUrl ?? sourceUrl, tempDir
     ], () => {})
 
     // Step 5: Read remote sync paths
-    const remoteSettings = readSettingsFromPath(tempDir)
-    const syncPaths = remoteSettings.sync?.paths
-
+    const syncPaths = readSyncPaths(join(tempDir, ".workbench", "settings.yml"))
     if (!syncPaths || syncPaths.length === 0) {
       return {
         success: false,
@@ -186,25 +226,70 @@ export async function executeSync(): Promise<SyncResult> {
 
     console.log(`Syncing ${syncPaths.length} path(s): ${syncPaths.join(", ")}`)
 
-    // Step 6: Apply sync
-    for (const syncPath of syncPaths) {
-      const srcPath = join(tempDir, syncPath)
-      const destPath = join(process.cwd(), syncPath)
+    const { files, missingPaths } = collectManagedFiles(tempDir, syncPaths)
+    for (const path of missingPaths) {
+      console.log(`  ⚠  Source path "${path}" does not exist in the fetched source. Skipping.`)
+    }
+    const sourceFiles: SourceFile[] = files.map((path) => ({
+      path,
+      hash: hashFile(join(tempDir, path)),
+    }))
 
-      if (!existsSync(srcPath)) {
-        console.log(`  ⚠  Source path "${syncPath}" does not exist in the fetched source. Skipping.`)
-        continue
-      }
-
-      const srcStat = statSync(srcPath)
-      if (srcStat.isDirectory()) {
-        mergeDirectory(srcPath, destPath)
-      } else {
-        mergeFile(srcPath, destPath)
-      }
+    // Step 6: Read the local tracker choice
+    let pm
+    try {
+      pm = readLocalProjectManagement()
+    } catch (err) {
+      return { success: false, error: `Error: ${errorMessage(err)}` }
     }
 
-    // Step 7: Detect changes
+    // Step 7: Build the sync plan
+    const getBaseline = (path: string) => bootstrapHash(cwd, path)
+    const plan = await planSync({
+      sourceFiles,
+      localRoot: cwd,
+      manifest,
+      getBaseline,
+      force,
+    })
+
+    // Step 8: Confirm
+    if (force) {
+      printForcePrompt(plan.overwriteList, repository, branch)
+    } else {
+      printNormalPrompt(repository, branch)
+    }
+    const confirmed = await (options.confirm ?? confirm)("Do you want to continue? [y/N] ")
+    if (!confirmed) {
+      console.log("Sync aborted.")
+      return { success: false }
+    }
+
+    // Step 9: Apply copies and re-apply the tracker MCP server
+    for (const item of plan.items) {
+      if (!item.copy) continue
+      const srcPath = join(tempDir, item.path)
+      const destPath = join(cwd, item.path)
+      mkdirSync(dirname(destPath), { recursive: true })
+      copyFileSync(srcPath, destPath)
+    }
+
+    const nextManifest = { ...plan.manifest }
+    const opencodeItem = plan.items.find((item) => item.path === OPENCODE_CONFIG_PATH)
+    const opencodeSkipped = plan.skipped.some((file) => file.path === OPENCODE_CONFIG_PATH)
+    if (opencodeItem && !opencodeSkipped && existsSync(join(cwd, OPENCODE_CONFIG_PATH))) {
+      reapplyTrackerServerToOpencode(pm, cwd)
+      nextManifest[OPENCODE_CONFIG_PATH] = hashFile(join(cwd, OPENCODE_CONFIG_PATH))
+    }
+
+    if (
+      !existingManifest.exists ||
+      !manifestEntriesEqual(existingManifest.entries, nextManifest)
+    ) {
+      writeSyncManifest(cwd, nextManifest)
+    }
+
+    // Step 10: Detect changes
     const diffLines: string[] = []
     await runCommand("git", ["status", "--porcelain"], (line) => {
       diffLines.push(line)
@@ -213,11 +298,11 @@ export async function executeSync(): Promise<SyncResult> {
     const hasChanges = diffLines.some((line) => line.trim().length > 0)
     if (!hasChanges) {
       console.log("\n✅ Your workbench is already up to date.")
-      cleanupTempDir()
-      return { success: true, upToDate: true }
+      printSkippedReport(plan.skipped)
+      return { success: true, upToDate: true, skipped: plan.skipped }
     }
 
-    // Step 8: Get source commit SHA and auto-commit
+    // Step 11: Get source commit SHA and auto-commit
     const shaOutput: string[] = []
     await runCommand("git", ["-C", tempDir, "rev-parse", "--short", "HEAD"], (line) => {
       shaOutput.push(line)
@@ -227,23 +312,28 @@ export async function executeSync(): Promise<SyncResult> {
     const commitMessage = `chore: sync workbench from ${repository}@${shortSha}`
     console.log(`\nChanges detected. Committing with message: "${commitMessage}"`)
 
-    await runCommand("git", ["add", "."], () => {})
-    await runCommand("git", ["commit", "-m", commitMessage], () => {})
+    const commitResult = await commitPaths([...syncPaths, SYNC_MANIFEST_PATH], commitMessage)
+    if (commitResult.outcome === "warning") {
+      return { success: false, error: `Error: Sync failed: ${commitResult.warning}` }
+    }
+    if (commitResult.outcome === "nothing-to-commit") {
+      console.log("\n✅ Your workbench is already up to date.")
+      printSkippedReport(plan.skipped)
+      return { success: true, upToDate: true, skipped: plan.skipped }
+    }
 
-    // Step 9: Clean up
-    cleanupTempDir()
-
-    // Step 10: Report
     console.log(`\n✅ Sync complete. Commit created:`)
     console.log(`   ${commitMessage}`)
+    printSkippedReport(plan.skipped)
 
-    return { success: true, commitMessage }
+    return { success: true, commitMessage, skipped: plan.skipped }
 
   } catch (err) {
-    cleanupTempDir()
     return {
       success: false,
       error: `Error: Sync failed: ${err}`
     }
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true })
   }
 }

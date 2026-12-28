@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs"
 import { CrustError, defineCommand } from "crustjs"
 import { checkAuth, checkRepoRoot } from "../utils/gh.ts"
 import { showMainMenu } from "../screens/mainMenu.ts"
@@ -9,6 +8,7 @@ import type { CommandIO } from "./io.ts"
 import { detectMode } from "../theme"
 import { runWorkbenchTui } from "../tui/session.ts"
 import { requireTool } from "../utils/tools.ts"
+import { isWorkbenchConfigured } from "../utils/config.ts"
 
 function hasRepositories(options: SetupOptions): boolean {
   return options.codeRepositories.length > 0 || options.resourceRepositories.length > 0
@@ -29,7 +29,7 @@ export async function runNonInteractiveSetup(
     )
   }
 
-  if (existsSync(".workbench/config.yaml")) {
+  if (isWorkbenchConfigured()) {
     io.stderr(".workbench/ already exists")
     return 1
   }
@@ -90,7 +90,7 @@ export function createSetupCommand() {
             (renderer) => {
               checkAuth()
               checkRepoRoot()
-              const isInitialized = existsSync(".workbench/config.yaml")
+              const isInitialized = isWorkbenchConfigured()
               const launchMainMenu = (initialized: boolean): void => {
                 showMainMenu(renderer, initialized, {
                   onInit: () => runInitFlow(renderer, launchMainMenu, options.pm),
