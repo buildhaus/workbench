@@ -52,3 +52,28 @@ export function runCommand(
     child.on("error", reject)
   })
 }
+
+export function runCommandBuffer(cmd: string, args: string[]): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { shell: false })
+    const stdoutChunks: Buffer[] = []
+    let stderrText = ""
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdoutChunks.push(chunk)
+    })
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderrText += chunk.toString()
+    })
+
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolve(Buffer.concat(stdoutChunks))
+      } else {
+        reject(new Error(`Command failed with exit code ${code}`))
+      }
+    })
+
+    child.on("error", reject)
+  })
+}

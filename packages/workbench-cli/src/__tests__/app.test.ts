@@ -118,10 +118,11 @@ describe("command metadata", () => {
     }
   })
 
-  test("sync has an action and no command flags", () => {
+  test("sync has an action and a force flag", () => {
     const sync = command(["sync"])
     expect(sync.hasAction).toBe(true)
-    expect(Object.keys(sync.flags).sort()).toEqual(["help", "json"])
+    expect(Object.keys(sync.flags).sort()).toEqual(["force", "help", "json"])
+    expect(flag(["sync"], "force")).toMatchObject({ type: "boolean", default: false })
   })
 })
 

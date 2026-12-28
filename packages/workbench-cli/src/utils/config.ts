@@ -167,3 +167,45 @@ function parseSettings(existingYaml: string | null): Record<string, unknown> | n
 function isMapping(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
+
+export function isWorkbenchConfigured(configPath = ".workbench/config.yaml"): boolean {
+  if (!existsSync(configPath)) return false
+  let parsed: unknown
+  try {
+    parsed = load(readFileSync(configPath, "utf-8"))
+  } catch {
+    return true
+  }
+  if (!isMapping(parsed)) return true
+  return "github" in parsed || "codes" in parsed || "resources" in parsed
+}
+
+export function readSyncPaths(settingsPath: string): string[] | undefined {
+  if (!existsSync(settingsPath)) return undefined
+  const parsed = load(readFileSync(settingsPath, "utf-8"))
+  if (!isMapping(parsed)) {
+    throw new Error("Invalid .workbench/settings.yml: expected a YAML mapping")
+  }
+  const sync = parsed.sync
+  if (!isMapping(sync) || !Array.isArray(sync.paths)) return undefined
+  const paths = sync.paths
+  if (!paths.every((path): path is string => typeof path === "string")) return undefined
+  return paths
+}
+
+export function readLocalProjectManagement(settingsPath = ".workbench/settings.yml"): ProjectManagement {
+  if (!existsSync(settingsPath)) return DEFAULT_PM
+  let parsed: unknown
+  try {
+    parsed = load(readFileSync(settingsPath, "utf-8"))
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new Error(`Failed to read .workbench/settings.yml: ${reason}`)
+  }
+  if (!isMapping(parsed)) {
+    throw new Error("Failed to read .workbench/settings.yml: expected a YAML mapping")
+  }
+  const pm = parsed.project_management
+  if (typeof pm !== "string" || !isProjectManagement(pm)) return DEFAULT_PM
+  return pm
+}

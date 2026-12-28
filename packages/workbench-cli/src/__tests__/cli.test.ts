@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { createHash } from "node:crypto"
 import {
   existsSync,
   mkdirSync,
@@ -407,7 +408,10 @@ describe("setup --no-tui", () => {
     async () => {
       await inTempDir(async (cwd) => {
         mkdirSync(join(cwd, ".workbench"))
-        writeFileSync(join(cwd, ".workbench/config.yaml"), "source:\n  repository: x\n  branch: main\n")
+        writeFileSync(
+          join(cwd, ".workbench/config.yaml"),
+          "source:\n  repository: x\n  branch: main\ngithub:\n  org: probe\ncodes: []\nresources: []\n"
+        )
 
         const result = await runCli(cwd, [
           "setup",
@@ -486,9 +490,61 @@ describe("init --no-tui", () => {
         expect(result.exitCode).toBe(0)
         expect(gitIn(probe, ["status", "--porcelain"], env).trim()).toBe("")
         expect(gitIn(probe, ["log", "-1", "--pretty=%s"], env).trim()).toBe("Source Import")
+        const committed = gitIn(probe, ["show", "--name-only", "--pretty=format:", "HEAD"], env)
+        expect(committed).toContain(".workbench/config.yaml")
+        expect(committed).toContain(".workbench/sync-manifest.json")
         expect(
-          gitIn(probe, ["show", "--name-only", "--pretty=format:", "HEAD"], env)
-        ).toContain(".workbench/config.yaml")
+          JSON.parse(gitIn(probe, ["show", "HEAD:.workbench/sync-manifest.json"], env))
+        ).toEqual({})
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+
+  test(
+    "records sync manifest hashes for shipped files in the Source Import commit",
+    async () => {
+      await inTempDir(async (cwd) => {
+        const env = gitEnv(cwd)
+        const origin = join(cwd, "origin")
+        const opencode = '{\n    "mcp": {\n        "servers": {}\n    }\n}\n'
+        makeGitRepo(
+          origin,
+          {
+            "README.md": "# origin\n",
+            ".opencode/opencode.json": opencode,
+            "AGENTS.md": "# agents\n",
+            ".workbench/settings.yml": `project_management: github-issues
+sync:
+  paths:
+    - .opencode
+    - AGENTS.md
+`,
+          },
+          env
+        )
+
+        const result = await runCli(
+          cwd,
+          ["init", "--no-tui", "--name", "probe", "--source", `file://${origin}`],
+          env
+        )
+
+        const probe = join(cwd, "probe")
+        expect(result.exitCode).toBe(0)
+        expect(gitIn(probe, ["status", "--porcelain"], env).trim()).toBe("")
+        expect(gitIn(probe, ["log", "-1", "--pretty=%s"], env).trim()).toBe("Source Import")
+        const committed = gitIn(probe, ["show", "--name-only", "--pretty=format:", "HEAD"], env)
+        expect(committed).toContain(".workbench/sync-manifest.json")
+        const manifest = JSON.parse(
+          readFileSync(join(probe, ".workbench/sync-manifest.json"), "utf-8")
+        ) as Record<string, string>
+        const sha = (content: Buffer) => createHash("sha256").update(content).digest("hex")
+        expect(manifest[".opencode/opencode.json"]).toBe(
+          sha(readFileSync(join(probe, ".opencode/opencode.json")))
+        )
+        expect(manifest["AGENTS.md"]).toBe(sha(readFileSync(join(probe, "AGENTS.md"))))
+        expect(Object.keys(manifest).sort()).toEqual([".opencode/opencode.json", "AGENTS.md"])
       })
     },
     SPAWN_TIMEOUT_MS
@@ -674,6 +730,16 @@ workflow:
           readFileSync(join(probe, ".workbench/settings.yml"), "utf-8")
         ) as { project_management: string }
         expect(settings.project_management).toBe("clickup")
+        expect(existsSync(join(probe, ".opencode/opencode.json"))).toBe(false)
+        expect(existsSync(join(probe, ".mcp.json"))).toBe(true)
+        const mcp = JSON.parse(readFileSync(join(probe, ".mcp.json"), "utf-8"))
+        expect(mcp.mcpServers.clickup).toEqual({
+          type: "http",
+          url: "https://mcp.clickup.com/mcp",
+        })
+        const committed = gitIn(probe, ["show", "--name-only", "--pretty=format:", "HEAD"], env)
+        expect(committed).toContain(".mcp.json")
+        expect(gitIn(probe, ["status", "--porcelain"], env).trim()).toBe("")
       })
     },
     SPAWN_TIMEOUT_MS

@@ -23,6 +23,7 @@ import { setupFlags, toSetupOptions, type SetupOptions } from "./flags.ts"
 import type { CommandIO } from "./io.ts"
 import { runWorkbenchTui } from "../tui/session.ts"
 import { requireTool } from "../utils/tools.ts"
+import { writeInitialSyncManifest } from "../utils/syncManifest.ts"
 
 export interface InitialiseState {
   name: string
@@ -171,6 +172,12 @@ export async function executeInitialise(
 
   // Persist source info so `workbench sync` knows where to fetch from
   writeSourceConfig(state.source, "main")
+
+  try {
+    writeInitialSyncManifest(process.cwd())
+  } catch (error) {
+    return { success: false, error: String(error) }
+  }
 
   const reinitResult = await executeReinit(progress)
   if (!reinitResult.success) {

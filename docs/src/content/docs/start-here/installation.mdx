@@ -111,6 +111,8 @@ When the setup wizard runs, it prompts in order:
 
 </Steps>
 
+When you choose `linear` or `clickup`, setup adds that tracker's MCP server to `.opencode/opencode.json` and `.mcp.json`. `github-issues` adds no MCP server because it uses the `gh` CLI.
+
 If you skip setup during `init`, you can run it later with `workbench setup`. The CLI reminds you with the guidance message `To set up your workbench, run: workbench setup`.
 
 :::note
@@ -195,11 +197,11 @@ Run `workbench setup` from the workbench root. It requires `gh` authentication a
 
 `workbench setup` opens a main menu with `init` (run the setup wizard) and `exit`. Selecting `init` runs the same organisation, code repositories, resource repositories, branches and project management backend wizard as `init`.
 
-If `.workbench/config.yaml` already exists, the menu marks the option `init (already initialized)`, and selecting it displays `Already initialized. Remove .workbench/config.yaml to re-init.`. Interactive setup does not reinitialise an existing configuration.
+If `.workbench/config.yaml` is a configured workbench (it records `github`, `codes` or `resources`), the menu marks the option `init (already initialized)`, and selecting it displays `Already initialized. Remove .workbench/config.yaml to re-init.`. Interactive setup does not reinitialise an existing configuration. A source-only configuration written by `init` without repositories can still be completed.
 
 ### Non-interactively (`--no-tui`)
 
-Run setup with flags using `--no-tui`. It requires `--org` and at least one `--code-repository` or `--resource-repository`; otherwise it fails with a validation error. It also fails if `.workbench/config.yaml` already exists (`.workbench/ already exists`).
+Run setup with flags using `--no-tui`. It requires `--org` and at least one `--code-repository` or `--resource-repository`; otherwise it fails with a validation error. It also fails if the workbench is already configured (`.workbench/ already exists`). A source-only configuration written by `workbench init` without repositories can be completed by `workbench setup`.
 
 ```bash
 workbench setup
@@ -214,8 +216,9 @@ A successful install and setup leaves you with:
 
 - **`.workbench/config.yaml`** — the selected GitHub organisation, the code and resource repositories with their branches, and the source repository recorded by `workbench init` and preserved by `workbench setup`.
 - **`.workbench/settings.yml`** — the chosen project management backend in `project_management`. See the [`settings.yml`](/reference/settings-yml/) reference.
+- **MCP configuration** — `.opencode/opencode.json` and `.mcp.json` carry the chosen tracker's MCP server (`linear` or `clickup`); `github-issues` leaves both server maps empty. See [Linear](/configuring-it/linear/) or [ClickUp](/configuring-it/clickup/).
 - **Git submodules** — code repositories under `projects/` and resource repositories under `resources/`.
-- **A configuration commit** — the setup wizard commits the configuration with the message `(chore) configure workbench`.
+- **A configuration commit** — the setup wizard commits the configuration, including the MCP files, with the message `(chore) configure workbench`.
 
 ## Troubleshooting
 
@@ -252,7 +255,7 @@ Check `gh auth login` and your organisation permissions.
 <details>
 <summary>`.workbench/ already exists`, or `Already initialized. Remove .workbench/config.yaml to re-init.`</summary>
 
-A configuration already exists. You see the first message with `setup --no-tui` and the second interactively. Remove `.workbench/config.yaml` to reinitialise.
+A configured workbench already exists. You see the first message with `setup --no-tui` and the second interactively. Remove `.workbench/config.yaml` to reinitialise. A source-only config from `init` without repositories is not treated as configured.
 
 </details>
 

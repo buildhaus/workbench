@@ -392,16 +392,26 @@ describe("settings schema contract", () => {
     expect(emittedKeys.filter((key) => !(key in schema.properties))).toEqual([])
   })
 
-  test("both schema sync path defaults include .mcp.json", async () => {
+  test("schema sync path defaults exclude .mcp.json", async () => {
     const schema = await readSchema()
 
-    expect(schema.properties.sync.properties.paths.default).toContain(".mcp.json")
-    expect(schema.properties.sync.default.paths).toContain(".mcp.json")
+    expect(schema.properties.sync.properties.paths.default).not.toContain(".mcp.json")
+    expect(schema.properties.sync.default.paths).not.toContain(".mcp.json")
   })
 
-  test("the shipped settings sync.paths includes .mcp.json", async () => {
+  test("the shipped settings sync.paths excludes .mcp.json", async () => {
     const { document } = await readTemplate()
 
-    expect((document.sync as { paths: string[] }).paths).toContain(".mcp.json")
+    const paths = (document.sync as { paths: string[] }).paths
+    expect(paths).not.toContain(".mcp.json")
+    expect(paths).toEqual([
+      ".opencode",
+      ".claude",
+      "CLAUDE.md",
+      "AGENTS.md",
+      ".workbench/schemas",
+      "README.md",
+      ".workbench/workflow",
+    ])
   })
 })

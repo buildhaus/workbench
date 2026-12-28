@@ -94,10 +94,10 @@ A workbench created by `workbench init` contains:
 
 | Path | Purpose |
 |---|---|
-| `.opencode/` | OpenCode slash commands, agent definitions, skills and MCP configuration |
+| `.opencode/` | OpenCode slash commands, agent definitions, skills and MCP configuration (`opencode.json`, with the chosen tracker's server added by `init`/`setup`) |
 | `.claude/` | Claude Code slash commands and settings; runs the same workflow as OpenCode |
-| `.mcp.json` | Shared project MCP server configuration for Claude Code |
-| `.workbench/` | Configuration and workflow: `settings.yml` (project management and workflow steps), `config.yaml` (source and project repositories), `schemas/` and `workflow/` (agents, skills and rubrics) |
+| `.mcp.json` | Project MCP server configuration for Claude Code, managed by `init`/`setup` for the chosen tracker (not synced) |
+| `.workbench/` | Configuration and workflow: `settings.yml` (project management and workflow steps), `config.yaml` (source and project repositories), `sync-manifest.json` (committed sync hash record), `schemas/` and `workflow/` (agents, skills and rubrics) |
 | `projects/` | Code repositories wired in as git submodules |
 | `resources/` | Resource and documentation repositories wired in as git submodules |
 | `scripts/` | Placeholder for helper scripts |

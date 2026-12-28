@@ -36,6 +36,7 @@ workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm linear
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm clickup
 workbench sync
+workbench sync --force
 workbench auth login typesafe
 workbench auth logout typesafe
 workbench judge --rubric plan --state plan.md --json
@@ -157,6 +158,7 @@ In non-interactive mode, `init`:
 - removes `packages`, `.github`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` and `docs`;
 - removes the documentation step (and the documentation-only `execute` condition) from `.workbench/settings.yml` when present, printing `Removed the documentation step from .workbench/settings.yml` (see [Workflow steps](/configuring-it/workflow-steps/));
 - records `source.repository` and `source.branch: main` in `.workbench/config.yaml`;
+- writes `.workbench/sync-manifest.json` with SHA-256 hashes of the managed files, recorded in the `Source Import` commit (`{}` when the source declares no `sync.paths`);
 - re-initialises git by removing `.git`, running `git init -b main`, staging everything and committing `Source Import`.
 
 ### With a private remote
@@ -174,12 +176,13 @@ With `--remote`, `init` creates a private GitHub repository `<org>/<name>` with 
 **With one or more repository flags**, setup runs in the same command. It:
 
 - writes `.workbench/config.yaml` (organisation, code and resource repositories and branches) and `.workbench/settings.yml` (records `project_management`)
+- adds the chosen tracker's MCP server to `.opencode/opencode.json` and `.mcp.json` for `linear` or `clickup`, and leaves both server maps empty for `github-issues`
 - adds the repositories as git submodules under `projects/` and `resources/`, and checks out the branches
-- commits the configuration with `(chore) configure workbench`
+- commits the configuration, including the MCP files, with `(chore) configure workbench`
 
 ## workbench setup
 
-Configures a workbench repository that already exists locally, for example one you cloned manually from the template. It adds your repositories as git submodules, writes `.workbench/config.yaml` and `.workbench/settings.yml`, and commits the configuration with `(chore) configure workbench`.
+Configures a workbench repository that already exists locally, for example one you cloned manually from the template. It adds your repositories as git submodules, writes `.workbench/config.yaml` and `.workbench/settings.yml`, provisions the chosen tracker's MCP server, and commits the configuration with `(chore) configure workbench`.
 
 ```text
 workbench setup [options]
@@ -224,7 +227,7 @@ workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/
 2. the GitHub CLI is authenticated, or it fails with ``gh CLI is not authenticated. Run `gh auth login` first.``
 3. the current directory is a workbench root, or it fails with `Not a valid workbench repo root (missing projects/ or resources/ directory).`
 
-It then opens a main menu with `init` and `exit`. If `.workbench/config.yaml` already exists the option is marked `init (already initialized)`, and selecting it shows `Already initialized. Remove .workbench/config.yaml to re-init.`.
+It then opens a main menu with `init` and `exit`. If `.workbench/config.yaml` is a configured workbench (it records `github`, `codes` or `resources`) the option is marked `init (already initialized)`, and selecting it shows `Already initialized. Remove .workbench/config.yaml to re-init.`. A source-only configuration can still be completed.
 
 `--org`, `--code-repository` and `--resource-repository` only work with `--no-tui`. Without it, `setup` fails with `--org, --code-repository and --resource-repository only work with --no-tui. Add --no-tui, or remove them to use the menu.` and exits `2`.
 
@@ -235,37 +238,48 @@ It then opens a main menu with `init` and `exit`. If `.workbench/config.yaml` al
 
 - `--org`, or it fails with `organization is required (--org)`, exit `2`
 - at least one repository, or it fails with `at least one repository required (--code-repository or --resource-repository)`, exit `2`
-- no existing `.workbench/config.yaml`, or it fails with `.workbench/ already exists`, exit `1`
+- no existing configured workbench, or it fails with `.workbench/ already exists`, exit `1`. A source-only `.workbench/config.yaml` written by `init` without repositories can be completed; a config that records `github`, `codes` or `resources` is refused.
 
-It runs `gh auth status`, then applies the same setup as `init`: it writes `.workbench/config.yaml` (preserving any existing `source`) and `.workbench/settings.yml` (records `project_management`), adds submodules under `projects/` and `resources/`, checks out the branches, and commits `(chore) configure workbench`.
+It runs `gh auth status`, then applies the same setup as `init`: it writes `.workbench/config.yaml` (preserving any existing `source`) and `.workbench/settings.yml` (records `project_management`), adds the chosen tracker's MCP server to `.opencode/opencode.json` and `.mcp.json` for `linear` or `clickup`, adds submodules under `projects/` and `resources/`, checks out the branches, and commits `(chore) configure workbench`.
 
 </TabItem>
 </Tabs>
 
 ## workbench sync
 
-Fetches the source workbench and copies the paths declared in `sync.paths` over your workbench.
+Fetches the source workbench and syncs the paths declared in `sync.paths` into your workbench, skipping locally changed files.
 
 ```bash
 workbench sync
+workbench sync --force
 ```
 
-It has no command-specific flags or arguments, only the global `help` and `json` options. There is no dry-run, force or branch flag; the confirmation prompt is the only gate.
+| Option | Description |
+|---|---|
+| `--force` | Overwrite locally changed managed files with the source version |
+
+It also has the global `help` and `json` options. There is no dry-run, branch or backup flag; the confirmation prompt is the gate.
 
 **It needs**
 
 - to be run from the workbench root
 - `.workbench/config.yaml` with `source.repository` and `source.branch`
 - a clean git working tree
+- a readable `.workbench/sync-manifest.json` when present for a normal sync; a missing manifest is fine because sync bootstraps per file from the last `chore: sync workbench from …` commit or the original `Source Import` commit (`--force` ignores and rebuilds a corrupt manifest)
+- a readable local `.workbench/settings.yml` so sync can re-apply the tracker MCP server to `.opencode/opencode.json`
 - a source whose `.workbench/settings.yml` declares `sync.paths`
 
 It uses git over HTTPS and does not require `gh` authentication.
 
-**After you confirm**, it clones the source shallowly at `source.branch`, copies the managed paths, and auto-commits `chore: sync workbench from <repository>@<shortSha>` when files changed. It never pushes, deletes, or modifies `.workbench/settings.yml`, `.workbench/config.yaml`, `docs/` or `thoughts/`.
+**Before the confirmation prompt**, it clones the source shallowly at `source.branch`, reads the source's `sync.paths` and your local `project_management`, compares each source file with its recorded SHA-256 hash in `.workbench/sync-manifest.json`, and builds a per-file plan that skips and reports locally changed, deleted or colliding files. The `--force` prompt lists the files from that plan.
 
-**Exit codes** are `0` on success or when already up to date, and `1` on any failure or a declined confirmation (`Sync aborted.`).
+**After you confirm**, it applies the plan: it copies or adopts unchanged files, re-applies the tracker MCP server to `.opencode/opencode.json` when it copies that file, and updates the manifest. When managed files or the manifest changed, it auto-commits `chore: sync workbench from <repository>@<shortSha>` with the managed paths and manifest. It never pushes, deletes, creates or writes `.mcp.json`, or modifies `.workbench/settings.yml`, `.workbench/config.yaml`, `docs/` or `thoughts/`.
 
-See [Syncing updates](/using-it/syncing-updates/) for the procedure, merge rules and every message.
+At the end of a normal sync with skipped files, it lists each skipped file and prints a summary mentioning `--force`. Skipped files are warnings; they do not make the command fail.
+
+**Exit codes** are `0` on success or when already up to date (including when files are skipped), and `1` on any failure or a declined confirmation (`Sync aborted.`).
+
+See [Syncing updates](/using-it/syncing-updates/) for the procedure, per-file rules, `--force` and every message.
 
 ## workbench auth
 
@@ -467,6 +481,7 @@ Restrict permissions with `chmod 600 <path>`, or fix or remove the file, when th
 - `--version`/`-v`
 - Successful `init`/`setup`/`sync`/`auth`
 - `auth logout` no-op, and `sync` already up to date
+- `sync` with skipped files (skipped files are warnings, not failures)
 - `judge` pass
 
 ### Exit 1: runtime error or abort
@@ -611,7 +626,7 @@ Find the message you saw and open it for the meaning and the fix. For sync messa
 
 **Shown as:** stderr without the `Error:` prefix, exit `1`
 
-**Cause:** `setup --no-tui` when `.workbench/config.yaml` exists.
+**Cause:** `setup --no-tui` when a configured workbench already exists (a `.workbench/config.yaml` recording `github`, `codes` or `resources`). A source-only config from `init` without repositories does not trigger this.
 
 **What to do:** Remove `.workbench/config.yaml` to re-initialise, or use the workbench as is.
 

@@ -5,7 +5,7 @@ description: Keep your workbench in step with the source it came from, and know 
 
 import { CardGrid, LinkCard, Steps } from "@astrojs/starlight/components"
 
-`workbench sync` fetches the source workbench your workbench was created from, copies its managed files over yours, and commits the result locally. Your workbench stays current and the update is recorded in your git history.
+`workbench sync` fetches the source workbench your workbench was created from, copies the managed files that changed, and commits the result locally. Your workbench stays current and the update is recorded in your git history.
 
 Run it from the workbench root:
 
@@ -13,10 +13,10 @@ Run it from the workbench root:
 workbench sync
 ```
 
-It prompts before changing anything.
+It prompts before changing anything. Locally changed managed files are skipped and reported instead of overwritten; use `workbench sync --force` to overwrite them.
 
 :::caution[Before you confirm]
-Local edits to shipped files in managed paths are overwritten. Check [What is safe to customise](#what-is-safe-to-customise) first if you have changed any.
+Local edits to shipped files in managed paths are skipped and reported, not overwritten. `workbench sync --force` does overwrite them. Check [What is safe to customise](#what-is-safe-to-customise) first if you have changed any.
 :::
 
 ## Running a sync
@@ -39,19 +39,38 @@ Sync checks these requirements before it changes any managed files:
 2. **The config is readable** and parses as YAML.
 3. **The config records the source workbench** at `source.repository` (and `source.branch`). `source.repository` is `owner/repo`, for example `buildhaus/workbench`. It is recorded when the workbench is created, so a config that predates syncing is the common cause of a missing value.
 4. **The git working tree is clean**, using `git status --porcelain`.
-5. **The fetched source declares `sync.paths`** in its `.workbench/settings.yml`.
-6. **The source is reachable** and clonable at `https://github.com/<source.repository>.git` on `source.branch`.
+5. **The sync manifest is readable** at `.workbench/sync-manifest.json` for a normal sync. A corrupt manifest stops the sync before anything is written; `--force` ignores and rebuilds it.
+6. **The local settings are readable** at `.workbench/settings.yml`, so sync knows which tracker MCP server to re-apply to `.opencode/opencode.json`. A malformed settings file stops the sync before anything is written.
+7. **The fetched source declares `sync.paths`** in its `.workbench/settings.yml`.
+8. **The source is reachable** and clonable at `https://github.com/<source.repository>.git` on `source.branch`.
 
-Checks 1–4 and the confirmation happen before anything is fetched or overwritten. Errors are printed to stderr with the `Error: ` prefix and the command exits non-zero. Each message is explained under [Common problems](#common-problems).
+Checks 1–5 happen before anything is fetched. Sync then fetches the source, reads the remote `sync.paths`, reads your local `.workbench/settings.yml` and builds a per-file plan before printing the confirmation prompt, so the `--force` overwrite list can include every locally changed, deleted or colliding file. Errors are printed to stderr with the `Error: ` prefix and the command exits non-zero. Skipped files are warnings, not errors: sync still exits `0`. Each message is explained under [Common problems](#common-problems).
 
 ### Confirming and what sync does
 
-When the checks pass, sync prints an overwrite warning, shows the configured source and asks for confirmation:
+When the checks pass, sync prints a summary, shows the configured source and asks for confirmation.
+
+A normal sync prints:
 
 ```text
-⚠️  WARNING: This will overwrite local managed files with the latest
-   version from the source workbench. Any customisations to managed
-   paths will be lost.
+Updating managed files from the source workbench.
+Locally changed files are skipped and reported; use --force to overwrite them.
+
+Source: buildhaus/workbench (main)
+
+Do you want to continue? [y/N] 
+```
+
+`workbench sync --force` prints a warning and lists the files it will overwrite, or `(none)` when nothing differs locally:
+
+```text
+WARNING: --force overwrites locally changed managed files with the latest
+version from the source workbench. Any local customisations to these files
+will be lost.
+
+Files to overwrite:
+  .opencode/opencode.json
+  AGENTS.md
 
 Source: buildhaus/workbench (main)
 
@@ -60,7 +79,7 @@ Do you want to continue? [y/N]
 
 The source line shows your configured `source.repository` and `source.branch` as `Source: <repository> (<branch>)`. Only `y` or `yes` (case-insensitive) proceeds. Anything else prints `Sync aborted.`, makes no changes and exits non-zero.
 
-After confirmation, sync runs in this order:
+Before printing the confirmation prompt, sync runs in this order:
 
 <Steps>
 
@@ -72,17 +91,31 @@ After confirmation, sync runs in this order:
 
    Sync reads `sync.paths` from the **fetched source's** `.workbench/settings.yml`, not from your local `settings.yml`, and logs `Syncing N path(s): ...` with the list.
 
-3. **Apply each path**
+3. **Read your project management setting**
 
-   Directories are merged and files are overwritten; see [How files and directories are overwritten](#how-files-and-directories-are-overwritten).
+   Sync reads `project_management` from your local `.workbench/settings.yml` so it knows which tracker MCP server to re-apply. A malformed local settings file stops the sync before anything is written.
 
-4. **Detect changes**
+4. **Compare each file and plan**
 
-   Sync checks `git status --porcelain`. If nothing changed, it prints `✅ Your workbench is already up to date.` and stops without committing.
+   Each source file is compared with your local file and the manifest entry. Files you changed, deleted or that collide with a local file and have no recorded hash are skipped and reported. Other files are copied or adopted. For an existing workbench with no manifest entry, sync bootstraps the baseline hash from git history first; see [How files and directories are overwritten](#how-files-and-directories-overwritten). Declining the prompt discards this plan and makes no local changes.
 
-5. **Commit locally**
+</Steps>
 
-   If there are changes, sync reads the fetched source's short commit SHA, prints `Changes detected. Committing with message: "chore: sync workbench from <repository>@<shortSha>"`, runs `git add .` and `git commit -m` with that message, then prints `✅ Sync complete. Commit created:` followed by the message.
+After you confirm, sync:
+
+<Steps>
+
+1. **Applies the plan**
+
+   Copied files replace their local counterparts. If `.opencode/opencode.json` was copied, sync re-applies the tracker MCP server selected by your local `project_management` setting. Sync writes or prunes `.workbench/sync-manifest.json` with the new hashes, keeping old hashes for skipped files.
+
+2. **Detects changes**
+
+   Sync checks `git status --porcelain`. If nothing changed, it prints `✅ Your workbench is already up to date.`, prints any skipped-file report, and stops without committing.
+
+3. **Commits locally**
+
+   If there are changes, sync reads the fetched source's short commit SHA, prints `Changes detected. Committing with message: "chore: sync workbench from <repository>@<shortSha>"`, commits the managed paths and `.workbench/sync-manifest.json` with that message, then prints `✅ Sync complete. Commit created:` followed by the message and any skipped-file report. A manifest-only change is also committed.
 
 </Steps>
 
@@ -94,12 +127,37 @@ chore: sync workbench from buildhaus/workbench@a1b2c3d
 
 Because the working tree had to be clean before syncing, the commit contains exactly the changes sync made.
 
+### Skipped files
+
+At the end of the run sync lists every skipped file and why, then prints a summary:
+
+```text
+  ⚠  Skipped AGENTS.md (locally changed)
+  ⚠  Skipped .opencode/my-notes.md (local file differs from source; no recorded hash)
+
+2 file(s) skipped because of local changes. Your workbench may now mix source versions.
+Run `workbench sync --force` to overwrite local changes with the source version.
+```
+
+Skipping some files can leave the workbench on a mix of source versions. Skipped files are warnings: the sync still exits `0` when it otherwise succeeds.
+
 ### What sync never does
 
 - It does not delete files, push, switch branches, run `git submodule update` or run tests.
+- It does not overwrite locally changed files in a normal sync; only `--force` does.
 - It does not modify `.workbench/settings.yml`, `.workbench/config.yaml`, `docs/` or `thoughts/`.
-- It has no dry-run, force, branch or backup option; the interactive confirmation prompt is the only gate. The command defines no options of its own, only the global `help` and `json` extensions.
+- It has no dry-run, branch or backup option; `--force` is the only sync flag, and the interactive confirmation prompt is the gate. The command defines only `--force` plus the global `help` and `json` extensions.
 - It does not roll back a failed run. If a later step fails, partially copied files remain in the working tree and the failure is reported as `Error: Sync failed: ...`.
+
+### Force sync
+
+`workbench sync --force` ignores local changes and replaces every managed file with the source version:
+
+- It still requires a clean working tree, so overwritten changes can be recovered from git history.
+- It still asks for confirmation and lists the files it will overwrite (changed, deleted or colliding), or `(none)`.
+- It overwrites locally changed files, restores managed files you deleted, and leaves files that exist only in your workbench.
+- It ignores and rebuilds a corrupt or missing `.workbench/sync-manifest.json`, recording new hashes so later syncs work normally.
+- It adds the chosen tracker's MCP server again, as a normal sync does.
 
 ## What sync updates and what it overwrites
 
@@ -109,33 +167,45 @@ The source workbench declares the managed paths in `sync.paths` in its `.workben
 
 | Path | What it holds | Synced as |
 |---|---|---|
-| `.opencode` | OpenCode agent definitions, slash-command wrappers, skills and `opencode.json` configuration | Directory — merged |
-| `.claude` | Claude Code command wrappers and `settings.json` | Directory — merged |
-| `CLAUDE.md` | Claude Code entry point that imports `AGENTS.md` and maps sub-agents | File — overwritten |
-| `AGENTS.md` | Shared, harness-neutral agent instructions | File — overwritten |
-| `.workbench/schemas` | Settings JSON schema | Directory — merged |
-| `README.md` | The workbench README | File — overwritten |
-| `.workbench/workflow` | Workflow agent bodies, rubrics and skills | Directory — merged |
-| `.mcp.json` | Root MCP server configuration for Claude Code | File — overwritten |
+| `.opencode` | OpenCode agent definitions, slash-command wrappers, skills and `opencode.json` configuration | Directory — per-file |
+| `.claude` | Claude Code command wrappers and `settings.json` | Directory — per-file |
+| `CLAUDE.md` | Claude Code entry point that imports `AGENTS.md` and maps sub-agents | File — per-file |
+| `AGENTS.md` | Shared, harness-neutral agent instructions | File — per-file |
+| `.workbench/schemas` | Settings JSON schema | Directory — per-file |
+| `README.md` | The workbench README | File — per-file |
+| `.workbench/workflow` | Workflow agent bodies, rubrics and skills | Directory — per-file |
+
+Each file is compared and copied, skipped or adopted on its own; locally changed files are skipped and reported.
 
 ### What is not synced
 
 - **`.workbench/settings.yml`** — your workflow steps, review gates, project management backend and orchestrator settings. This is per-repository configuration and not a sync path.
 - **`.workbench/config.yaml`** — the source repository and branch, GitHub organisation, and code and resource repositories; written by `workbench init` and `workbench setup`.
+- **`.workbench/sync-manifest.json`** — the committed SHA-256 record of the managed files you last received. Sync manages it internally; it is not listed in `sync.paths`.
+- **`.mcp.json`** — MCP server configuration for Claude Code, managed by `workbench init` and `workbench setup` for the chosen tracker. It is not a sync path and sync never creates or writes it.
 - **`docs/`** — repository-specific documentation instructions (and, in the Workbench repository, the documentation site). It is excluded from `sync.paths` so per-repository instructions survive sync, and removed by `workbench init` in new workbenches.
 - **`thoughts/`** — local ticket, research, plan, execution and review copies.
 - **`projects/` and `resources/`** — your repositories, managed as git submodules.
 
+<a id="how-files-and-directories-overwritten"></a>
+
 ### How files and directories are overwritten
 
-- **Directories are merged, not replaced.** Every file in the source directory is copied over the destination, creating directories as needed and overwriting same-named files. Files only in your workbench are left in place and are never deleted.
-- **Files are overwritten wholesale.** The source version replaces the file; content is copied, not merged line by line.
+- **Each file is compared with its recorded hash.** The manifest at `.workbench/sync-manifest.json` stores a SHA-256 hash of the raw file bytes from the version the workbench last received. A source upgrade alone never counts as a local change; the comparison is always between the local file and the recorded hash, not the latest source version.
+- **Normal sync follows these rules per file:**
+  - No recorded hash and no local file: copy the source file and record its hash.
+  - No recorded hash and the local file matches the source: adopt it silently and record its hash.
+  - No recorded hash and the local file differs: skip it with `local file differs from source; no recorded hash`.
+  - Recorded hash matches the local file: copy the source version if it changed and record the new hash, or leave it untouched when identical.
+  - Recorded hash differs from the local file: skip it with `locally changed` and keep the old hash.
+  - Recorded hash exists but the local file is missing: skip it with `deleted locally` and keep the old hash.
+- **Directories are merged, not replaced.** Files only in your workbench are left in place and never deleted.
+- **Files are replaced wholesale.** The source version replaces the file; content is copied, not merged line by line.
 - **Missing source paths are skipped.** If a configured sync path does not exist in the fetched source, sync prints an indented `⚠  Source path ...` warning and continues with the other paths.
-- **Upstream deletions and renames are not propagated.** Because merge never deletes, a file removed in the source remains locally, and a renamed shipped file leaves the old copy behind. Remove stale files manually if needed.
-
-:::caution[An existing root `.mcp.json` is overwritten]
-Until per-user MCP server provisioning lands, `workbench sync` overwrites an existing `.mcp.json` at the workbench root with the shipped `linear` and `clickup` server entries. Keep any custom MCP servers elsewhere, or restore your `.mcp.json` from git history after syncing.
-:::
+- **Upstream deletions and renames are not propagated.** A file removed in the source remains locally, and a renamed shipped file leaves the old copy behind. Remove stale files manually if needed.
+- **Existing workbenches without a manifest bootstrap per file.** When a file has no manifest entry, sync computes its baseline hash from the last `chore: sync workbench from …` commit, or from the original `Source Import` commit if there has not been a sync. If neither contains the path, any local file differing from the source is treated as changed locally and skipped.
+- **The tracker server is re-applied.** When sync copies `.opencode/opencode.json`, it re-adds the MCP server for the `project_management` value in your local `.workbench/settings.yml` (`linear` or `clickup`; none for `github-issues`) and records the hash of the resulting file. Other servers you added are preserved.
+- **`--force` replaces every source-managed file** regardless of the manifest, restores deleted managed files, prunes stale manifest entries, and leaves user-only files alone. It requires a clean working tree and lists every file it will overwrite before asking for confirmation.
 
 :::note[Changing what is synced]
 Changing `sync.paths` locally does not change what sync pulls, because the list comes from the fetched source. To change what is synced, change the source workbench's `settings.yml`.
@@ -150,12 +220,12 @@ Changing `sync.paths` locally does not change what sync pulls, because the list 
 - **`docs/`** — per-repository documentation instructions and documentation.
 - **`thoughts/`** — local working documents.
 - **`projects/` and `resources/`** — your submodules.
-- **New files with distinct names inside a managed directory** — merge only overwrites same-named files, so they survive sync. For example a [custom agent body](/using-it/agents/#using-a-custom-agent) such as `.workbench/workflow/agents/my-planner.body.md` and a distinct-named wrapper.
+- **New files with distinct names inside a managed directory** — sync only touches files the source provides, so distinct-named files survive. For example a [custom agent body](/using-it/agents/#using-a-custom-agent) such as `.workbench/workflow/agents/my-planner.body.md` and a distinct-named wrapper.
 
 ### Not safe to customise
 
-- **Local edits to any shipped file in a managed path** are overwritten by the next sync, for example `README.md`, `AGENTS.md`, `CLAUDE.md`, a shipped agent body, a command wrapper, a skill or a rubric.
-- **A custom file that reuses a shipped name** in a managed path can be overwritten, for example `.workbench/workflow/agents/planner.body.md` or `.opencode/agent/planner.md`.
+- **Local edits to any shipped file in a managed path** are skipped and reported by the next sync, and are overwritten by `workbench sync --force`, for example `README.md`, `AGENTS.md`, `CLAUDE.md`, a shipped agent body, a command wrapper, a skill or a rubric.
+- **A custom file that reuses a shipped name** in a managed path is skipped and reported when it differs and has no recorded hash, and can be overwritten with `--force`, for example `.workbench/workflow/agents/planner.body.md` or `.opencode/agent/planner.md`.
 
 To change behaviour a shipped file controls, either:
 
@@ -163,7 +233,7 @@ To change behaviour a shipped file controls, either:
 - use a distinct-named file or a non-synced location, for example a `settings.yml` key, a custom agent name or a `docs/` instruction file.
 
 :::tip[Already lost a change?]
-Customisations committed before a sync remain in your git history, and the sync commit records the overwrite, so you can recover them.
+Customisations committed before a sync remain in your git history, and the sync commit records any overwrite, so you can recover them. A normal sync never overwrites a locally changed file; `--force` does, and its prompt lists what it will overwrite first.
 :::
 
 `/revert` is not a file sync: it rolls an issue back to an earlier state (see [Reverting an issue](/using-it/reverting-an-issue/)). Use `workbench sync` for managed files.
@@ -220,6 +290,24 @@ Find the message you saw and open it for the usual cause and what to do.
 </details>
 
 <details>
+<summary>`Error: Failed to read .workbench/sync-manifest.json: ...`</summary>
+
+**Cause:** The manifest is unreadable, invalid JSON, not a JSON object, or has non-string values.
+
+**What to do:** Fix the JSON, or run `workbench sync --force` to ignore and rebuild it. Never hand-edit the manifest hashes.
+
+</details>
+
+<details>
+<summary>`Error: Failed to read .workbench/settings.yml: ...`</summary>
+
+**Cause:** Your local settings file is unreadable or invalid YAML while sync tries to read `project_management`.
+
+**What to do:** Fix the YAML syntax, or restore the file from git history.
+
+</details>
+
+<details>
 <summary>`Error: No sync.paths found in the source workbench's .workbench/settings.yml. The source workbench may not support syncing yet.`</summary>
 
 **Cause:** The source workbench has no `sync.paths`.
@@ -247,6 +335,15 @@ Find the message you saw and open it for the usual cause and what to do.
 </details>
 
 <details>
+<summary>`Error: Sync failed: <git warning>`</summary>
+
+**Cause:** The sync commit was refused by git, for example by a pre-commit hook.
+
+**What to do:** Fix the git problem and rerun; changes stay in the working tree.
+
+</details>
+
+<details>
 <summary>`Unknown flag`, after running `workbench --sync`</summary>
 
 **Cause:** `sync` is a subcommand of `workbench`, not a root flag. The former `workbench --sync` form is no longer supported and fails with a usage error.
@@ -267,6 +364,51 @@ Find the message you saw and open it for the usual cause and what to do.
 </details>
 
 <details>
+<summary>`  ⚠  Skipped <path> (locally changed)`</summary>
+
+**Cause:** The local file no longer matches its recorded hash in `.workbench/sync-manifest.json`.
+
+**What to do:** Keep your change, or run `workbench sync --force` to overwrite it with the source version.
+
+</details>
+
+<details>
+<summary>`  ⚠  Skipped <path> (deleted locally)`</summary>
+
+**Cause:** The file has a recorded hash in the manifest but is missing from your working tree.
+
+**What to do:** Recreate it or restore it from git history, or run `workbench sync --force` to restore it from the source.
+
+</details>
+
+<details>
+<summary>`  ⚠  Skipped <path> (local file differs from source; no recorded hash)`</summary>
+
+**Cause:** The source added the file, but your workbench already has a different file at that path and no manifest entry or git-history baseline records it.
+
+**What to do:** Rename your local file, or run `workbench sync --force` to overwrite it with the source version.
+
+</details>
+
+<details>
+<summary>`<n> file(s) skipped because of local changes. Your workbench may now mix source versions.` with `Run workbench sync --force to overwrite local changes with the source version.`</summary>
+
+**Cause:** One or more managed files were skipped, so the workbench may combine source versions.
+
+**What to do:** Review the skipped files above, then commit, move or keep your changes. Run `workbench sync --force` to overwrite them with the source version.
+
+</details>
+
+<details>
+<summary>The `--force` warning and `Files to overwrite:` list</summary>
+
+**Cause:** You ran `workbench sync --force`, which will overwrite the listed locally changed, deleted or colliding managed files.
+
+**What to do:** Review the list before confirming. Any overwritten change remains recoverable from git history.
+
+</details>
+
+<details>
 <summary>`Sync aborted.`</summary>
 
 **Cause:** The prompt was not confirmed.
@@ -278,25 +420,25 @@ Find the message you saw and open it for the usual cause and what to do.
 <details>
 <summary>`✅ Your workbench is already up to date.`</summary>
 
-**Cause:** No differences after applying the sync paths.
+**Cause:** No differences after applying the sync plan.
 
-**What to do:** Nothing to do; no commit is created.
+**What to do:** Nothing to do; no commit is created. A manifest-only change still prints `✅ Sync complete. Commit created:` instead.
 
 </details>
 
 <details>
 <summary>Customisations lost after a sync</summary>
 
-**Cause:** They were edits to a managed path.
+**Cause:** `workbench sync --force` was run, or a custom file reused a shipped name and was overwritten.
 
-**What to do:** Use a distinct-named file, a non-synced file or a source workbench change; recover committed versions from git history.
+**What to do:** Recover the committed version from git history, then use a distinct-named file, a non-synced file or a source workbench change.
 
 </details>
 
 <details>
 <summary>A file removed upstream is still present</summary>
 
-**Cause:** Merge does not delete destination-only files.
+**Cause:** Sync does not delete destination-only files.
 
 **What to do:** Remove stale files manually if needed.
 

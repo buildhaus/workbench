@@ -329,7 +329,7 @@ Then reference it with `review.rubric: my-review`.
 Adding a `jev` block enables Jev scoring when `workflow.judge: jev`. It must follow the [validation rules](#validation-rules-and-when-they-apply).
 
 :::caution[Copy, do not edit, a shipped rubric]
-Shipped rubrics are workbench-owned and synced with `workbench sync`, and per-project overrides are not supported yet. `.workbench/workflow` is a managed `sync.paths` entry, so editing a shipped rubric in place is overwritten on the next sync. Sync merges over same-named files and keeps destination-only files: a distinct-named custom rubric (such as `my-review.yml`) survives, while a custom file reusing a shipped name can be overwritten. See [Syncing updates](/using-it/syncing-updates/).
+Shipped rubrics are workbench-owned and synced with `workbench sync`, and per-project overrides are not supported yet. `.workbench/workflow` is a managed `sync.paths` entry, so editing a shipped rubric in place is skipped and reported on the next sync and can be overwritten with `workbench sync --force`. A distinct-named custom rubric (such as `my-review.yml`) survives. See [Syncing updates](/using-it/syncing-updates/).
 :::
 
 ### Rubric fields
@@ -463,7 +463,7 @@ The loader does not validate `target`, `description`, `checklist` or unknown ext
 <details>
 <summary>Rubric edits overwritten after sync</summary>
 
-**Cause:** Shipped rubrics live in `.workbench/workflow` (a managed sync path) and are workbench-owned.
+**Cause:** Shipped rubrics live in `.workbench/workflow` (a managed sync path) and are workbench-owned. A normal sync skips and reports locally changed files; `workbench sync --force` overwrites them.
 
 **What to do:** Create a distinct-named custom rubric (for example `my-review.yml`) and reference it, or change the source workbench. Per-project overrides are not supported yet. See [Syncing updates](/using-it/syncing-updates/).
 

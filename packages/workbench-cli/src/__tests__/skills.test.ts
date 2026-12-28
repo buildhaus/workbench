@@ -15,6 +15,11 @@ describe("OpenCode skill delivery", () => {
     expect(config.skills).toContain(SKILLS_PATH)
   })
 
+  test("opencode.json ships with an empty MCP server map", () => {
+    const config = JSON.parse(readFileSync(join(REPO_ROOT, ".opencode/opencode.json"), "utf8"))
+    expect(config.mcp.servers).toEqual({})
+  })
+
   test("every canonical skill folder has a SKILL.md", () => {
     const skills = readdirSync(join(REPO_ROOT, SKILLS_PATH), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
