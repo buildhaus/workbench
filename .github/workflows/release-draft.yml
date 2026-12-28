@@ -21,7 +21,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main  # queued runs must draft the latest main, not the commit that queued them
           fetch-depth: 0  # the previous version comes from the tags
