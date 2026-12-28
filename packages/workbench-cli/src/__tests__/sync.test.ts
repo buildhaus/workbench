@@ -311,6 +311,83 @@ describe("executeSync", () => {
     )
   })
 
+  test("keeps skipping a colliding file on later syncs after a sync commit contains it", async () => {
+    await withSyncWorld(
+      {
+        sourceOverrides: {
+          ".opencode/new-server.md": "upstream\n",
+          "README.md": "readme v2\n",
+        },
+        overrides: { ".opencode/new-server.md": "local\n" },
+      },
+      async (world) => {
+        const first = await runSync(world)
+        expect(first.result.success).toBe(true)
+        expect(first.result.skipped).toEqual([
+          { path: ".opencode/new-server.md", reason: "local file differs from source; no recorded hash" },
+        ])
+        expect(first.commitCount).toBe(1)
+        expect(readFileSync(join(world.workbench, ".opencode/new-server.md"), "utf-8")).toBe("local\n")
+
+        const second = await runSync(world)
+        expect(second.result.success).toBe(true)
+        expect(second.result.skipped).toEqual([
+          { path: ".opencode/new-server.md", reason: "local file differs from source; no recorded hash" },
+        ])
+        expect(second.commitCount).toBe(0)
+        expect(readFileSync(join(world.workbench, ".opencode/new-server.md"), "utf-8")).toBe("local\n")
+      }
+    )
+  })
+
+  test("skips a colliding file on the first sync of an existing workbench whose last sync commit contains it", async () => {
+    await withSyncWorld(
+      {
+        sourceOverrides: { ".opencode/mine.md": "upstream\n" },
+        overrides: { ".opencode/mine.md": "local\n" },
+        manifestEntries: null,
+      },
+      async (world) => {
+        writeFileSync(join(world.workbench, "README.md"), "old synced\n")
+        commitAll(world.workbench, "chore: sync workbench from buildhaus/workbench@old1234")
+
+        const outcome = await runSync(world)
+        expect(outcome.result.success).toBe(true)
+        expect(outcome.result.skipped).toEqual([
+          { path: ".opencode/mine.md", reason: "local file differs from source; no recorded hash" },
+        ])
+        expect(readFileSync(join(world.workbench, ".opencode/mine.md"), "utf-8")).toBe("local\n")
+      }
+    )
+  })
+
+  test("keeps skipping a colliding file after the manifest is deleted", async () => {
+    await withSyncWorld(
+      {
+        sourceOverrides: {
+          ".opencode/new-server.md": "upstream\n",
+          "README.md": "readme v2\n",
+        },
+        overrides: { ".opencode/new-server.md": "local\n" },
+      },
+      async (world) => {
+        const first = await runSync(world)
+        expect(first.result.success).toBe(true)
+        expect(first.commitCount).toBe(1)
+
+        rmSync(join(world.workbench, ".workbench/sync-manifest.json"), { force: true })
+        commitAll(world.workbench, "delete manifest")
+
+        const second = await runSync(world)
+        expect(second.result.success).toBe(true)
+        expect(second.result.skipped).toEqual([
+          { path: ".opencode/new-server.md", reason: "local file differs from source; no recorded hash" },
+        ])
+        expect(readFileSync(join(world.workbench, ".opencode/new-server.md"), "utf-8")).toBe("local\n")
+      }
+    )
+  })
+
   test("adopts an identical local file silently and records its hash", async () => {
     await withSyncWorld(
       {

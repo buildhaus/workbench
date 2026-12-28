@@ -265,7 +265,7 @@ It also has the global `help` and `json` options. There is no dry-run, branch or
 - to be run from the workbench root
 - `.workbench/config.yaml` with `source.repository` and `source.branch`
 - a clean git working tree
-- a readable `.workbench/sync-manifest.json` when present for a normal sync; a missing manifest is fine because sync bootstraps per file from the last `chore: sync workbench from …` commit or the original `Source Import` commit (`--force` ignores and rebuilds a corrupt manifest)
+- a readable `.workbench/sync-manifest.json` when present for a normal sync; a missing manifest is fine because sync bootstraps per file from the most recent `chore: sync workbench from …` or `Source Import` commit that changed that path (`--force` ignores and rebuilds a corrupt manifest)
 - a readable local `.workbench/settings.yml` so sync can re-apply the tracker MCP server to `.opencode/opencode.json`
 - a source whose `.workbench/settings.yml` declares `sync.paths`
 

@@ -30,11 +30,6 @@ export interface SourceFile {
   hash: string
 }
 
-export interface BaselineCommits {
-  syncCommit?: string
-  sourceImportCommit?: string
-}
-
 export interface PlanSyncInput {
   sourceFiles: SourceFile[]
   localRoot: string
@@ -49,46 +44,52 @@ export function localFileHash(localRoot: string, relPath: string): string | null
   return hashFile(fullPath)
 }
 
-export async function findBaselineCommits(dir: string): Promise<BaselineCommits> {
-  const syncCommit = await findCommit(dir, "^chore: sync workbench from ")
-  const sourceImportCommit = await findCommit(dir, "^Source Import$")
-  return { syncCommit, sourceImportCommit }
+export async function bootstrapHash(dir: string, relPath: string): Promise<string | null> {
+  const commit = await findLastSyncCommitForPath(dir, relPath)
+  if (!commit) return null
+  try {
+    const bytes = await runCommandBuffer("git", [
+      "-C",
+      dir,
+      "cat-file",
+      "--filters",
+      `--path=${relPath}`,
+      `${commit}:${relPath}`,
+    ])
+    return hashBytes(bytes)
+  } catch {
+    return null
+  }
 }
 
-async function findCommit(dir: string, pattern: string): Promise<string | undefined> {
+async function findLastSyncCommitForPath(
+  dir: string,
+  relPath: string
+): Promise<string | undefined> {
   const lines: string[] = []
   try {
-    await runCommand("git", ["-C", dir, "log", "--format=%H", "-n", "1", `--grep=${pattern}`], (line) => {
-      if (line.trim().length > 0) lines.push(line.trim())
-    })
+    await runCommand(
+      "git",
+      [
+        "-C",
+        dir,
+        "log",
+        "--format=%H",
+        "-n",
+        "1",
+        "--grep=^chore: sync workbench from ",
+        "--grep=^Source Import$",
+        "--",
+        relPath,
+      ],
+      (line) => {
+        if (line.trim().length > 0) lines.push(line.trim())
+      }
+    )
   } catch {
     return undefined
   }
   return lines[0]
-}
-
-export async function bootstrapHash(
-  dir: string,
-  relPath: string,
-  commits: BaselineCommits
-): Promise<string | null> {
-  for (const commit of [commits.syncCommit, commits.sourceImportCommit]) {
-    if (!commit) continue
-    try {
-      const bytes = await runCommandBuffer("git", [
-        "-C",
-        dir,
-        "cat-file",
-        "--filters",
-        `--path=${relPath}`,
-        `${commit}:${relPath}`,
-      ])
-      return hashBytes(bytes)
-    } catch {
-      // Path absent in this commit; try the next baseline.
-    }
-  }
-  return null
 }
 
 function sortedSourceFiles(sourceFiles: SourceFile[]): SourceFile[] {

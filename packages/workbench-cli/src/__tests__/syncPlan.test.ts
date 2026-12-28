@@ -2,11 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import {
-  bootstrapHash,
-  findBaselineCommits,
-  planSync,
-} from "../utils/syncPlan.ts"
+import { bootstrapHash, planSync } from "../utils/syncPlan.ts"
 import { hashBytes, hashFile } from "../utils/syncManifest.ts"
 
 function withTempDir(run: (dir: string) => void | Promise<void>): Promise<void> | void {
@@ -199,79 +195,78 @@ describe("planSync decision table", () => {
   })
 })
 
+function initGitRepo(dir: string): (args: string[]) => void {
+  const git = (args: string[]) => {
+    const proc = Bun.spawnSync(["git", ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" })
+    if (proc.exitCode !== 0) throw new Error(proc.stderr.toString())
+  }
+  git(["init", "-b", "main"])
+  git(["config", "user.name", "Test"])
+  git(["config", "user.email", "test@example.test"])
+  git(["config", "commit.gpgsign", "false"])
+  git(["config", "core.autocrlf", "false"])
+  return git
+}
+
 describe("bootstrap fallback", () => {
-  test("prefers the sync commit, falls back to Source Import, and tolerates no history", async () => {
+  test("uses the most recent sync or Source Import commit that changed the path", async () => {
     await withTempDir(async (dir) => {
-      const git = (args: string[]) => {
-        const proc = Bun.spawnSync(["git", ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" })
-        if (proc.exitCode !== 0) throw new Error(proc.stderr.toString())
-      }
-      git(["init", "-b", "main"])
-      git(["config", "user.name", "Test"])
-      git(["config", "user.email", "test@example.test"])
-      git(["config", "commit.gpgsign", "false"])
-      git(["config", "core.autocrlf", "false"])
+      const git = initGitRepo(dir)
       write(dir, "a.md", "import-a\n")
       write(dir, "b.md", "import-b\n")
       git(["add", "."])
       git(["commit", "-m", "Source Import"])
       write(dir, "a.md", "sync-a\n")
-      write(dir, "b.md", "sync-b\n")
+      write(dir, "other.md", "other\n")
       git(["add", "."])
       git(["commit", "-m", "chore: sync workbench from owner/repo@abc1234"])
-
-      const commits = await findBaselineCommits(dir)
-      expect(commits.syncCommit).toBeDefined()
-      expect(commits.sourceImportCommit).toBeDefined()
-
-      const syncHash = await bootstrapHash(dir, "a.md", commits)
-      expect(syncHash).toBe(hashBytes(Buffer.from("sync-a\n")))
-      const importHash = await bootstrapHash(dir, "b.md", {
-        sourceImportCommit: commits.sourceImportCommit,
-      })
-      expect(importHash).toBe(hashBytes(Buffer.from("import-b\n")))
-
-      write(dir, "only-import.md", "x\n")
+      write(dir, "a.md", "sync-a2\n")
       git(["add", "."])
       git(["commit", "-m", "chore: sync workbench from owner/repo@def5678"])
-      const withoutSyncPath = await findBaselineCommits(dir)
-      expect(await bootstrapHash(dir, "only-import.md", withoutSyncPath)).toBe(
-        hashBytes(Buffer.from("x\n"))
-      )
 
-      const missing = await bootstrapHash(dir, "missing.md", commits)
-      expect(missing).toBeNull()
+      expect(await bootstrapHash(dir, "a.md")).toBe(hashBytes(Buffer.from("sync-a2\n")))
+      expect(await bootstrapHash(dir, "b.md")).toBe(hashBytes(Buffer.from("import-b\n")))
+      expect(await bootstrapHash(dir, "missing.md")).toBeNull()
     })
   })
 
-  test("falls back to Source Import when the path is absent from the sync commit", async () => {
+  test("ignores sync commits that contain the path without changing it", async () => {
     await withTempDir(async (dir) => {
-      const git = (args: string[]) => {
-        const proc = Bun.spawnSync(["git", ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" })
-        if (proc.exitCode !== 0) throw new Error(proc.stderr.toString())
-      }
-      git(["init", "-b", "main"])
-      git(["config", "user.name", "Test"])
-      git(["config", "user.email", "test@example.test"])
-      git(["config", "commit.gpgsign", "false"])
-      write(dir, "a.md", "import-a\n")
+      const git = initGitRepo(dir)
+      write(dir, "a.md", "shipped-a\n")
       git(["add", "."])
       git(["commit", "-m", "Source Import"])
+      write(dir, "a.md", "mine-a\n")
+      git(["add", "."])
+      git(["commit", "-m", "local changes"])
       write(dir, "other.md", "other\n")
       git(["add", "."])
       git(["commit", "-m", "chore: sync workbench from owner/repo@abc1234"])
 
-      const commits = await findBaselineCommits(dir)
-      expect(await bootstrapHash(dir, "a.md", commits)).toBe(
-        hashBytes(Buffer.from("import-a\n"))
-      )
+      expect(await bootstrapHash(dir, "a.md")).toBe(hashBytes(Buffer.from("shipped-a\n")))
     })
   })
 
-  test("returns no baseline commits outside a git repository", async () => {
+  test("returns no baseline for a file never delivered by a sync or Source Import commit", async () => {
     await withTempDir(async (dir) => {
-      const commits = await findBaselineCommits(dir)
-      expect(commits).toEqual({ syncCommit: undefined, sourceImportCommit: undefined })
+      const git = initGitRepo(dir)
+      write(dir, "a.md", "shipped-a\n")
+      git(["add", "."])
+      git(["commit", "-m", "Source Import"])
+      write(dir, "mine.md", "my file\n")
+      git(["add", "."])
+      git(["commit", "-m", "local changes"])
+      write(dir, "a.md", "synced-a\n")
+      git(["add", "."])
+      git(["commit", "-m", "chore: sync workbench from owner/repo@abc1234"])
+
+      expect(await bootstrapHash(dir, "mine.md")).toBeNull()
+    })
+  })
+
+  test("returns no baseline outside a git repository", async () => {
+    await withTempDir(async (dir) => {
+      expect(await bootstrapHash(dir, "a.md")).toBeNull()
     })
   })
 })

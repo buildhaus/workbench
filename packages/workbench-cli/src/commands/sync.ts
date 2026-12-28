@@ -23,7 +23,6 @@ import {
 import { OPENCODE_CONFIG_PATH, reapplyTrackerServerToOpencode } from "../utils/mcp.ts"
 import {
   bootstrapHash,
-  findBaselineCommits,
   planSync,
   type SkippedFile,
   type SourceFile,
@@ -243,8 +242,7 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
     }
 
     // Step 7: Build the sync plan
-    const commits = await findBaselineCommits(cwd)
-    const getBaseline = (path: string) => bootstrapHash(cwd, path, commits)
+    const getBaseline = (path: string) => bootstrapHash(cwd, path)
     const plan = await planSync({
       sourceFiles,
       localRoot: cwd,
