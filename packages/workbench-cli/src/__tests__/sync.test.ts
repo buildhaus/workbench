@@ -89,6 +89,30 @@ function recordManifest(dir: string, paths: string[]): Record<string, string> {
   return entries
 }
 
+function linearOpencodeText(): string {
+  return `${JSON.stringify(
+    {
+      mcp: {
+        servers: {
+          linear: {
+            type: "remote",
+            url: "https://mcp.linear.app/mcp",
+            codemode: false,
+          },
+        },
+      },
+    },
+    null,
+    2
+  )}\n`
+}
+
+function setupLinearWorkbench(world: SyncWorld): void {
+  writeFileSync(join(world.workbench, ".opencode/opencode.json"), linearOpencodeText())
+  recordManifest(world.workbench, [".opencode/opencode.json", "README.md", "AGENTS.md"])
+  commitAll(world.workbench, "add linear server")
+}
+
 function baseSourceFiles(overrides: Record<string, string> = {}): Record<string, string> {
   return {
     ".workbench/settings.yml": settingsYaml(),
@@ -615,6 +639,64 @@ describe("executeSync", () => {
       )
 
       const outcome = await runSync(world)
+      expect(outcome.result.success).toBe(true)
+      expect(outcome.result.upToDate).toBe(true)
+      expect(outcome.result.skipped).toEqual([])
+      expect(outcome.commitCount).toBe(0)
+      expect(outcome.output).toContain("✅ Your workbench is already up to date.")
+      expect(git(world.workbench, ["status", "--porcelain"]).trim()).toBe("")
+    })
+  })
+
+  test("reports up to date in a CRLF checkout for linear when nothing changed", async () => {
+    await withSyncWorld({ pm: "linear" }, async (world) => {
+      setupLinearWorkbench(world)
+      convertWorktreeToCrlf(world.workbench)
+      expect(readFileSync(join(world.workbench, ".opencode/opencode.json"), "utf-8")).toContain(
+        "\r\n"
+      )
+
+      const outcome = await runSync(world)
+      expect(outcome.result.success).toBe(true)
+      expect(outcome.result.upToDate).toBe(true)
+      expect(outcome.result.skipped).toEqual([])
+      expect(outcome.commitCount).toBe(0)
+      const opencode = JSON.parse(
+        readFileSync(join(world.workbench, ".opencode/opencode.json"), "utf-8")
+      )
+      expect(opencode.mcp.servers.linear).toEqual({
+        type: "remote",
+        url: "https://mcp.linear.app/mcp",
+        codemode: false,
+      })
+      expect(git(world.workbench, ["status", "--porcelain"]).trim()).toBe("")
+    })
+  })
+
+  test("reports up to date in a CRLF checkout for linear with --force", async () => {
+    await withSyncWorld({ pm: "linear" }, async (world) => {
+      setupLinearWorkbench(world)
+      convertWorktreeToCrlf(world.workbench)
+
+      const outcome = await runSync(world, { force: true })
+      expect(outcome.result.success).toBe(true)
+      expect(outcome.result.upToDate).toBe(true)
+      expect(outcome.result.skipped).toEqual([])
+      expect(outcome.commitCount).toBe(0)
+      const opencode = JSON.parse(
+        readFileSync(join(world.workbench, ".opencode/opencode.json"), "utf-8")
+      )
+      expect(opencode.mcp.servers.linear.url).toBe("https://mcp.linear.app/mcp")
+      expect(git(world.workbench, ["status", "--porcelain"]).trim()).toBe("")
+    })
+  })
+
+  test("reports up to date in a CRLF checkout with --force", async () => {
+    await withSyncWorld({}, async (world) => {
+      convertWorktreeToCrlf(world.workbench)
+      expect(readFileSync(join(world.workbench, "README.md"), "utf-8")).toContain("\r\n")
+
+      const outcome = await runSync(world, { force: true })
       expect(outcome.result.success).toBe(true)
       expect(outcome.result.upToDate).toBe(true)
       expect(outcome.result.skipped).toEqual([])
