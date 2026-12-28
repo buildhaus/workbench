@@ -105,7 +105,7 @@ Install and authenticate `gh` with `gh auth login` as in [Installation](/start-h
 
 The ClickUp integration is the skill at `.workbench/workflow/skills/clickup/SKILL.md`. OpenCode loads it from there through the `skills` entry in `.opencode/opencode.json`, so start OpenCode from the workbench root. Both harness configurations ship with empty server maps; setup adds the `clickup` entry to `.opencode/opencode.json` and `.mcp.json` when `project_management: clickup`.
 
-`.workbench/workflow` and `.opencode` are synced paths. `workbench sync` re-applies the `clickup` entry to `.opencode/opencode.json` when it copies that file, based on your local `project_management` setting, and skips locally changed files unless you use `--force`. `.mcp.json` is setup-managed and is not a synced path. See [Syncing updates](/using-it/syncing-updates/).
+`.workbench/workflow` and `.opencode` are synced paths. `workbench sync` re-applies the `clickup` entry to `.opencode/opencode.json` whenever that file is managed and not skipped, based on your local `project_management` setting, and skips locally changed files unless you use `--force`. `.mcp.json` is setup-managed and is not a synced path. See [Syncing updates](/using-it/syncing-updates/).
 
 ## How tasks, tags and documents are used
 

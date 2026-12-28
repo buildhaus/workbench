@@ -274,7 +274,8 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
 
     const nextManifest = { ...plan.manifest }
     const opencodeItem = plan.items.find((item) => item.path === OPENCODE_CONFIG_PATH)
-    if (opencodeItem?.copy && existsSync(join(cwd, OPENCODE_CONFIG_PATH))) {
+    const opencodeSkipped = plan.skipped.some((file) => file.path === OPENCODE_CONFIG_PATH)
+    if (opencodeItem && !opencodeSkipped && existsSync(join(cwd, OPENCODE_CONFIG_PATH))) {
       reapplyTrackerServerToOpencode(pm, cwd)
       nextManifest[OPENCODE_CONFIG_PATH] = hashFile(join(cwd, OPENCODE_CONFIG_PATH))
     }

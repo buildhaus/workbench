@@ -229,6 +229,30 @@ describe("executeSync", () => {
     )
   })
 
+  test("adds a missing tracker server when opencode.json matches the source and is not skipped", async () => {
+    await withSyncWorld({ pm: "linear" }, async (world) => {
+      const outcome = await runSync(world)
+      expect(outcome.result.success).toBe(true)
+      expect(outcome.result.skipped).toEqual([])
+      const opencode = JSON.parse(
+        readFileSync(join(world.workbench, ".opencode/opencode.json"), "utf-8")
+      )
+      expect(opencode.mcp.servers.linear).toEqual({
+        type: "remote",
+        url: "https://mcp.linear.app/mcp",
+        codemode: false,
+      })
+      const manifest = JSON.parse(
+        readFileSync(join(world.workbench, ".workbench/sync-manifest.json"), "utf-8")
+      ) as Record<string, string>
+      expect(manifest[".opencode/opencode.json"]).toBe(
+        hashFile(join(world.workbench, ".opencode/opencode.json"))
+      )
+      expect(outcome.commitCount).toBe(1)
+      expect(git(world.workbench, ["status", "--porcelain"]).trim()).toBe("")
+    })
+  })
+
   test("skips a locally changed file, keeps its hash, and reports the --force hint", async () => {
     await withSyncWorld(
       {

@@ -97,7 +97,7 @@ Workbench requires standard GitHub Issues, not Projects V2. Enable Issues in the
 
 The GitHub Issues integration is the skill at `.workbench/workflow/skills/github-issues/SKILL.md`. OpenCode loads it from there through the `skills` entry in `.opencode/opencode.json`, so start OpenCode from the workbench root.
 
-`.workbench/workflow` and `.opencode` are synced paths. `workbench sync` skips and reports locally changed files (use `--force` to overwrite them), and re-applies the tracker MCP server when it copies `.opencode/opencode.json`. See [Syncing updates](/using-it/syncing-updates/).
+`.workbench/workflow` and `.opencode` are synced paths. `workbench sync` skips and reports locally changed files (use `--force` to overwrite them), and re-applies the tracker MCP server whenever `.opencode/opencode.json` is managed and not skipped. See [Syncing updates](/using-it/syncing-updates/).
 
 ## Passing the repository with an issue number
 

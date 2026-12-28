@@ -273,7 +273,7 @@ It uses git over HTTPS and does not require `gh` authentication.
 
 **Before the confirmation prompt**, it clones the source shallowly at `source.branch`, reads the source's `sync.paths` and your local `project_management`, compares each source file with its recorded SHA-256 hash in `.workbench/sync-manifest.json`, and builds a per-file plan that skips and reports locally changed, deleted or colliding files. The `--force` prompt lists the files from that plan.
 
-**After you confirm**, it applies the plan: it copies or adopts unchanged files, re-applies the tracker MCP server to `.opencode/opencode.json` when it copies that file, and updates the manifest. When managed files or the manifest changed, it auto-commits `chore: sync workbench from <repository>@<shortSha>` with the managed paths and manifest. It never pushes, deletes, creates or writes `.mcp.json`, or modifies `.workbench/settings.yml`, `.workbench/config.yaml`, `docs/` or `thoughts/`.
+**After you confirm**, it applies the plan: it copies or adopts unchanged files, re-applies the tracker MCP server to `.opencode/opencode.json` whenever that file is managed and not skipped, and updates the manifest. When managed files or the manifest changed, it auto-commits `chore: sync workbench from <repository>@<shortSha>` with the managed paths and manifest. It never pushes, deletes, creates or writes `.mcp.json`, or modifies `.workbench/settings.yml`, `.workbench/config.yaml`, `docs/` or `thoughts/`.
 
 At the end of a normal sync with skipped files, it lists each skipped file and prints a summary mentioning `--force`. Skipped files are warnings; they do not make the command fail.
 
