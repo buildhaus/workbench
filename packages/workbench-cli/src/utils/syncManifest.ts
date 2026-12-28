@@ -11,7 +11,8 @@ export interface SyncManifest {
 }
 
 export function hashBytes(data: Buffer): string {
-  return createHash("sha256").update(data).digest("hex")
+  const normalized = Buffer.from(data.toString("latin1").replace(/\r\n/g, "\n"), "latin1")
+  return createHash("sha256").update(normalized).digest("hex")
 }
 
 export function hashFile(path: string): string {
@@ -59,6 +60,18 @@ function manifestError(reason: unknown): Error {
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+export function manifestEntriesEqual(
+  a: Record<string, string>,
+  b: Record<string, string>
+): boolean {
+  const aKeys = Object.keys(a)
+  const bKeys = Object.keys(b)
+  if (aKeys.length !== bKeys.length) return false
+  return aKeys.every(
+    (key) => Object.prototype.hasOwnProperty.call(b, key) && a[key] === b[key]
+  )
 }
 
 export function serializeSyncManifest(entries: Record<string, string>): string {

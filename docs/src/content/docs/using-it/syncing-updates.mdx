@@ -191,7 +191,7 @@ Each file is compared and copied, skipped or adopted on its own; locally changed
 
 ### How files and directories are overwritten
 
-- **Each file is compared with its recorded hash.** The manifest at `.workbench/sync-manifest.json` stores a SHA-256 hash of the raw file bytes from the version the workbench last received. A source upgrade alone never counts as a local change; the comparison is always between the local file and the recorded hash, not the latest source version.
+- **Each file is compared with its recorded hash.** The manifest at `.workbench/sync-manifest.json` stores a SHA-256 hash of the file contents from the version the workbench last received, with CRLF line endings normalised to LF so the committed hashes match across platforms. A source upgrade alone never counts as a local change; the comparison is always between the local file and the recorded hash, not the latest source version.
 - **Normal sync follows these rules per file:**
   - No recorded hash and no local file: copy the source file and record its hash.
   - No recorded hash and the local file matches the source: adopt it silently and record its hash.

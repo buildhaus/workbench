@@ -12,6 +12,7 @@ import {
   collectManagedFiles,
   hashBytes,
   hashFile,
+  manifestEntriesEqual,
   readSyncManifest,
   serializeSyncManifest,
   writeInitialSyncManifest,
@@ -40,14 +41,14 @@ describe("hashBytes and hashFile", () => {
     )
   })
 
-  test("distinguishes CRLF from LF bytes", () => {
-    expect(hashBytes(Buffer.from("a\r\n"))).not.toBe(hashBytes(Buffer.from("a\n")))
+  test("normalises CRLF to LF bytes", () => {
+    expect(hashBytes(Buffer.from("a\r\nb\r\n"))).toBe(hashBytes(Buffer.from("a\nb\n")))
   })
 
-  test("hashFile hashes raw file bytes", () => {
+  test("hashFile normalises CRLF line endings", () => {
     withTempDir((dir) => {
       write(dir, "a.txt", "a\r\n")
-      expect(hashFile(join(dir, "a.txt"))).toBe(hashBytes(Buffer.from("a\r\n")))
+      expect(hashFile(join(dir, "a.txt"))).toBe(hashBytes(Buffer.from("a\n")))
     })
   })
 })
@@ -56,6 +57,16 @@ describe("manifest serialization", () => {
   test("sorts keys, uses two-space indent and ends with a newline", () => {
     const text = serializeSyncManifest({ "b.txt": "2", "a.txt": "1" })
     expect(text).toBe('{\n  "a.txt": "1",\n  "b.txt": "2"\n}\n')
+  })
+})
+
+describe("manifestEntriesEqual", () => {
+  test("compares entries regardless of key order", () => {
+    expect(manifestEntriesEqual({ "a.txt": "1", "b.txt": "2" }, { "b.txt": "2", "a.txt": "1" })).toBe(
+      true
+    )
+    expect(manifestEntriesEqual({ "a.txt": "1" }, { "a.txt": "2" })).toBe(false)
+    expect(manifestEntriesEqual({ "a.txt": "1" }, { "a.txt": "1", "b.txt": "2" })).toBe(false)
   })
 })
 

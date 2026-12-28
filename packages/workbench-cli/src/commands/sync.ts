@@ -1,5 +1,5 @@
 import { createInterface } from "readline"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "fs"
 import { join, dirname } from "path"
 import { tmpdir } from "os"
 import { defineCommand } from "crustjs"
@@ -15,10 +15,11 @@ import { commitPaths } from "../utils/git.ts"
 import {
   collectManagedFiles,
   hashFile,
+  manifestEntriesEqual,
   readSyncManifest,
-  serializeSyncManifest,
   SYNC_MANIFEST_PATH,
   writeSyncManifest,
+  type SyncManifest,
 } from "../utils/syncManifest.ts"
 import { OPENCODE_CONFIG_PATH, reapplyTrackerServerToOpencode } from "../utils/mcp.ts"
 import {
@@ -180,20 +181,21 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
   }
 
   // Step 3: Read the local sync manifest (force ignores a corrupt one)
-  let manifest: Record<string, string>
+  let existingManifest: SyncManifest
   if (force) {
     try {
-      manifest = readSyncManifest(cwd).entries
+      existingManifest = readSyncManifest(cwd)
     } catch {
-      manifest = {}
+      existingManifest = { exists: false, entries: {} }
     }
   } else {
     try {
-      manifest = readSyncManifest(cwd).entries
+      existingManifest = readSyncManifest(cwd)
     } catch (err) {
       return { success: false, error: `Error: ${errorMessage(err)}` }
     }
   }
+  const manifest = existingManifest.entries
 
   // Step 4: Fetch source into temp directory
   let tempDir: string
@@ -280,12 +282,10 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
       nextManifest[OPENCODE_CONFIG_PATH] = hashFile(join(cwd, OPENCODE_CONFIG_PATH))
     }
 
-    const manifestPath = join(cwd, SYNC_MANIFEST_PATH)
-    const nextManifestText = serializeSyncManifest(nextManifest)
-    const existingManifestText = existsSync(manifestPath)
-      ? readFileSync(manifestPath, "utf-8")
-      : null
-    if (nextManifestText !== existingManifestText) {
+    if (
+      !existingManifest.exists ||
+      !manifestEntriesEqual(existingManifest.entries, nextManifest)
+    ) {
       writeSyncManifest(cwd, nextManifest)
     }
 

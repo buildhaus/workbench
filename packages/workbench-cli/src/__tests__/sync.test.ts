@@ -65,6 +65,21 @@ function commitAll(dir: string, message: string): void {
   git(dir, ["commit", "-m", message])
 }
 
+function convertWorktreeToCrlf(dir: string): void {
+  git(dir, ["config", "core.autocrlf", "true"])
+  for (const file of [
+    ".workbench/config.yaml",
+    ".workbench/settings.yml",
+    ".workbench/sync-manifest.json",
+    ".opencode/opencode.json",
+    "README.md",
+    "AGENTS.md",
+  ]) {
+    rmSync(join(dir, file), { force: true })
+  }
+  git(dir, ["checkout", "--", "."])
+}
+
 function recordManifest(dir: string, paths: string[]): Record<string, string> {
   const entries: Record<string, string> = {}
   for (const path of paths) {
@@ -571,6 +586,41 @@ describe("executeSync", () => {
       expect(outcome.result.upToDate).toBe(true)
       expect(outcome.commitCount).toBe(0)
       expect(outcome.output).toContain("✅ Your workbench is already up to date.")
+    })
+  })
+
+  test("updates cleanly in a CRLF checkout when the source changed", async () => {
+    await withSyncWorld({ sourceOverrides: { "README.md": "readme v2\n" } }, async (world) => {
+      convertWorktreeToCrlf(world.workbench)
+      expect(readFileSync(join(world.workbench, "README.md"), "utf-8")).toContain("\r\n")
+      expect(readFileSync(join(world.workbench, ".workbench/sync-manifest.json"), "utf-8")).toContain(
+        "\r\n"
+      )
+
+      const outcome = await runSync(world)
+      expect(outcome.result.success).toBe(true)
+      expect(outcome.result.skipped).toEqual([])
+      expect(outcome.commitCount).toBe(1)
+      expect(readFileSync(join(world.workbench, "README.md"), "utf-8")).toBe("readme v2\n")
+      expect(git(world.workbench, ["status", "--porcelain"]).trim()).toBe("")
+    })
+  })
+
+  test("reports up to date in a CRLF checkout when nothing changed", async () => {
+    await withSyncWorld({}, async (world) => {
+      convertWorktreeToCrlf(world.workbench)
+      expect(readFileSync(join(world.workbench, "README.md"), "utf-8")).toContain("\r\n")
+      expect(readFileSync(join(world.workbench, ".workbench/sync-manifest.json"), "utf-8")).toContain(
+        "\r\n"
+      )
+
+      const outcome = await runSync(world)
+      expect(outcome.result.success).toBe(true)
+      expect(outcome.result.upToDate).toBe(true)
+      expect(outcome.result.skipped).toEqual([])
+      expect(outcome.commitCount).toBe(0)
+      expect(outcome.output).toContain("✅ Your workbench is already up to date.")
+      expect(git(world.workbench, ["status", "--porcelain"]).trim()).toBe("")
     })
   })
 
