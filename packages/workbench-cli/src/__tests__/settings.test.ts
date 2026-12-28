@@ -35,7 +35,8 @@ function toDocument(yaml: string): SettingsDocument {
 }
 
 async function readTemplate(): Promise<{ yaml: string; document: SettingsDocument }> {
-  const yaml = await Bun.file(TEMPLATE_SETTINGS).text()
+  // Git for Windows checks files out with CRLF by default; the committed file uses LF.
+  const yaml = (await Bun.file(TEMPLATE_SETTINGS).text()).replace(/\r\n/g, "\n")
   return { yaml, document: toDocument(yaml) }
 }
 

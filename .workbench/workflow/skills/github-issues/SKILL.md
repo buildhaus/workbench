@@ -19,9 +19,9 @@ All project management operations use the `gh` CLI exclusively. This skill maps 
 | Generic Operation | GitHub Implementation |
 |---|---|
 | Retrieve an issue | `gh issue view {number} --repo {owner}/{repo} --json number,title,body,labels,state,url` |
-| Retrieve an issue with relations | `gh api graphql -f query='query { repository(owner:\"{o}\", name:\"{r}\") { issue(number:{n}) { subIssues { nodes { number title } } parent { number title } } } }'` |
+| Retrieve an issue with relations | `gh api graphql -f query='query { repository(owner:"{o}", name:"{r}") { issue(number:{n}) { subIssues(first: 50) { nodes { number title } } parent { number title } } } }'`. |
 | Update an issue | `gh issue edit {number} --repo {owner}/{repo} [--title "..."] [--body "..."] [--add-label "..."] [--remove-label "..."]` |
-| Overwrite issue description | `gh issue edit {number} --repo {owner}/{repo} --body-file /tmp/body.md` (write body to temp file first) |
+| Overwrite issue description | `gh issue edit {number} --repo {owner}/{repo} --body-file <temp-file>` (write body to a temp file first) |
 | Update issue labels | Compute removals and additions, then: `gh issue edit {number} --repo {owner}/{repo} --remove-label "status:{old}" --add-label "status:{new}"` |
 | List documents for an issue | `gh api repos/{owner}/{repo}/issues/{number}/comments` — filter by `<!-- workbench:document:{Type} -->` marker in body |
 | Retrieve a document | `gh api repos/{owner}/{repo}/issues/comments/{comment_id}` — read `.body` field |
@@ -34,6 +34,10 @@ All project management operations use the `gh` CLI exclusively. This skill maps 
 | List sub-issues | `gh api repos/{owner}/{repo}/issues/{parent_number}/sub_issues` — parse `.nodes[].number` and `.nodes[].title` |
 
 **Important**: All `gh` commands that produce structured output should use `--json` with explicit field lists. Use `--jq` for field extraction since it is built into `gh` CLI (not an external dependency).
+
+## Windows
+
+On Windows PowerShell, read [references/windows.md](references/windows.md) before running `gh`. It has the PowerShell forms of the commands and snippets in this skill, which are written for a POSIX shell, and the encoding rules that stop text being corrupted.
 
 ## Status Management
 
@@ -243,7 +247,7 @@ Every `gh` CLI command requires `{owner}/{repo}`. Resolution is three-tier:
 2. **Current repo fallback**: `gh repo view --json nameWithOwner --jq '.nameWithOwner'` — returns the default repo set by `gh repo set-default`
 3. **Ask user**: If neither source provides `owner/repo`, surface: "No repo specified. Provide as `{owner}/{repo}` or run `gh repo set-default {owner}/{repo}`"
 
-Agents should resolve once at startup and pass the `{owner}/{repo}` tuple to all subsequent `gh` commands.
+Agents should resolve once at startup and pass the `{owner}/{repo}` tuple to all subsequent `gh` commands. If `gh` or `git` is not recognized in the shell, use `### Windows Tool Fallback (gh / git)` in `AGENTS.md` (the current-repo fallback also needs `git` on `PATH`).
 
 ## Label Management
 
@@ -438,7 +442,7 @@ The decomposed issue's workflow stops here — it has reached terminal `status:d
 |---|---|
 | Create sub-issue link | `gh api repos/{o}/{r}/issues/{parent_number}/sub_issues -f sub_issue_id={child_id}` |
 | List sub-issues | `gh api repos/{o}/{r}/issues/{parent_number}/sub_issues --jq '.[].number'` |
-| Get parent | `gh api repos/{o}/{r}/issues/{child_number}/parent` (returns parent issue data) |
+| Get parent | `gh api repos/{o}/{r}/issues/{child_number}/parent` (returns parent issue data; a missing parent is an expected HTTP 404). |
 
 ### Two-Step Sub-Issue Creation
 
@@ -473,6 +477,8 @@ If exit code is non-zero → **hard stop**:
 ```
 GitHub CLI is not authenticated. Run `gh auth login` first.
 ```
+
+If the shell reports `gh` is not recognized (`CommandNotFoundException`), that is a missing-`PATH` problem, not an auth failure — use `### Windows Tool Fallback (gh / git)` in `AGENTS.md` and re-run the check.
 
 ### GitHub Projects V2 Rejection (FR31)
 

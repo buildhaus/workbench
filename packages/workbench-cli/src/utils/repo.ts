@@ -1,11 +1,12 @@
 import type { Repo } from "../screens/repoSelect.ts"
 
 export function extractRepoName(url: string): string {
-  let cleaned = url.replace(/\/+$/, "")
+  let cleaned = url.replace(/[\\/]+$/, "")
   if (cleaned.endsWith(".git")) {
     cleaned = cleaned.slice(0, -4)
   }
-  const segments = cleaned.split("/")
+  // Local Windows paths use backslashes.
+  const segments = cleaned.split(/[\\/]/)
   return segments[segments.length - 1] || cleaned
 }
 

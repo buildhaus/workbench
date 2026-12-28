@@ -11,7 +11,7 @@ Load the OpenTUI TUI framework skill and help with any terminal user interface d
 If $ARGUMENTS contains `--update-skill`:
 
 1. Determine install location by checking which exists:
-   - Local: `.opencode/skill/opentui/`
+   - Local: `.workbench/workflow/skills/opentui/`
    - Global: `~/.config/opencode/skill/opentui/`
 
 2. Run the appropriate install command:
@@ -23,7 +23,9 @@ If $ARGUMENTS contains `--update-skill`:
    curl -fsSL https://raw.githubusercontent.com/msmps/opentui-skill/main/install.sh | bash -s -- --global
    ```
 
-3. Output success message and stop (do not continue to other steps).
+3. For a local installation, the installer writes to `.opencode/skill/opentui/`. Replace the contents of `.workbench/workflow/skills/opentui/` with it, then remove `.opencode/skill/opentui/` so that only one copy exists.
+
+4. Output success message and stop (do not continue to other steps).
 
 ### Step 2: Load opentui skill
 

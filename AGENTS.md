@@ -22,14 +22,22 @@ Harness mechanics — how to load a skill, run a command, read a directory, sear
 
 ### Pathway Detection
 
-Check for `.workbench/config.yaml` in the repository root:
+Check for `.workbench/config.yaml` in the repository root using the presence check for your shell.
+
+POSIX shell:
 
 ```bash
 test -f .workbench/config.yaml
 ```
 
-- **Present** (exit code 0): **Pathway 2** — configured project mode
-- **Absent** (exit code 1): **Pathway 1** — workbench development mode
+Windows PowerShell:
+
+```powershell
+Test-Path .workbench/config.yaml
+```
+
+- **Present** → **Pathway 2** — configured project mode (POSIX exit code 0; PowerShell `$True`)
+- **Absent** → **Pathway 1** — workbench development mode (POSIX exit code 1; PowerShell `$False`)
 
 This is a presence-only check. Do not parse or read `config.yaml`.
 
@@ -74,6 +82,18 @@ PM tool: {pm_tool}
 ```
 
 And name the body file the agent must follow: `.workbench/workflow/agents/{name}.body.md`.
+
+### Windows Tool Fallback (gh / git)
+
+Use plain `gh` and `git`. Some Windows shells spawn without them on `PATH`. Only if the shell reports `The term 'gh' is not recognized...` or `The term 'git' is not recognized...`, start the command with this line and keep using the plain names:
+
+```powershell
+$env:PATH = "C:\Program Files\GitHub CLI;C:\Program Files\Git\cmd;$env:PATH"
+```
+
+Each shell call can start a new shell, so repeat the line in every call that needs it. `gh` commands that run git internally (for example `gh repo view`) need both folders. If a tool is installed somewhere else, use that folder instead.
+
+The root cause (consistent `PATH` in spawned shells) is outside this repository.
 
 ---
 

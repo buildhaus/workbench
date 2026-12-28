@@ -2,6 +2,7 @@ import { execSync, execFile } from "child_process"
 import { promisify } from "util"
 import { existsSync } from "fs"
 import { join } from "path"
+import { requireTool } from "./tools.ts"
 
 const execFileAsync = promisify(execFile)
 
@@ -17,6 +18,7 @@ export interface GhRepo {
 }
 
 export function checkAuth(): void {
+  requireTool("gh")
   try {
     execSync("gh auth status", { stdio: "pipe" })
   } catch {

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "fs"
+import { existsSync, readFileSync, rmSync, writeFileSync } from "fs"
 import type { CliRenderer } from "@opentui/core"
 import { defineCommand } from "crustjs"
 import { runCommand } from "../utils/spawn.ts"
@@ -22,6 +22,7 @@ import { detectMode } from "../theme"
 import { setupFlags, toSetupOptions, type SetupOptions } from "./flags.ts"
 import type { CommandIO } from "./io.ts"
 import { runWorkbenchTui } from "../tui/session.ts"
+import { requireTool } from "../utils/tools.ts"
 
 export interface InitialiseState {
   name: string
@@ -89,7 +90,7 @@ export async function executeCleanup(
   onLine("--- Cleaning up CLI-specific files ---", true, false)
   for (const target of targets) {
     try {
-      await runCommand("rm", ["-rf", target], () => {})
+      rmSync(target, { recursive: true, force: true })
     } catch {}
   }
 
@@ -111,7 +112,7 @@ export async function executeReinit(
 
   try {
     onLine("--- Reinitialising git repository ---", true, false)
-    await runCommand("rm", ["-rf", ".git"], () => {})
+    rmSync(".git", { recursive: true, force: true })
     await runCommand("git", ["init", "-b", "main"], (line, _, isCR) => onLine(line, false, isCR))
     await runCommand("git", ["add", "."], (line, _, isCR) => onLine(line, false, isCR))
     await runCommand("git", ["commit", "-m", "Source Import"], (line, _, isCR) => onLine(line, false, isCR))
@@ -225,6 +226,13 @@ export async function runNonInteractiveInit(options: InitOptions, io: CommandIO)
     return 1
   }
 
+  const hasRepos =
+    options.codeRepositories.length > 0 || options.resourceRepositories.length > 0
+  // gh creates the remote, and looks up the account when repositories are given without --org.
+  if (options.remote || (hasRepos && !options.org)) {
+    requireTool("gh")
+  }
+
   const progress = createInitProgress(io)
   const result = await executeInitialise(state, progress)
   if (!result.success) {
@@ -241,8 +249,6 @@ export async function runNonInteractiveInit(options: InitOptions, io: CommandIO)
     }
   }
 
-  const hasRepos =
-    options.codeRepositories.length > 0 || options.resourceRepositories.length > 0
   if (!hasRepos) {
     if (options.remote) {
       io.stdout(`\nWorkbench initialised and remote configured in ./${state.name}/`)
@@ -308,6 +314,7 @@ export function createInitCommand() {
           ...setupFlags,
         })
         .action(async (ctx) => {
+          requireTool("git")
           const setup = toSetupOptions(ctx.flags)
           const options: InitOptions = {
             ...setup,
@@ -359,10 +366,25 @@ export function runInitialiseFlow(
               return
             }
             setTimeout(() => {
+              const ghMissing = (): boolean => {
+                try {
+                  requireTool("gh")
+                  return false
+                } catch (error) {
+                  onDone({
+                    success: false,
+                    error: `Workbench initialised in ./${name}/, but this step needs gh.\n${(error as Error).message}\nThen run \`workbench setup\` in ./${name}/.`,
+                    deferred: false,
+                  })
+                  return true
+                }
+              }
               showRemotePrompt(renderer, (shouldCreateRemote) => {
+                if (shouldCreateRemote && ghMissing()) return
                 const showSetupPrompt = () => {
                   showInitSetupPrompt(renderer, (shouldSetup) => {
                     if (shouldSetup) {
+                      if (ghMissing()) return
                       void runTuiSetupAfterInit(
                         renderer,
                         (initialized) => {

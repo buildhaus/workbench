@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -322,14 +321,13 @@ describe("TUI Ctrl+C", () => {
     "second Ctrl+C restores the terminal and exits 0 while a clone is running",
     async () => {
       await inTempDir(async (cwd) => {
-        const fakeBin = mkdtempSync(join(tmpdir(), "workbench-fake-git-"))
-        const gitScript = join(fakeBin, "git")
-        writeFileSync(gitScript, "#!/bin/sh\nsleep 30\n")
-        chmodSync(gitScript, 0o755)
+        // A server that never answers keeps the clone running on every platform.
+        const server = Bun.serve({ port: 0, idleTimeout: 0, fetch: () => new Promise<Response>(() => {}) })
+        const source = `http://127.0.0.1:${server.port}/probe`
         let output = ""
-        const proc = Bun.spawn([process.execPath, INDEX_TS, "init"], {
+        const proc = Bun.spawn([process.execPath, INDEX_TS, "init", "--source", source], {
           cwd,
-          env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH ?? ""}` },
+          env: { ...process.env, no_proxy: "127.0.0.1", NO_PROXY: "127.0.0.1" },
           terminal: {
             columns: 80,
             rows: 24,
@@ -352,11 +350,32 @@ describe("TUI Ctrl+C", () => {
             Bun.sleep(2_000).then(() => "timeout" as const),
           ])
           expect(exitCode).toBe(0)
-          expect(readdirSync(cwd)).toEqual([])
+          // git removes its partial clone once the connection drops.
+          await server.stop(true)
+          await waitFor(() => readdirSync(cwd).length === 0, 10_000)
         } finally {
           proc.kill()
-          rmSync(fakeBin, { recursive: true, force: true })
+          await server.stop(true)
         }
+      })
+    },
+    SPAWN_TIMEOUT_MS
+  )
+})
+
+describe("sync", () => {
+  test(
+    "reports a missing git instead of a repository problem",
+    async () => {
+      await inTempDir(async (cwd) => {
+        mkdirSync(join(cwd, ".workbench"))
+        writeFileSync(join(cwd, ".workbench/config.yaml"), "source:\n  repository: x/y\n  branch: main\n")
+
+        // Windows names the variable Path, so clear both spellings.
+        const result = await runCli(cwd, ["sync"], { PATH: "", Path: "" })
+
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toContain("git is not installed or not on PATH")
       })
     },
     SPAWN_TIMEOUT_MS
