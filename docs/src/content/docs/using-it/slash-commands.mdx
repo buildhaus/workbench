@@ -64,7 +64,7 @@ Task IDs are unique across the workspace, so no repository is needed. Both custo
 
 ### /implement
 
-Resumes from the issue's current status label and runs the remaining enabled workflow steps automatically, applying step conditions, review gates and manual gates when configured. Before its first forward dispatch it checks the current branch itself: if the session is not on the issue branch and the prepare step is enabled and reached, it runs `prepare` and moves the session to the worktree.
+Resumes from the issue's current status label and runs the remaining enabled workflow steps automatically, applying step conditions, review gates and manual gates when configured. At the start of every run it checks the current branch itself, before any agent or review gate runs: if the session is not on the issue branch and the step about to run comes after `prepare` in the flow, it runs `prepare` first and moves the session to the worktree. If the step about to run comes at or before `prepare`, `prepare` runs in its usual flow position.
 
 ```text
 /implement <issue-id> [stop-step]

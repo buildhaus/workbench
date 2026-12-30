@@ -192,16 +192,18 @@ If the remote is unavailable, use the existing local or remote-tracking default 
 
 ## Prepare Branch Check
 
-`/implement` checks the current branch itself, without starting an agent, before the first forward dispatch point of a run, including when resuming at a later status (for example on another computer):
+`/implement` checks the current branch itself, without starting an agent, once at the start of every run, whatever the issue's status, before any agent or review gate runs, including when resuming at a later status or from `needs-revision` (for example on another computer):
 
 1. Run `git branch --show-current` in the current session directory.
-2. If the current branch matches `feature/{issue-id}-*`, the session is already on this issue's branch. Bypass `prepare` and record the branch-check bypass in the run report (not as `skipped`).
-3. Otherwise, run `prepare` when the step is enabled, the issue has reached the `prepare` point (a completion status at or after the step before `prepare`, or the next forward step is `prepare`), the step's condition is not clearly false, and `stop_step` does not end the run before `prepare`. On a fresh issue (`none`) the earlier status-bearing steps run first and `prepare` runs when dispatch reaches its position. When resuming at a status after `prepare`, run `prepare` before dispatching the resumed step.
-4. `preparer` returns the worktree path and branches. Move the session to the worktree path using the harness session-move mechanics in the `/implement` command definition (OpenCode `session.move`, Claude Code `EnterWorktree`).
-5. Confirm the folder and branch(es) to the user before continuing.
-6. If the session move fails, stop per Stop Conditions and report the worktree path, branches and failure.
-7. Do not detect or warn about unpushed work on another computer.
-8. When `stop_step` resolves to `prepare`, stop after `prepare` completes and the session has moved. When `stop_step` is earlier than `prepare`, the check does not run.
+2. If the current branch matches `feature/{issue-id}-*`, the session is already on this issue's branch. Bypass the branch check and record the bypass in the run report (not as `skipped`).
+3. Otherwise, determine the step about to run from status dispatch, including a review gate or resuming from `needs-revision`. If that step comes after `prepare` in the resolved flow, and `prepare` is enabled with a condition that is not clearly false and `stop_step` does not end the run before `prepare`, run `prepare` first before dispatching that step or review gate, then move the session below.
+4. If the step about to run is at or before `prepare` in the flow (for example `research` on a new issue), do not run `prepare` early; let it run in its usual flow position, because it needs the plan to know which projects change.
+5. `preparer` returns the worktree path and branches. Move the session to the worktree path using the harness session-move mechanics in the `/implement` command definition (OpenCode `session.move`, Claude Code `EnterWorktree`).
+6. Confirm the folder and branch(es) to the user before continuing.
+7. If the session move fails, stop per Stop Conditions and report the worktree path, branches and failure.
+8. Do not detect or warn about unpushed work on another computer.
+9. When `stop_step` resolves to `prepare`, stop after `prepare` completes and the session has moved. When `stop_step` is earlier than `prepare`, the check does not run.
+10. This check applies only to `/implement`. Stage commands run directly, such as `/execute` or `/review`, do not perform it; the user is responsible for running `/prepare` first.
 
 ## Stop-Step
 
@@ -231,7 +233,7 @@ Stop-step validation, progression and the `review` alias are unchanged and ignor
 
 Before points 1-9, apply the **condition gate** (forward dispatch only): when a step reached by forward dispatch is enabled and its non-empty condition is clearly false per "Step Conditions", announce the skip, record outcome `skipped`, do not run points 1-9 (no step-start announcement, no agent spawn, no status, no gates), and continue to the next candidate.
 
-Before point 1 of the first forward dispatch in an `/implement` run (including resumes), when the flow reaches `prepare`, perform the **Prepare Branch Check** (see "Prepare Branch Check"): it checks the current branch itself without spawning an agent, runs `prepare` when needed, and moves the session to the returned worktree path.
+At the start of every `/implement` run (including resumes), before point 1 of the first step or review gate to run, perform the **Prepare Branch Check** (see "Prepare Branch Check"): it checks the current branch itself without spawning an agent, runs `prepare` first when the step about to run comes after `prepare` in the flow and the session is not already on the issue's branch, and moves the session to the returned worktree path. When the step about to run comes at or before `prepare`, `prepare` runs in its usual flow position instead.
 
 For each step that passes the condition gate, the orchestrator must:
 

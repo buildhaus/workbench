@@ -129,7 +129,7 @@ Only `/implement` sets status labels; stage commands do not. Disabled steps are 
 
 ### Preparing the worktree
 
-Before its first forward dispatch, `/implement` checks the current branch without starting an agent. If the session is already on a `feature/{issue-id}-*` branch it bypasses `prepare` and records the bypass in the report. Otherwise, when `prepare` is enabled and reached, it runs `prepare`, moves the session to the returned worktree path, and confirms the folder and branch before continuing. The same check applies when resuming an issue at a later step, including on another computer. If the session move fails, `/implement` stops. Unpushed work on another computer is not detected or warned about.
+At the start of every run, whatever the issue's status, `/implement` checks the current branch without starting an agent, before any agent or review gate runs. If the session is already on a `feature/{issue-id}-*` branch it bypasses the check and records the bypass in the report. Otherwise, when the step about to run comes after `prepare` in the flow, it runs `prepare` first, moves the session to the returned worktree path, and confirms the folder and branch before continuing; this includes review gates and resuming from `needs-revision`. When the step about to run comes at or before `prepare` (such as `research` on a new issue), `prepare` runs in its usual flow position. The check applies when resuming an issue at a later step, including on another computer. If the session move fails, `/implement` stops. Unpushed work on another computer is not detected or warned about.
 
 ### Step conditions
 
