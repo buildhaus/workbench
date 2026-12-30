@@ -1,4 +1,4 @@
-import { describe, expect, test, vi, beforeEach, afterAll } from "bun:test"
+import { describe, expect, test, mock, vi, beforeEach, afterAll } from "bun:test"
 import { createTestRenderer, type TestRendererSetup } from "@opentui/core/testing"
 import { InputRenderable, parseColor, type TextRenderable } from "@opentui/core"
 import type { GhRepo } from "../../utils/gh.ts"
@@ -8,13 +8,12 @@ const mockState: { repos: GhRepo[] } = {
   repos: [],
 }
 
-vi.mock("../../utils/gh.ts", async () => {
-  const actual = await vi.importActual("../../utils/gh.ts")
-  return {
-    ...actual,
-    getRepos: async () => mockState.repos,
-  }
-})
+const actualGh = { ...(await import("../../utils/gh.ts")) }
+
+mock.module("../../utils/gh.ts", () => ({
+  ...actualGh,
+  getRepos: async () => mockState.repos,
+}))
 
 const { showRepoSelect } = await import("../repoSelect.ts")
 type Repo = import("../repoSelect.ts").Repo
