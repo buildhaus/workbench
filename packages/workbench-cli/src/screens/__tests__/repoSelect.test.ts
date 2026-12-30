@@ -8,9 +8,13 @@ const mockState: { repos: GhRepo[] } = {
   repos: [],
 }
 
-vi.mock("../../utils/gh.ts", () => ({
-  getRepos: async () => mockState.repos,
-}))
+vi.mock("../../utils/gh.ts", async () => {
+  const actual = await vi.importActual("../../utils/gh.ts")
+  return {
+    ...actual,
+    getRepos: async () => mockState.repos,
+  }
+})
 
 const { showRepoSelect } = await import("../repoSelect.ts")
 type Repo = import("../repoSelect.ts").Repo
@@ -181,21 +185,30 @@ describe("repo select screen", () => {
     })
 
     test("highlight stays on a still-visible repo, otherwise moves to the first match", async () => {
+      mockState.repos = [
+        ...FIXTURE_REPOS,
+        {
+          name: "data-sync",
+          url: "https://github.com/acme/data-sync",
+          defaultBranch: "main",
+        },
+      ]
       const { test, getConfirmed } = await renderScreen()
       try {
-        // Highlight api-service (index 1 of 3)
+        // Highlight web-app (index 2 of 4)
+        test.mockInput.pressArrow("down")
         test.mockInput.pressArrow("down")
         await test.renderOnce()
 
-        // "e" matches all repos, so api-service stays visible but is not first
-        test.mockInput.typeText("e")
+        // "a" matches api-service, web-app and data-sync; web-app moves from row 2 to row 1
+        await test.mockInput.typeText("a")
         await test.renderOnce()
         test.mockInput.pressKey(" ")
         await test.renderOnce()
 
         test.mockInput.pressEnter()
         await test.renderOnce()
-        expect(getConfirmed()?.map((r) => r.name)).toEqual(["api-service"])
+        expect(getConfirmed()?.map((r) => r.name)).toEqual(["web-app"])
       } finally {
         await test.dispose()
       }
@@ -328,6 +341,25 @@ describe("repo select screen", () => {
         test.mockInput.pressEnter()
         await test.renderOnce()
         expect(getConfirmed()).toBeNull()
+        expectHintColour(test, theme.tokens.error.fg)
+      } finally {
+        await test.dispose()
+      }
+    })
+
+    test("required screen explains when the account has no repositories", async () => {
+      mockState.repos = []
+      const { test, getConfirmed } = await renderScreen({ requireSelection: true })
+      try {
+        const frame = test.captureCharFrame()
+        expect(frame).toContain("no repositories")
+        expect(frame).toContain("Ctrl+C")
+        expect(frame).toContain("another account")
+
+        test.mockInput.pressEnter()
+        await test.renderOnce()
+        expect(getConfirmed()).toBeNull()
+        expect(test.renderer.root.getRenderable("repo-select-screen")?.visible).toBe(true)
         expectHintColour(test, theme.tokens.error.fg)
       } finally {
         await test.dispose()

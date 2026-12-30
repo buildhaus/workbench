@@ -15,6 +15,8 @@ import { theme } from "../theme"
 const SCREEN_ID = "repo-select-screen"
 const KEY_HINT_TEXT = "Type to filter | Up/Down to navigate | Space to toggle | Enter to confirm"
 const EMPTY_STATE_TEXT = "No repositories match"
+const NO_REPOS_REQUIRED_TEXT =
+  "This account has no repositories. Press Ctrl+C and run setup again with another account."
 const REQUIRED_SELECTION_HINT = "Select at least one repository (required)"
 const OPTIONAL_SELECTION_HINT = "Selection is optional"
 
@@ -121,11 +123,10 @@ export async function showRepoSelect(
 
   const emptyState = new TextRenderable(renderer, {
     id: "repo-empty",
-    content: EMPTY_STATE_TEXT,
+    content: repos.length === 0 && requireSelection ? NO_REPOS_REQUIRED_TEXT : EMPTY_STATE_TEXT,
     fg: theme.tokens.subtitle.fg,
   })
   emptyState.visible = filteredIndices.length === 0
-  container.add(emptyState)
 
   const selectList = new SelectRenderable(renderer, {
     id: "repo-select-list",
@@ -147,14 +148,7 @@ export async function showRepoSelect(
     selectList.options = buildOptions()
     emptyState.visible = filteredIndices.length === 0
 
-    if (filteredIndices.length === 0) {
-      selectList.selectedIndex = 0
-    } else if (previousRepoIdx !== undefined) {
-      const preservedIdx = filteredIndices.indexOf(previousRepoIdx)
-      selectList.selectedIndex = preservedIdx >= 0 ? preservedIdx : 0
-    } else {
-      selectList.selectedIndex = 0
-    }
+    selectList.selectedIndex = Math.max(0, filteredIndices.indexOf(previousRepoIdx))
   }
 
   filterInput.on(InputRenderableEvents.INPUT, applyFilter)
@@ -211,6 +205,7 @@ export async function showRepoSelect(
   renderer.keyInput.on("keypress", keypressHandler)
 
   container.add(filterInput)
+  container.add(emptyState)
   container.add(selectList)
 
   filterInput.focus()
