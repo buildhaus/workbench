@@ -1,6 +1,6 @@
 import { CrustError, defineCommand, type CrustCommandContext } from "crustjs"
 import { INTERACTIVE_TTY_ERROR, promptSecret, promptSelection, type ServiceChoice } from "../auth/prompt.ts"
-import { findService, listServices, type ServiceDefinition } from "../auth/registry.ts"
+import { listServices, type ServiceDefinition } from "../auth/registry.ts"
 import {
   credentialsPath,
   readCredentials,
@@ -69,7 +69,7 @@ export function createAuthCommands(overrides: Partial<AuthDeps> = {}) {
     {
       description: "Store credentials for external services",
       sections: [
-        { title: "SERVICES", body: servicesHelp(), literal: true },
+        { title: "SERVICES", body: servicesHelp((overrides.listServices ?? listServices)()), literal: true },
         {
           title: "NOTES",
           body: [
@@ -168,8 +168,8 @@ function createAuthServiceCommand(
   )
 }
 
-function servicesHelp(): string {
-  return listServices()
+function servicesHelp(services: readonly ServiceDefinition[]): string {
+  return services
     .map(
       (service) =>
         `  ${service.name} (${service.displayName})  ${service.authKind}; ${service.envVar} overrides stored credentials`
@@ -178,12 +178,13 @@ function servicesHelp(): string {
 }
 
 async function runLogin(serviceName: string | undefined, deps: AuthDeps): Promise<number> {
-  const namedService = serviceName === undefined ? undefined : resolveNamedService(serviceName)
+  const namedService =
+    serviceName === undefined ? undefined : resolveNamedService(serviceName, deps.listServices())
   if (!deps.isStdinTTY()) {
     throw new Error(INTERACTIVE_TTY_ERROR)
   }
 
-  const service = namedService ?? (await deps.selectService(LOGIN_SELECTION_MESSAGE, listServices()))
+  const service = namedService ?? (await deps.selectService(LOGIN_SELECTION_MESSAGE, deps.listServices()))
   if (!service) {
     deps.error(LOGIN_CANCELLED_MESSAGE)
     return EXIT_CODES.error
@@ -210,12 +211,12 @@ async function runLogin(serviceName: string | undefined, deps: AuthDeps): Promis
 
 async function runLogout(serviceName: string | undefined, deps: AuthDeps): Promise<number> {
   if (serviceName !== undefined) {
-    const service = resolveNamedService(serviceName)
+    const service = resolveNamedService(serviceName, deps.listServices())
     return logoutService(service.name, service.displayName, deps)
   }
 
   const credentials = readCredentials(deps.credentialsPath, deps.platform)
-  const storedServices = storedServiceChoices(credentials.services)
+  const storedServices = storedServiceChoices(credentials.services, deps.listServices())
   if (storedServices.length === 0) {
     deps.log(NO_STORED_CREDENTIALS_MESSAGE)
     return EXIT_CODES.ok
@@ -293,20 +294,31 @@ function logoutService(serviceName: string, displayName: string, deps: AuthDeps)
   return EXIT_CODES.ok
 }
 
-function storedServiceChoices(services: Record<string, unknown>): ServiceChoice[] {
+function storedServiceChoices(
+  services: Record<string, unknown>,
+  serviceDefinitions: readonly ServiceDefinition[]
+): ServiceChoice[] {
   return Object.keys(services).map((name) => ({
     name,
-    displayName: findService(name)?.displayName ?? name,
+    displayName: findServiceInList(name, serviceDefinitions)?.displayName ?? name,
   }))
 }
 
-function resolveNamedService(name: string): ServiceDefinition {
-  const service = findService(name)
+function resolveNamedService(name: string, serviceDefinitions: readonly ServiceDefinition[]): ServiceDefinition {
+  const service = findServiceInList(name, serviceDefinitions)
   if (!service) {
-    const available = listServices()
+    const available = serviceDefinitions
       .map((candidate) => `${candidate.displayName} (${candidate.name})`)
       .join(", ")
     throw new CrustError("VALIDATION", `Unknown service "${name}". Available services: ${available}`)
   }
   return service
+}
+
+function findServiceInList(
+  name: string,
+  serviceDefinitions: readonly ServiceDefinition[]
+): ServiceDefinition | undefined {
+  const normalized = name.trim().toLowerCase()
+  return serviceDefinitions.find((service) => service.name === normalized)
 }
