@@ -270,7 +270,11 @@ ClickUp's GitHub integration links commits that mention the task ID in this form
 
 ### Task ID in Branch Names
 
-No ClickUp-specific branch parsing is performed; generic command wrappers and branch-name handling stay unchanged. The casing differences introduced by command wrappers are absorbed by [Task ID Resolution](#task-id-resolution).
+No ClickUp-specific branch parsing is performed; generic command wrappers and branch-name handling stay unchanged. The casing differences introduced by command wrappers are absorbed by [Task ID Resolution](#task-id-resolution). Workflow branches use the Branch Naming rule in `.workbench/workflow/skills/implement/SKILL.md` with the canonical task ID.
+
+### Pull Request References
+
+ClickUp tasks are referenced in pull requests as `Issue: {task_id}` (plus the task URL when available). Never use GitHub closing keywords such as `Closes` for ClickUp tasks; commit trailers stay `Delivers #{task_id}`.
 
 ## Startup and Errors
 

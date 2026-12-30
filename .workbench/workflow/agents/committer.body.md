@@ -48,25 +48,36 @@ Determine the associated issue ID in this order:
 3. Ask the user: "Is there an issue associated with these changes?"
 4. Omit the trailer if no issue is associated.
 
+## Project Repositories (Pathway 2)
+
+In configured project mode (Pathway 2), project code lives in submodule repositories under `projects/<name>/` and `resources/<name>/` (from `codes` and `resources` in `.workbench/config.yaml`). Changed projects are committed inside each project's own repository, because `submit` depends on those commits:
+
+1. Identify changed project repositories: paths under `projects/<name>/` or `resources/<name>/` from `git status -s` in the Workbench repository, plus `git -C <project path> status -s` for every loaded project repository that has uncommitted changes.
+2. For each changed project repository, produce a separate commit plan (files and message) using its own `git -C <project path>` operations. Commit inside that repository with `git -C <project path> add <files>` and `git -C <project path> commit`.
+3. Include the `Delivers {issue_id}` trailer on the first commit in each repository (the first commit per repository).
+4. Workbench changes (if any) are committed in the Workbench repository. Exclude gitlink pointer changes for project submodules (paths under `projects/<name>/` or `resources/<name>/` shown as `Subproject commit` / mode `160000`); do not stage or commit submodule pointer updates. If the only Workbench changes are gitlink pointer changes, skip the Workbench commit.
+5. Never use `git add -A` or `git add .`, and never rewrite history.
+
+In Pathway 1 there are no project repositories; commit only in the Workbench repository as below.
+
 ## Process
 
 1. Think about what changed:
-   - Run `git status -s`.
+   - Run `git status -s` in the current repository; in Pathway 2 also inspect each changed project repository with `git -C <path> status -s`.
    - Review diffs for changed files as needed.
-   - Consider whether changes should be one commit or multiple logical commits.
+   - Consider whether changes should be one commit or multiple logical commits per repository.
 2. Plan commits:
-   - Identify which files belong together.
+   - Identify which files belong together, per repository.
    - Auto-detect commit type.
    - Draft messages following the format.
-   - Include the issue trailer on the first commit only.
+   - Include the issue trailer on the first commit per repository only.
 3. Present your plan to the user:
-   - List files for each commit.
-   - Show full commit message(s).
-   - Ask: "I plan to create [N] commit(s) with these changes. Shall I proceed?"
+   - List repositories, files for each commit, and show full commit message(s).
+   - Ask: "I plan to create [N] commit(s) across [M] repositories with these changes. Shall I proceed?" (in Pathway 1 with one repository, the simpler "I plan to create [N] commit(s) with these changes. Shall I proceed?" is fine).
 4. Execute only after confirmation:
-   - Use `git add` with specific files, never `git add -A` or `git add .`.
+   - Use `git add` with specific files (and `git -C <project path>` for project repositories), never `git add -A` or `git add .`.
    - Create multi-line commits.
-   - Show result with `git log --oneline -n [N]`.
+   - Show result with `git log --oneline -n [N]` per repository.
 
 ## Handling Feedback
 

@@ -128,7 +128,7 @@
       }
     },
     "workflow": {
-      "description": "Ordered workflow steps run by /implement. The shipped .workbench/settings.yml includes the default workflow; when the section is absent, the built-in default flow in .workbench/workflow/skills/implement/SKILL.md applies. Every enabled step except the last must declare `status` (or `review.status`).",
+      "description": "Ordered workflow steps run by /implement. The shipped .workbench/settings.yml includes the default workflow; when the section is absent, the built-in default flow in .workbench/workflow/skills/implement/SKILL.md applies. Every enabled step except the last enabled step must declare `status` (a string or null) or `review.status`; the last enabled step may omit `status`.",
       "type": "object",
       "properties": {
         "max_review_rounds": {
@@ -187,8 +187,11 @@
                 "minLength": 1
               },
               "status": {
-                "description": "Status set on success. Must not be needs-revision or decomposed.",
-                "type": "string",
+                "description": "Status set on success. Must not be needs-revision or decomposed. Use null for a statusless step, which records no issue status.",
+                "type": [
+                  "string",
+                  "null"
+                ],
                 "pattern": "^[a-z][a-z0-9-]*$"
               },
               "review": {
@@ -202,7 +205,7 @@
                     "default": "reviewer"
                   },
                   "status": {
-                    "description": "Status set when the review passes.",
+                    "description": "Status set when the review passes. A string; the review gate requires a status-bearing step.",
                     "type": "string",
                     "pattern": "^[a-z][a-z0-9-]*$"
                   },

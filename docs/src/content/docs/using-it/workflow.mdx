@@ -19,23 +19,27 @@ For a walked example, see [Your first issue](/start-here/first-issue/).
 
 ## The default workflow
 
-A new workbench created by `workbench init` starts with a five-step workflow and a review gate on the `execute` step.
+A new workbench created by `workbench init` starts with a seven-step workflow, with a review gate on the `execute` step and manual review on `submit`.
 
 | Step | Agent | Status | Produces |
 |---|---|---|---|
 | `ticket` | `ticketer` | `open` | `Ticket:` document |
 | `research` | `researcher` | `researched` | `Research:` document |
 | `plan` | `planner` | `planned` | `Plan:` document |
+| `prepare` | `preparer` | none | Worktree under `.claude/worktrees/` and branch(es) |
 | `execute` | `executer`, then `reviewer` | `implemented`, then `reviewed` | `Execution Notes:` and `Review:` documents; code changes |
 | `commit` | `committer` | none | Git commits with the `Delivers` trailer |
+| `submit` | `submitter` | none | Pushed branch(es) and ready-for-review pull request(s) |
 
 Here is what happens in each one:
 
 - **`ticket`** — turns the issue into a structured ticket through questions about the problem, expected behaviour, acceptance criteria and scope.
 - **`research`** — investigates the codebase and context for the ticket, recording findings, relevant files and what still needs investigating.
 - **`plan`** — settles design decisions and writes a phased implementation plan, confirming the approach with you.
+- **`prepare`** — creates or reuses a worktree under `.claude/worktrees/` and a `feature/{issue-id}-{slug}` branch (max three words from the issue title). It reuses an existing worktree, local branch or remote branch before creating a new branch from the latest default branch. In project mode it loads only the changed project submodules and creates the same branch in each from that project's own default branch. `/implement` moves your session to the worktree and confirms the folder and branch before continuing.
 - **`execute`** — implements the plan and records progress and deviations in execution notes, setting `implemented`. A review gate then runs the `reviewer` agent against the `code` rubric; when the review passes, the status becomes `reviewed` and a `Review:` document is logged.
-- **`commit`** — groups the changes into atomic conventional commits after you confirm, with the `Delivers` trailer on the first commit. This step sets no status and produces no project management document.
+- **`commit`** — groups the changes into atomic conventional commits after you confirm, with the `Delivers` trailer on the first commit. In project mode it commits inside each changed project repository and commits Workbench changes (if any) without submodule pointer updates. This step sets no status and produces no project management document of its own; if `manual_review` is enabled on it, each manual round logs a `Review:` document.
+- **`submit`** — pushes the branch(es) and opens ready-for-review pull requests, reusing an existing pull request when one exists. It follows the repository's pull request template, summarises the changes, and uses `Closes` for a single pull request or a plain reference when there are several. With the default `manual_review: true` it shows the title and message for approval before pushing.
 
 [Agents](/using-it/agents/) covers each agent in detail.
 
@@ -57,7 +61,7 @@ The review gate is part of `execute`, not a separate step in the default flow. `
 
 ### Project management documents
 
-The project management tool is the source of truth for the workflow. Each step except `commit` records a document on the issue: `Ticket:`, `Research:`, `Plan:`, `Execution Notes:`, and a `Review:` document from the review gate when `log_review_documents` is true (the default).
+The project management tool is the source of truth for the workflow. Status-bearing steps record a document on the issue: `Ticket:`, `Research:`, `Plan:`, `Execution Notes:`, and a `Review:` document from the review gate when `log_review_documents` is true (the default). Statusless steps (`prepare`, `commit`, `submit`) produce no document of their own. When a manual gate runs on a statusless step, such as the default `submit` pre-push approval, it still logs a `Review:` document for each manual round when `log_review_documents` is true.
 
 - Documents are append-only and titled with the issue ID and a subject.
 - Follow-ups add `(part N)` and are complete on their own.
@@ -69,7 +73,7 @@ Every `/implement` run also creates an `Implementation Report: <ISSUE_ID> - YYYY
 
 ### Local convenience copies
 
-Each step also saves a copy under `thoughts/`: `tickets/`, `research/`, `plans/`, `executions/` and `reviews/`. These are convenience copies only: downstream commands read the documents on the issue, not these files. The `Implementation Report:` has no local copy.
+Each step that produces a document also saves a copy under `thoughts/`: `tickets/`, `research/`, `plans/`, `executions/` and `reviews/`. These are convenience copies only: downstream commands read the documents on the issue, not these files. The `Implementation Report:` has no local copy, and statusless steps have none of their own; manual gate rounds, including the default `submit` approval, write local copies under `thoughts/reviews/`.
 
 ### Code changes and commits
 
@@ -79,7 +83,11 @@ Each step also saves a copy under `thoughts/`: `tickets/`, `research/`, `plans/`
 - **Linear** — `Delivers <issue-id>`, for example `Delivers PAP-7018`
 - **ClickUp** — `Delivers #{task_id}`, for example `Delivers #WB-123`
 
-`Delivers` is deliberate: it avoids auto-closing keywords, so closing an issue stays a manual step after review. The commit step has no status and no project management document.
+`Delivers` is deliberate: it avoids auto-closing keywords in commits. Pull request merge becomes the closing point: `submit` uses `Closes #42` for a single pull request, a plain reference (`#42`) when there are several pull requests, and `Closes owner/repo#42` when the issue is in another repository. Non-GitHub project management tools use `Issue: {issue_id}` instead. The commit step has no status and no project management document of its own; with `manual_review` enabled, its manual rounds log `Review:` documents.
+
+### Pull requests
+
+`submit` pushes the branch and opens a ready-for-review pull request (never a draft). It follows the repository's pull request template when one exists, summarises the changes rather than listing commits, and returns an existing open pull request instead of creating a duplicate. In project mode, pull requests are opened for each changed project and not for Workbench.
 
 ## Statuses and resuming
 
@@ -95,7 +103,7 @@ none → open → researched → planned → implemented → reviewed
 
 - **Setting a status** — a step's `status` is set when the step succeeds. A step with a review gate may also have a `review.status`, set when its review passes.
 - **Two-stage `execute`** — it sets `implemented` after the executer, then `reviewed` after the code review passes.
-- **`commit`** — it has no status, so it does not change the label after the review passes.
+- **Statusless steps** — `prepare`, `commit` and `submit` declare `status: null`, so they never change the label. Any step can be statusless, but only the last enabled step may omit `status`.
 - **Special statuses** — statuses come from the configured workflow. `needs-revision` is a special status valid at any point, and `decomposed` is terminal.
 
 Status is stored as labels on the project management issue, and non-status labels are always preserved:
@@ -111,13 +119,17 @@ Status is stored as labels on the project management issue, and non-status label
 | Current status | What `/implement` does |
 |---|---|
 | none | Starts at the first enabled step |
-| A step's completion status | Continues at the next enabled step, skipping disabled steps and steps whose condition is clearly false |
+| A step's completion status | Continues at the next enabled step, skipping disabled steps and steps whose condition is clearly false, including statusless steps |
 | A two-stage step's `status` (for example `implemented`) | Runs that step's review gate |
 | `needs-revision` | Resumes at the step named in the latest `Review:` document |
 | `decomposed` | Stops and lists the sub-issues, directing you to run `/implement` on each individually |
 | No remaining enabled step | Finishes with a Complete report |
 
 Only `/implement` sets status labels; stage commands do not. Disabled steps are skipped, and a disabled step's status still acts as a valid resume point.
+
+### Preparing the worktree
+
+Before its first forward dispatch, `/implement` checks the current branch without starting an agent. If the session is already on a `feature/{issue-id}-*` branch it bypasses `prepare` and records the bypass in the report. Otherwise, when `prepare` is enabled and reached, it runs `prepare`, moves the session to the returned worktree path, and confirms the folder and branch before continuing. The same check applies when resuming an issue at a later step, including on another computer. If the session move fails, `/implement` stops. Unpushed work on another computer is not detected or warned about.
 
 ### Step conditions
 
@@ -133,7 +145,7 @@ See [Step conditions](/configuring-it/workflow-steps/#step-conditions) for how t
 
 The default `execute` review gate runs the `reviewer` agent against the `code` rubric and returns one of three verdicts:
 
-- **`pass`** — the completion status (`reviewed`) is set and the run continues to `commit`.
+- **`pass`** — the completion status (`reviewed`) is set and the run continues to the next enabled step.
 - **`revise`** — `/implement` sets `needs-revision`, sends the findings back to the producing agent and reviews again, up to `max_review_rounds` revisions per run (default 2).
 - **`escalate`**, or reaching the revision cap — `/implement` stops and asks you, leaving `needs-revision` in place and reporting a Partial run with a stop reason.
 
@@ -143,11 +155,12 @@ See [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/) for th
 
 ### Manual review gates
 
-A step can be configured with `manual_review: true` to pause `/implement` for your approval after the step's agent and, when the step has one, its review gate.
+A step can be configured with `manual_review: true` to pause `/implement` for your approval after the step's agent and, when the step has one, its review gate. For a step whose agent supports a propose/apply split (such as `submit`) it is a pre-action gate instead: the agent proposes, you approve or give feedback, then it applies.
 
 - There is no cap on manual rounds, and the step's completion status is held back until you approve.
 - There is no waiting status label while a run waits at a manual gate.
 - Only `/implement` enforces manual review; stage commands ignore it.
+- `submit` uses `manual_review: true` by default as a pre-push gate: the `submitter` proposes the pull request title and body, shows them for approval or feedback, and only pushes and opens or updates pull requests after you approve. With `manual_review: false`, `/implement` submits without pausing. Direct `/submit` always pauses before pushing.
 
 See [Manual review](/configuring-it/workflow-steps/#manual-review) for how to configure it.
 
@@ -210,8 +223,10 @@ The optional second argument is the name of an enabled step or the alias `review
 | Command | Stops after |
 |---|---|
 | `/implement 54 plan` | `planned` |
+| `/implement 54 prepare` | `prepare` completes and the session moves to the worktree |
 | `/implement 54 execute` | `implemented` (before review) |
 | `/implement 54 review` | `reviewed` |
+| `/implement 54 submit` | `submit` completes |
 
 The argument is case-insensitive, normalised to lowercase and validated before any agent runs, and its stop point must be later than the issue's current progression. See [Slash commands](/using-it/slash-commands/#implement) for the full reference.
 
@@ -221,7 +236,7 @@ To roll an issue back to an earlier state, use `/revert`; it is user-invoked and
 
 ## Running one step at a time
 
-The stage commands each spawn the matching agent for one step and produce the same project management documents and local copies. They are `/ticket`, `/research`, `/plan`, `/execute`, `/review` and `/commit`, and `/document` when configured.
+The stage commands each spawn the matching agent for one step and produce the same project management documents and local copies. They are `/ticket`, `/research`, `/plan`, `/prepare`, `/execute`, `/review`, `/commit` and `/submit`, and `/document` when configured.
 
 In the manual flow, `/review` is run separately after `/execute`:
 
@@ -229,9 +244,11 @@ In the manual flow, `/review` is run separately after `/execute`:
 /ticket 54
 /research 54
 /plan 54
+/prepare 54
 /execute 54
 /review 54
 /commit 54
+/submit 54
 ```
 
 Each takes an issue ID and is best run in a fresh session. See [Slash commands](/using-it/slash-commands/) for argument details and examples.

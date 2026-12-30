@@ -90,7 +90,7 @@ A gate changes when a step's statuses are set. A step's **completion status** is
 |---|---|
 | Two-stage step (`review.status` present) | `status` is set on agent success, before round 1; `review.status` is set when the review passes. With `manual_review: true`, `review.status` is deferred to manual approval. |
 | Gate without `review.status` | The step's `status` is deferred past the review and set only when the review passes. |
-| Statusless step with a gate | No status changes at all. |
+| Statusless step with a gate | Not allowed: Flow Validation rejects `review` on a `status: null` step. |
 
 The `review` stop-step alias resolves to the first enabled step declaring `review.status` (in this repository, `execute` with `reviewed`). See [The workflow](/using-it/workflow/) for the status model.
 
@@ -99,6 +99,7 @@ The `review` stop-step alias resolves to the first enabled step declaring `revie
 Flow validation runs inside `/implement` before any agent is dispatched; there is no CLI workflow-validation command. For gates, it checks that:
 
 - **`review.rubric`** is declared. A step declaring `review` without it fails with `Workflow validation failed` (rubric rule).
+- **The step is status-bearing.** A `status: null` step declaring `review` or `review.status` fails Flow Validation.
 - **`review.agent`** has a body file that exists (body-exists rule).
 - **`instructions`**, when the producing step declares it, points to a file that exists. It is passed to the gate as `Instructions: {path}`.
 

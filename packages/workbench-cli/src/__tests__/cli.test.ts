@@ -575,6 +575,11 @@ workflow:
     enabled: true
     manual_review: false
     status: open
+  - name: prepare
+    agent: preparer
+    enabled: true
+    manual_review: false
+    status: null
   - name: execute
     agent: executer
     enabled: true
@@ -599,6 +604,12 @@ workflow:
     agent: committer
     enabled: true
     manual_review: false
+    status: null
+  - name: submit
+    agent: submitter
+    enabled: true
+    manual_review: true
+    status: null
 `,
           },
           env
@@ -618,10 +629,29 @@ workflow:
           readFileSync(join(probe, ".workbench/settings.yml"), "utf-8")
         ) as {
           orchestrator?: unknown
-          workflow?: { steps: Array<{ name: string; agent: string; condition?: string }> }
+          workflow?: {
+            steps: Array<{
+              name: string
+              agent: string
+              condition?: string
+              status?: string | null
+              manual_review?: boolean
+            }>
+          }
         }
         expect(settings.workflow?.steps.some((step) => step.agent === "documenter")).toBe(false)
-        expect(settings.workflow?.steps.map((step) => step.name)).toEqual(["ticket", "execute", "commit"])
+        expect(settings.workflow?.steps.map((step) => step.name)).toEqual([
+          "ticket",
+          "prepare",
+          "execute",
+          "commit",
+          "submit",
+        ])
+        expect(settings.workflow?.steps.find((step) => step.name === "prepare")?.status).toBeNull()
+        expect(settings.workflow?.steps.find((step) => step.name === "submit")).toMatchObject({
+          status: null,
+          manual_review: true,
+        })
         expect(
           settings.workflow?.steps.find((step) => step.name === "execute")?.condition
         ).toBeUndefined()

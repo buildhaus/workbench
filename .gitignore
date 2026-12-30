@@ -5,3 +5,4 @@ thoughts/
 node_modules
 dist/
 .astro/
+.claude/worktrees/

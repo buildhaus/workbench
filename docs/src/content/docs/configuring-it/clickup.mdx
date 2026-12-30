@@ -217,8 +217,9 @@ Dependency and blocking relations are not supported for ClickUp in this version.
 | Task URL, in documents and plans | `https://app.clickup.com/t/{task_id}` |
 | Trailer on the first commit | `Delivers #{task_id}`, for example `Delivers #WB-1` |
 | Task ID in a branch name | Passed through as given; the ClickUp skill retries the alternate casing when needed |
+| Pull request reference | `Issue: {task_id}` (plus the task URL when available); never `Closes` |
 
-ClickUp's GitHub integration links commits that mention the task ID in `Delivers #{task_id}` form once the space is connected to the repository. The trailer is included on the first commit only when an issue ID is associated with the changes.
+ClickUp's GitHub integration links commits that mention the task ID in `Delivers #{task_id}` form once the space is connected to the repository. The trailer is included on the first commit only when an issue ID is associated with the changes. Workflow branches follow the Branch Naming rule in the implement skill with the canonical task ID (max three words from the issue title).
 
 ## Differences from GitHub Issues and Linear
 
@@ -235,7 +236,7 @@ ClickUp's GitHub integration links commits that mention the task ID in `Delivers
 | **Dependencies** | Paired comment markers with cycle detection | Native `blockedBy` relations | Not supported |
 | **Sub-tasks** | The GitHub sub-issues API | `parentId`/children | `parent` task ID on `clickup_create_task` |
 | **Commit trailer** | `Delivers #54` | `Delivers PAP-1234` | `Delivers #WB-1` |
-| **Branch names** | `feature/{number}-{slug}` | ID extracted from `{PREFIX}-{NUMBER}` and uppercased | No ClickUp-specific parsing; the skill retries task ID casing |
+| **Branch names** | `feature/{number}-{max-three-word-slug}` | `feature/{issue-id}-{max-three-word-slug}` with the canonical issue ID | `feature/{issue-id}-{max-three-word-slug}` based on the canonical task ID; the skill retries task ID casing |
 
 ## Common problems
 

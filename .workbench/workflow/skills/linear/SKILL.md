@@ -168,3 +168,9 @@ This creates bidirectional links in the Linear UI between the commit and the iss
 
 Extract the issue ID from the branch name by matching the `{PREFIX}-{NUMBER}` segment.
 Example: `feature/pap-7024-desc` → `PAP-7024` (normalised to uppercase).
+
+Workflow branches use the Branch Naming rule in `.workbench/workflow/skills/implement/SKILL.md` with the canonical issue ID, for example `feature/PAP-7024-desc`.
+
+### Pull Request References
+
+Linear issues are referenced in pull requests as `Issue: {issue_id}` (plus the issue URL when available). Never use GitHub closing keywords such as `Closes` for Linear issues; commit trailers stay `Delivers {issue_id}`.

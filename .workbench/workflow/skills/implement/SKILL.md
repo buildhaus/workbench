@@ -28,7 +28,7 @@ The result is the **resolved flow**: the ordered list of steps. Each workflow st
 
 ### Default Flow
 
-This is the canonical default. It reproduces the classic flow `ticket -> research -> plan -> execute -> review -> commit` and is mirrored in `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts`. This repository's `.workbench/settings.yml` extends it with the `document` step and the documentation-only `execute` condition, which `--init` removes.
+This is the canonical default. It reproduces the flow `ticket -> research -> plan -> prepare -> execute -> review -> commit -> submit` and is mirrored in `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts`. This repository's `.workbench/settings.yml` extends it with the `document` step and the documentation-only `execute` condition, which `--init` removes.
 
 <!-- workbench:default-workflow:start -->
 ```yaml
@@ -51,6 +51,11 @@ steps:
     enabled: true
     manual_review: false
     status: planned
+  - name: prepare
+    agent: preparer
+    enabled: true
+    manual_review: false
+    status: null
   - name: execute
     agent: executer
     enabled: true
@@ -64,6 +69,12 @@ steps:
     agent: committer
     enabled: true
     manual_review: false
+    status: null
+  - name: submit
+    agent: submitter
+    enabled: true
+    manual_review: true
+    status: null
 ```
 <!-- workbench:default-workflow:end -->
 
@@ -82,9 +93,10 @@ The default strategy intent is "minimum changes, maximum expandability, do not d
 Validate the resolved flow before any dispatch. Hard-stop when any of the following holds:
 
 - step names are not unique
-- statuses (every `status` and `review.status` across all configured steps) are not unique
+- statuses (every string `status` and every `review.status` across all configured steps) are not unique
 - any status equals `needs-revision` or `decomposed`
-- any enabled step other than the last lacks a completion status
+- an enabled step other than the last enabled step does not declare a completion status (a `status` key with a string or `null` value, or a `review.status`); the last enabled step may omit `status` for backward compatibility, and disabled steps may omit it
+- a step with `status: null` declares `review` or `review.status`
 - no step is enabled
 - a step declares `review` without `review.rubric`
 - a referenced agent body file does not exist
@@ -100,17 +112,17 @@ Workflow validation failed
 
 ## Status Model
 
-- A step's **completion status** is `review.status` when present, otherwise `status`.
-- `status` is set when the step's agent succeeds, unless the step has a review gate without `review.status`. In that case `status` is deferred and set only when the review passes.
+- A step's **completion status** is `review.status` when present, otherwise `status` when it is a string. A step whose `status` is `null` (or absent) and has no `review.status` has no completion status; it is a **statusless step** and never changes the issue status, including on manual feedback, and never sets `needs-revision`. `prepare`, `commit` and `submit` are statusless steps.
+- `status` is set when the step's agent succeeds, unless the step is statusless or has a review gate without `review.status`. In that case `status` is deferred and set only when the review passes.
 - `review.status` (optional) is set when the review passes.
 - When a step sets `manual_review: true`, its completion status is deferred until the user approves at the Manual Review Gate:
   - a two-stage step (`review.status` present) still sets `status` on agent success and defers `review.status` until approval;
   - a step with `status` only defers `status` until approval (nothing is set on agent success);
   - a step with `review` without `review.status` keeps `status` deferred past the agent review and further defers it until approval;
-  - a step with no status (for example `commit`) has no status changes at all, including no `needs-revision` on manual feedback.
+  - a statusless step (for example `prepare`, `commit` or `submit`) has no status changes at all, including no `needs-revision` on manual feedback.
 - `needs-revision` is set by the orchestrator when a review requests changes, and when a manual gate receives feedback on a step that has a status. It is valid at any point in the flow.
 - While waiting for the user at a manual gate (first prompt and re-prompts), the previous or intermediate status stays in place; there is no waiting status label. For a two-stage step, after a manual-feedback producer revision succeeds, the step's `status` is set again before re-running agent review (mirroring the Review Gate loop). For a status-only step, the status stays `needs-revision` while re-prompting until approval.
-- **Allowed status values** are every `status` and `review.status` in the configured steps (including disabled steps), plus `needs-revision` and `decomposed`.
+- **Allowed status values** are every string `status` and `review.status` in the configured steps (including disabled steps); `status: null` is not a status value. Add `needs-revision` and `decomposed`.
 - The `status-ticket` state must be validated before dispatch:
   - `none` (no `status-ticket`) is valid and maps to the first enabled step
   - exactly one allowed value is valid
@@ -136,18 +148,20 @@ Use the issue's `status-ticket` label to decide where to start:
 | `decomposed` | none. Hard-stop and give a helpful message that lists the sub-issues and directs the user to run `/implement` on individual sub-issues instead. |
 | `needs-revision` | the step named in the latest `Review:` document, agent review or manual gate (see "Resuming From needs-revision") |
 | `status` of a step that also declares `review.status` | that step's review gate (after it passes, run the step's manual gate when configured) |
-| completion status of step X | the next enabled step after X whose condition is not clearly false |
+| completion status of step X | the next enabled step after X whose condition is not clearly false, continuing in flow order through any enabled statusless steps |
+
+- Statusless steps never appear as a status-ticket value. From a completion status (or from `none`), forward dispatch continues through any enabled statusless steps at their flow positions.
 
 - `needs-revision` routes to the step named in the latest `Review:` document whether it is an agent review document or a manual gate document; the "Resuming From needs-revision" section distinguishes them.
 - Disabled steps are skipped without evaluation, and their conditions are ignored; their statuses remain valid dispatch inputs. Conditions are evaluated at forward dispatch points per "Step Conditions"; routes into a named step from `needs-revision` or into a two-stage step's review gate do not evaluate conditions.
-- Terminal: when no enabled step remains after the current status (the completion status of the last enabled step, or of a step after which no enabled steps remain), or no remaining enabled step has a condition that is not clearly false (including a false condition on the final enabled step), there is nothing to do. Report Complete and stop.
-- The last enabled step is terminal for the orchestrator flow; with the default flow that is `commit`.
+- Terminal: when no enabled step remains after the current flow position — including trailing statusless steps — or no remaining enabled step has a condition that is not clearly false (including a false condition on the final enabled step), there is nothing to do. Report Complete and stop.
+- The last enabled step is terminal for the orchestrator flow; with the default flow that is `submit`. Trailing statusless steps (`commit`, `submit`) run after the last completion status.
 
 ## Step Conditions
 
 A step may declare an optional `condition`: a freeform natural-language string describing when the step should run (for example `"only when complexity is high"`). `/implement` evaluates conditions itself at forward dispatch time; no separate evaluator agent is used.
 
-- **Configuration**: `condition` is optional on any step, including the first enabled step and the terminal/last enabled step. Absent, empty or whitespace-only means the step is unconditional. Conditions on disabled steps are ignored and never evaluated. Direct stage commands (`/ticket`, `/research`, `/plan`, `/execute`, `/document`, `/review`, `/commit`) ignore conditions; only `/implement` enforces them. `/revert` and the reverter are unchanged.
+- **Configuration**: `condition` is optional on any step, including the first enabled step and the terminal/last enabled step. Absent, empty or whitespace-only means the step is unconditional. Conditions on disabled steps are ignored and never evaluated. Direct stage commands (`/ticket`, `/research`, `/plan`, `/prepare`, `/execute`, `/document`, `/review`, `/commit`, `/submit`) ignore conditions; only `/implement` enforces them. `/revert` and the reverter are unchanged.
 - **Evaluation**: conditions are evaluated fresh on every `/implement` dispatch, before announcing or spawning the step's agent. Skip results are not persisted beyond the normal run summary and `Implementation Report:` document.
 - **Context**: evaluation uses exactly the condition text, the issue title, the issue description, the issue labels and the latest `Ticket:` PM document where relevant. Fetch the latest `Ticket:` document lazily via the PM skill's Fetching Documents operation, once per run and only when at least one enabled step has a non-empty condition, and fall back to the issue description when no `Ticket:` document exists. Never fetch parent issues, sub-issues, `Research:` or `Plan:` documents for evaluation.
 - **Fail-open**: skip the step only when the condition is clearly not satisfied. If the condition is ambiguous, unevaluable or context is missing, run the step; do not escalate for ambiguous conditions.
@@ -157,14 +171,39 @@ A step may declare an optional `condition`: a freeform natural-language string d
 - **Stop-step**: stop-step validation, progression and the `review` alias are unchanged and ignore conditions. A skipped step remains a valid named stop point, and `review` resolves to the first enabled step declaring `review.status` regardless of its condition. When progression reaches a stop point whose step is skipped, the run ends after the prior executed step.
 - **Terminal**: when the last remaining enabled step's condition is clearly false, or every remaining enabled step is skipped, the run finishes as Complete with nothing more to run — a no-op Complete finish, not an error.
 
+## Branch Naming
+
+Workflow branches are named `feature/{issue-id}-{slug}`. The slug rule is defined here once and used by `preparer` and the Prepare Branch Check so they cannot drift:
+
+1. Lowercase the issue title.
+2. Treat anything outside `[a-z0-9]` as a separator.
+3. Drop common stop words (`a, an, the, and, or, of, for, to, in, on, with, from, by, at, as, is, be, that, this, it, its`) and leading issue verbs (`add, add support for, allow, create, implement, fix, update, remove, improve, refactor, support, make, use, move, rename, document`).
+4. Take the first three remaining words joined with `-`.
+5. If no word remains, take the first three non-stop tokens. If the slug is still empty, ask the user.
+
+Example: "Add prepare and submit workflow steps" → `feature/160-prepare-submit-workflow`.
+
+## Prepare Branch Check
+
+`/implement` checks the current branch itself, without starting an agent, before the first forward dispatch point of a run, including when resuming at a later status (for example on another computer):
+
+1. Run `git branch --show-current` in the current session directory.
+2. If the current branch matches `feature/{issue-id}-*`, the session is already on this issue's branch. Bypass `prepare` and record the branch-check bypass in the run report (not as `skipped`).
+3. Otherwise, run `prepare` when the step is enabled, the issue has reached the `prepare` point (a completion status at or after the step before `prepare`, or the next forward step is `prepare`), the step's condition is not clearly false, and `stop_step` does not end the run before `prepare`. On a fresh issue (`none`) the earlier status-bearing steps run first and `prepare` runs when dispatch reaches its position. When resuming at a status after `prepare`, run `prepare` before dispatching the resumed step.
+4. `preparer` returns the worktree path and branches. Move the session to the worktree path using the harness session-move mechanics in the `/implement` command definition (OpenCode `session.move`, Claude Code `EnterWorktree`).
+5. Confirm the folder and branch(es) to the user before continuing.
+6. If the session move fails, stop per Stop Conditions and report the worktree path, branches and failure.
+7. Do not detect or warn about unpushed work on another computer.
+8. When `stop_step` resolves to `prepare`, stop after `prepare` completes and the session has moved. When `stop_step` is earlier than `prepare`, the check does not run.
+
 ## Stop-Step
 
 `stop_step` is validated against the resolved flow before any agent runs (before any dispatch). On failure, fail fast with the error format below.
 
 - A valid `stop_step` is the name of an enabled step, or the alias `review`.
 - The alias `review` resolves to the first enabled step that declares `review.status`, provided no step is literally named `review`.
-- The run stops at the point where the named step's `status` is set (or, for the last step without a status, after it completes). For the alias, the run stops where that step's `review.status` is set.
-- Progression is the ordered list of status points in the resolved flow (each step's `status`, then its `review.status` when present). When the current status is `needs-revision`, the current status point is the one just before the revised step's stop point: the step's `status` when the latest `Review:` document's `Step` declares `review.status`, otherwise the status point before that step. Stopping at the revised step itself is therefore allowed. Without a `Review:` document, use the step chosen in the "Resuming From needs-revision" escalation. If the requested stop point is at or before the current status point, it is earlier than current progression and must fail fast with:
+- The run stops at the point where the named step's `status` is set (or, for a statusless step, after it completes). For the alias, the run stops where that step's `review.status` is set.
+- Progression follows flow order across all enabled steps, including statusless steps at their flow position. A status point is an enabled step's `status` or `review.status`. When the current status is `needs-revision`, the current flow position is the one just before the revised step's stop point: the revised step's `status` position when the latest `Review:` document's `Step` declares `review.status`, otherwise the flow position of the enabled step before that step. Stopping at the revised step itself is therefore allowed. Without a `Review:` document, use the step chosen in the "Resuming From needs-revision" escalation. A statusless step immediately after the current status is a valid stop point. If the requested stop point is before the current flow position, it is earlier than current progression and must fail fast with:
 
 ```text
 Stop-step validation failed
@@ -177,13 +216,15 @@ Stop-step validation failed
 
 Latest `Review:` documents include manual gate documents; they expose `Step` (and `Manual Round`), so progression resolution works as written for both review kinds.
 
-With the default flow, `/implement N execute` stops after `implemented` (before review), and `/implement N review` stops after `reviewed`.
+With the default flow, `/implement N execute` stops after `implemented` (before review), `/implement N review` stops after `reviewed`, `/implement N prepare` stops after `prepare` completes, and `/implement N submit` runs through `submit`.
 
 Stop-step validation, progression and the `review` alias are unchanged and ignore conditions (see "Step Conditions"). A skipped step remains a valid stop point, and when progression reaches a skipped stop step the run ends after the prior executed step.
 
 ## Run Contract Per Step
 
 Before points 1-9, apply the **condition gate** (forward dispatch only): when a step reached by forward dispatch is enabled and its non-empty condition is clearly false per "Step Conditions", announce the skip, record outcome `skipped`, do not run points 1-9 (no step-start announcement, no agent spawn, no status, no gates), and continue to the next candidate.
+
+Before point 1 of the first forward dispatch in an `/implement` run (including resumes), when the flow reaches `prepare`, perform the **Prepare Branch Check** (see "Prepare Branch Check"): it checks the current branch itself without spawning an agent, runs `prepare` when needed, and moves the session to the returned worktree path.
 
 For each step that passes the condition gate, the orchestrator must:
 
@@ -208,7 +249,7 @@ Provide continuous status updates: before each agent, state what is about to run
 
 ## Review Gate
 
-When a step declares `review`, run its review gate after the step's agent succeeds. The producing agent is the step's `agent`.
+When a step declares `review`, run its review gate after the step's agent succeeds. The producing agent is the step's `agent`. Review gates are only valid on status-bearing steps; Flow Validation rejects `review` on a `status: null` step.
 
 1. Round `N` starts at 1, or at the latest agent review round + 1 when resuming from `needs-revision`. Agent review round numbering counts only agent review `Review:` documents/rounds; manual gate documents never advance it.
 2. Spawn `review.agent` with a prompt containing the issue ID and:
@@ -244,6 +285,15 @@ Agent review round numbering and `max_review_rounds` apply to agent review round
 
 When an enabled step sets `manual_review: true`, run the manual gate after the step's agent succeeds and, when the step declares `review`, after the review gate passes. The manual gate never replaces an agent review gate. Only `/implement` enforces it; direct stage commands ignore `manual_review`. `manual_review` on a disabled step has no effect.
 
+For a step whose agent supports a propose/apply split (a `submit` step, or any step whose agent body defines a `propose` and an `apply` mode), the manual gate is a **pre-action** gate: the approval happens before the action is applied, not after the agent succeeds. In this variant:
+- Spawn the agent in `Mode: propose` to inspect the state and return a structured proposal without pushing, creating pull requests or changing anything.
+- Present the proposal to the user per point 1 below (each pull request title and body for `submit`), and ask to approve or give feedback.
+- Log manual rounds with the same format and round numbering as below (title `Review: {issue_id} - {step} (manual round {N})`, `Step: {step}`, `Manual Round: {N}`).
+- On approval, log the round, then spawn the agent in `Mode: apply` with the approved proposal and continue to the next enabled step.
+- On feedback, log the round, route the feedback to the agent in `Mode: propose`, present the revised proposal and re-prompt at manual round `N + 1`. The step is statusless in the default flow, so no status changes and no `needs-revision` is set.
+- When `manual_review` is false for a propose/apply step, `/implement` spawns the agent once to propose internally and apply without pausing.
+- Direct `/submit` always uses the pre-action approval flow (propose, show the title and message, wait for approval, then apply) regardless of `manual_review`.
+
 1. **Prompt**. The gate is a synchronous user interaction inside the `/implement` run: the run stays alive and waits for the user's response. Present the step, a concise summary of the final output and artifacts, and ask the user to approve or give feedback. This is a blocking user interaction, not an auto-answerable question; it is never auto-answered and is not counted by `max_auto_answers_per_step` (see "Question Handling Policy").
 2. **Round numbering**. Manual round `N` starts at 1, or at the latest manual round for that step + 1 when prior manual gate documents exist. Manual round numbering counts only manual rounds and is independent from agent review round numbering.
 3. **Logging**. When `workflow.log_review_documents` is true, log every manual round (feedback and approval) as a `Review:` output using the PM skill's Creating Documents section (append-only), with:
@@ -267,7 +317,7 @@ When an enabled step sets `manual_review: true`, run the manual gate after the s
    - then prompt the user again at manual round `N + 1`.
 6. **Capping**. The manual feedback cycle has no cap; repeat until the user explicitly approves. `max_review_rounds` governs agent review rounds only and is neither consumed nor reset by manual feedback rounds.
 7. **No persisted state**. While waiting for the user, the previous or intermediate status stays; there is no waiting status label. If the run ends while waiting, normal status-driven resume re-runs the step/review gate and prompts the user again.
-8. **Statusless steps**. For a step without a status (for example `commit`), approval continues or completes the flow without changing status; feedback changes no status, is logged (when enabled), is routed to the step's agent, and the orchestrator prompts the user again.
+8. **Statusless steps**. For a statusless step (for example `prepare`, `commit` or `submit`), approval continues or completes the flow without changing status; feedback changes no status, is logged (when enabled), is routed to the step's agent, and the orchestrator prompts the user again.
 
 ## Resuming From needs-revision
 
@@ -283,7 +333,7 @@ When an enabled step sets `manual_review: true`, run the manual gate after the s
 - Stage agents never set status. The orchestrator sets it after each successful step, review verdict and revision, as defined in the Status Model and the Review Gate.
 - Use the PM skill's Label Preservation Protocol, and make sure the new status label exists first, because custom statuses and `needs-revision` may not exist yet. For GitHub, apply its Ensure-Label-Exists Protocol; for Linear, the protocol includes the check.
 - Before setting status after any step, re-read the issue labels. If the status is now `decomposed` (for example, the ticket step decomposed the issue), stop with the decomposed message and set nothing.
-- Stage agents called directly (`/ticket`, `/research`, `/plan`, `/execute`, `/document`, `/review`) do not change status.
+- Stage agents called directly (`/ticket`, `/research`, `/plan`, `/prepare`, `/execute`, `/document`, `/review`, `/commit`, `/submit`) do not change status.
 
 ## Question Handling Policy
 
@@ -323,6 +373,7 @@ Stop immediately when any of the following occurs:
 - Stop-step validation fails (unknown step, or requested step is earlier than current progression)
 - A review verdict is `escalate`
 - A review requests revision after `max_review_rounds` revisions in this run
+- Moving the session to the prepared worktree fails (report the worktree path, the branch and the move failure, and stop)
 
 There is no new stop condition for manual rounds: a producing agent that returns `failed`, or a blocking question that cannot be resolved, during a manual feedback round stops per the rules above. Skipping a step whose condition is clearly false per "Step Conditions" is normal dispatch, not a stop condition.
 
@@ -351,6 +402,7 @@ A successful orchestrator run includes:
   - Steps attempted or skipped in order
   - Outcome per step (`success`/`blocked`/`failed`/`skipped`)
   - Per-step summary of what happened, questions asked, answers provided, documents and artifacts created, manual gate rounds and verdicts where present, and runtime if known; for skipped steps, state the skip and that the condition was not satisfied
+  - The worktree path, the branches used (per repository), the prepared project submodules where applicable, and any pull request URLs; mention a Prepare Branch Check bypass and statusless step outcomes
   - `Workflow outcome: completed or first failure/blocker`
 - Final summary includes notable artifacts created by agents
 - A new `Implementation Report:` output is saved on every run with title `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ`
@@ -371,5 +423,5 @@ Report output detail: on every run, save the report as a new output using the PM
 To change workflow behavior:
 
 1. For one project, change the `workflow` section in `.workbench/settings.yml`.
-2. For the shipped default, change the Default Flow block in this file, then update `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts` to match; the drift tests in `packages/workbench-cli/src/__tests__/workflow.test.ts` enforce parity. Update `.workbench/settings.yml` too, keeping only this repository's `document` step and documentation-only `execute` condition on top of the default. Keep its statuses aligned with the PM status lifecycle.
+2. For the shipped default, change the Default Flow block in this file, then update `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts` to match; the drift tests in `packages/workbench-cli/src/__tests__/workflow.test.ts` enforce parity. Update `.workbench/settings.yml` too, keeping only this repository's `document` step and documentation-only `execute` condition on top of the default. Keep its statuses aligned with the PM status lifecycle. Statusless steps (`prepare`, `commit`, `submit` in the default flow) must state `status: null` explicitly; only the last enabled step may omit `status`.
 3. Keep `/implement` command wrappers generic: no step names, no status lists, no sequence outside this skill.

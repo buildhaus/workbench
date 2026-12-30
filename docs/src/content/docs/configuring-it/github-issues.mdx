@@ -140,7 +140,7 @@ Only `/revert` does. Any argument containing `/` is treated as `owner/repo`:
 
 `/revert` fails with `Usage: /revert <issue-id> [state] [owner/repo]` for missing, extra or unrecognised arguments. See [Slash commands](/using-it/slash-commands/#revert) for the parsing rules.
 
-`/implement`, `/commit` and the other stage commands (`/ticket`, `/research`, `/plan`, `/execute`, `/review` and `/document`) use the current repository or ask.
+`/implement`, `/commit` and the other stage commands (`/ticket`, `/research`, `/plan`, `/prepare`, `/execute`, `/review`, `/submit` and `/document`) use the current repository or ask.
 
 :::note
 Some older documentation shows `owner/repo` after `/implement`. Current `/implement` takes an issue ID and an optional stop-step, and only `/revert` accepts `owner/repo`. This page describes current behaviour.
@@ -288,9 +288,11 @@ Sub-issues API not available for this repo — enable it at https://github.com/{
 |---|---|
 | Issue URL, in documents and plans | `https://github.com/{owner}/{repo}/issues/{number}` |
 | Trailer on the first commit | `Delivers #{number}`, for example `Delivers #42` |
-| Branch name | `feature/{number}-{slug}`, for example `feature/42-add-github-skill` |
+| Branch name | `feature/{number}-{slug}`, for example `feature/42-github-skill` |
+| Single pull request | `Closes #42`, or `Closes owner/repo#42` when the issue is in another repository |
+| Several pull requests | Plain `#42` (or `owner/repo#42`), so merging the first does not close the issue |
 
-`Delivers` deliberately avoids GitHub's auto-close keywords (`Closes`, `Fixes`, `Resolves`) so closing an issue stays a manual step after review. Branch names use the bare issue number with no `#`, avoiding shell and git escaping issues.
+`Delivers` deliberately avoids GitHub's auto-close keywords (`Closes`, `Fixes`, `Resolves`) in commits so closing an issue stays a deliberate pull request merge. Pull requests are opened ready for review (not draft) and follow the repository's pull request template when one exists. Branch names use the bare issue number with no `#`, avoiding shell and git escaping issues; the slug follows the Branch Naming rule in the implement skill (max three words from the issue title).
 
 ## Common problems
 

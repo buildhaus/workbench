@@ -1,11 +1,14 @@
 /**
  * Test-only structural checker for the subset of JSON Schema used by
  * `.workbench/schemas/settings.json`. It is not a general validator: it supports
- * `type`, `properties`, `required`, `additionalProperties: false`, `enum`,
- * `pattern`, `minimum`, `minLength`, `minItems` and `items`, which is all the schema uses.
+ * `type` (a single type or an array of types), `properties`, `required`,
+ * `additionalProperties: false`, `enum`, `pattern`, `minimum`, `minLength`,
+ * `minItems` and `items`, which is all the schema uses.
  */
+type SchemaType = "object" | "array" | "string" | "integer" | "boolean" | "null"
+
 export interface SchemaNode {
-  type?: "object" | "array" | "string" | "integer" | "boolean"
+  type?: SchemaType | SchemaType[]
   properties?: Record<string, SchemaNode>
   required?: string[]
   additionalProperties?: boolean
@@ -18,17 +21,18 @@ export interface SchemaNode {
   [key: string]: unknown
 }
 
-const TYPE_CHECKS: Record<NonNullable<SchemaNode["type"]>, (value: unknown) => boolean> = {
+const TYPE_CHECKS: Record<SchemaType, (value: unknown) => boolean> = {
   object: (value) => typeof value === "object" && value !== null && !Array.isArray(value),
   array: (value) => Array.isArray(value),
   string: (value) => typeof value === "string",
   integer: (value) => Number.isInteger(value),
   boolean: (value) => typeof value === "boolean",
+  null: (value) => value === null,
 }
 
 export function schemaErrors(value: unknown, schema: SchemaNode, path = "$"): string[] {
-  if (schema.type && !TYPE_CHECKS[schema.type](value)) {
-    return [`${path}: expected ${schema.type}`]
+  if (schema.type && !matchesType(value, schema.type)) {
+    return [`${path}: expected ${describeType(schema.type)}`]
   }
 
   const errors: string[] = []
@@ -50,6 +54,15 @@ export function schemaErrors(value: unknown, schema: SchemaNode, path = "$"): st
     errors.push(...objectErrors(value as Record<string, unknown>, schema, path))
   }
   return errors
+}
+
+function matchesType(value: unknown, type: SchemaType | SchemaType[]): boolean {
+  const types = Array.isArray(type) ? type : [type]
+  return types.some((candidate) => TYPE_CHECKS[candidate](value))
+}
+
+function describeType(type: SchemaType | SchemaType[]): string {
+  return Array.isArray(type) ? `one of ${type.join(", ")}` : type
 }
 
 function arrayErrors(value: unknown[], schema: SchemaNode, path: string): string[] {

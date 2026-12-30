@@ -517,16 +517,23 @@ Delivers #42
 
 ```
 
-`Delivers` intentionally avoids GitHub's auto-close keywords (`Closes`, `Fixes`, `Resolves`) to keep issue closing a deliberate, manual step after review.
+`Delivers` intentionally avoids GitHub's auto-close keywords (`Closes`, `Fixes`, `Resolves`) in commits. Pull request merge becomes the closing point: see [Pull Request References](#pull-request-references).
 
 Include this trailer on the first commit only when an issue ID is associated with the changes.
 
 ### Branch Format
 
 ```
-feature/{number}-{slug}
+feature/{issue-id}-{slug}
 ```
 
-No `#` character in branch names — avoids shell and git escaping issues. The `{number}` is the bare issue number (e.g., `42`, not `#42`).
+No `#` character in branch names — avoids shell and git escaping issues. `{issue-id}` is the bare issue number (e.g., `42`, not `#42`). The slug follows the Branch Naming rule in `.workbench/workflow/skills/implement/SKILL.md` (max three words from the issue title).
 
-Example: `feature/42-add-github-skill`
+Example: `feature/42-github-skill`
+
+### Pull Request References
+
+- Single pull request for the issue: `Closes #123`. When the issue is in a different repository from the pull request, use the full reference `Closes owner/repo#123`.
+- Several pull requests for the same issue (for example one per changed project): each pull request uses a plain reference `#123` (or `owner/repo#123` cross-repository), so merging the first does not close the issue.
+- Pull requests are opened ready for review (not draft), follow the repository's pull request template when one exists, and summarise the changes rather than listing commits.
+- Never use `Closes` in commit trailers; keep `Delivers` for commits.

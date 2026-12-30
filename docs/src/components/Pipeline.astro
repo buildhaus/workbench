@@ -1,11 +1,13 @@
 ---
-// The default five-step flow at a glance: each step and the status it leaves on the issue.
+// The default seven-step flow at a glance: each step and the status it leaves on the issue.
 const steps = [
   { name: "ticket", does: "Define the work", status: "open" },
   { name: "research", does: "Study the codebase", status: "researched" },
   { name: "plan", does: "Agree the approach", status: "planned" },
+  { name: "prepare", does: "Set up the worktree", status: "no change" },
   { name: "execute", does: "Build, then review", status: "implemented → reviewed" },
   { name: "commit", does: "Commit on your OK", status: "no change" },
+  { name: "submit", does: "Open the pull request", status: "no change" },
 ]
 ---
 
@@ -55,7 +57,7 @@ const steps = [
   }
   @media (min-width: 50rem) {
     .pipeline {
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(7, 1fr);
     }
   }
 </style>

@@ -3,7 +3,7 @@
 A structured Agentic SDLC environment. Slash commands guide every issue through a defined pipeline powered by dedicated subagents:
 
 ```
-/ticket → /research → /plan → /execute → /review → /commit
+/ticket → /research → /plan → /prepare → /execute → /review → /commit → /submit
 ```
 
 Use `/implement <issue-id>` to orchestrate all remaining steps automatically.
