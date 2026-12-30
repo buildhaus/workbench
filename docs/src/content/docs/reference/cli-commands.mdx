@@ -20,6 +20,7 @@ Those are harness slash commands, which drive the agent workflow. See [Slash com
 | [`workbench sync`](#workbench-sync) | Syncs workbench files from the source repository |
 | [`workbench auth login`](#login) | Stores credentials for a service |
 | [`workbench auth logout`](#logout) | Removes stored credentials for a service |
+| [`workbench auth status`](#status) | Shows which services are authenticated and where the credential comes from |
 | [`workbench judge`](#workbench-judge) | Scores state files against a rubric with TypeSafe Jev |
 
 ### Quick examples
@@ -39,6 +40,7 @@ workbench sync
 workbench sync --force
 workbench auth login typesafe
 workbench auth logout typesafe
+workbench auth status
 workbench judge --rubric plan --state plan.md --json
 ```
 
@@ -288,6 +290,7 @@ Manages credentials for external services.
 ```text
 workbench auth login [service] [options]
 workbench auth logout [service] [options]
+workbench auth status [options]
 ```
 
 It currently supports one service, TypeSafe for Jev:
@@ -298,15 +301,16 @@ It currently supports one service, TypeSafe for Jev:
 
 There is no GitHub Issues, Linear or ClickUp credential in this store. Those backends authenticate through `gh` and the harness MCP connection (see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/)).
 
-- `service` is optional and case-insensitive. When you omit it, the command shows a numbered list to pick from, which requires an interactive terminal.
+- `service` is optional and case-insensitive on `login` and `logout`. When you omit it, the command shows a numbered list to pick from, which requires an interactive terminal.
 - The environment variable overrides the stored credential; see [Environment variables](#environment-variables).
-- Neither command has command-specific flags. `workbench auth` with no subcommand, or with `--help`, prints help and exits `0`.
+- None of the sub-commands has command-specific flags. `workbench auth status` prints plain text and has no JSON result. `workbench auth` with no subcommand, or with `--help`, prints help and exits `0`.
 
 ### Examples
 
 ```bash
 workbench auth login typesafe
 workbench auth logout typesafe
+workbench auth status
 workbench auth login
 workbench auth logout
 ```
@@ -345,6 +349,29 @@ What it prints:
 | Unknown service (checked first) | `Unknown service "<name>". Available services: TypeSafe (typesafe)` | `2` |
 
 `workbench auth logout typesafe` works without an interactive terminal.
+
+### Status
+
+`workbench auth status [options]` shows which services are authenticated and where each credential comes from. It is read-only and never prompts.
+
+```text
+SERVICE   STATUS             SOURCE
+TypeSafe  Not authenticated  -
+
+Run `workbench auth login <service>` to authenticate.
+```
+
+- It lists every service Workbench supports, in registry order, including services that are not authenticated. A service added to the registry later appears automatically.
+- The columns are `SERVICE` (the service's display name), `STATUS` (`Authenticated` or `Not authenticated`) and `SOURCE`:
+  - the environment variable name (for example `TYPESAFE_API_KEY`) when the variable is non-empty after trimming;
+  - `Stored credentials` when there is no usable environment variable and the credentials file has a stored credential for that service;
+  - `-` when the service is not authenticated.
+- The environment variable takes precedence over the stored credential. An empty or whitespace-only variable is ignored, matching how `workbench judge` finds its key.
+- When at least one listed service is not authenticated, it prints a blank line and ``Run `workbench auth login <service>` to authenticate.``
+- API keys are never printed, not even partially.
+- It always reads and validates the credentials file, even when an environment variable supplies a key. A malformed or over-permissive file reports its [credentials file error](#credentials-file-errors) on stderr with exit `1` instead of a table.
+- It exits `0` when the status was read successfully, even if no service is authenticated. Unexpected positionals exit `2`.
+- A stored credential is not enough for the `/implement` Jev review gate: the gate requires `TYPESAFE_API_KEY` in the environment. See [Storing the key](/configuring-it/jev-quality-gate/#storing-the-key).
 
 ## workbench judge
 
@@ -410,15 +437,15 @@ Workbench reads one environment variable:
 
 | Variable | Read by | Purpose |
 |---|---|---|
-| `TYPESAFE_API_KEY` | `workbench judge` | Jev API key |
+| `TYPESAFE_API_KEY` | `workbench judge`, `workbench auth status` | Jev API key |
 
-When it is non-empty (trimmed), it overrides the stored `typesafe` credential and the stored credential is not read. An empty or whitespace-only value, or an unset variable, falls back to the stored credential. It is never read from `.workbench/settings.yml`.
+When it is non-empty (trimmed), it overrides the stored `typesafe` credential. `workbench judge` does not read the stored credential when the variable is set; `workbench auth status` still reads and validates the credentials file and reports the variable as the source. An empty or whitespace-only value, or an unset variable, falls back to the stored credential. It is never read from `.workbench/settings.yml`.
 
 :::caution
 The `/implement` review gate requires `TYPESAFE_API_KEY` in the environment even when a stored credential exists. See [Storing the key](/configuring-it/jev-quality-gate/#storing-the-key).
 :::
 
-There are no `WORKBENCH_*` variables, and no environment variable configures `init`, `setup`, `sync` or `auth`. No project management tokens or keys live in settings; `gh` and the harness MCP connection have their own authentication.
+There are no `WORKBENCH_*` variables, and no environment variable configures `init`, `setup`, `sync` or the `auth` credential store. No project management tokens or keys live in settings; `gh` and the harness MCP connection have their own authentication.
 
 ## Stored credentials
 
@@ -480,6 +507,7 @@ Restrict permissions with `chmod 600 <path>`, or fix or remove the file, when th
 - Help: `--help`, bare `workbench`, `auth` with no subcommand
 - `--version`/`-v`
 - Successful `init`/`setup`/`sync`/`auth`
+- `auth status` even when no service is authenticated
 - `auth logout` no-op, and `sync` already up to date
 - `sync` with skipped files (skipped files are warnings, not failures)
 - `judge` pass
@@ -489,7 +517,7 @@ Restrict permissions with `chmod 600 <path>`, or fix or remove the file, when th
 - **`init`/`setup`** — non-interactive terminal guard
 - **`init`** — validation/clone/reinit/remote failures
 - **`setup`** — existing-config refusal and `gh` auth/repo-root failures
-- **`auth`** — cancellation, empty key, non-TTY prompting and credential-store errors
+- **`auth`** — cancellation, empty key, non-TTY prompting, and credential-store errors (any sub-command, including `status`)
 - **`sync`** — failure or declined prompt (`Sync aborted.`)
 - **`judge`** — error
 
@@ -499,7 +527,7 @@ Restrict permissions with `chmod 600 <path>`, or fix or remove the file, when th
 - Missing flag value, missing required flag, or unexpected positional
 - Invalid `--pm` choice
 - `setup --no-tui` required flags, and flags without `--no-tui`
-- Unknown auth service
+- Unknown auth service (`login` and `logout`)
 - `judge` usage error
 
 ### Output streams

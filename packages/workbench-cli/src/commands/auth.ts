@@ -1,6 +1,6 @@
 import { CrustError, defineCommand, type CrustCommandContext } from "crustjs"
 import { INTERACTIVE_TTY_ERROR, promptSecret, promptSelection, type ServiceChoice } from "../auth/prompt.ts"
-import { findService, listServices, type ServiceDefinition } from "../auth/registry.ts"
+import { listServices, type ServiceDefinition } from "../auth/registry.ts"
 import {
   credentialsPath,
   readCredentials,
@@ -12,6 +12,13 @@ export const EXIT_CODES = { ok: 0, error: 1 } as const
 
 const LOGIN_SUBCOMMAND = "login"
 const LOGOUT_SUBCOMMAND = "logout"
+const STATUS_SUBCOMMAND = "status"
+const AUTHENTICATED_STATUS = "Authenticated"
+const UNAUTHENTICATED_STATUS = "Not authenticated"
+const STORED_CREDENTIALS_SOURCE = "Stored credentials"
+const NO_SOURCE = "-"
+const STATUS_COLUMNS = ["SERVICE", "STATUS", "SOURCE"] as const
+const LOGIN_HINT_MESSAGE = "Run `workbench auth login <service>` to authenticate."
 const LOGIN_SELECTION_MESSAGE = "Select a service to log in to:"
 const LOGOUT_SELECTION_MESSAGE = "Select a stored service to log out:"
 const NO_STORED_CREDENTIALS_MESSAGE = "No stored credentials to remove."
@@ -29,6 +36,8 @@ export type AuthSubcommand = "login" | "logout"
 export interface AuthDeps {
   credentialsPath: string
   platform: NodeJS.Platform
+  env: Record<string, string | undefined>
+  listServices: () => readonly ServiceDefinition[]
   isStdinTTY: () => boolean
   promptSecret: (message: string) => Promise<string | null>
   selectService: (message: string, services: readonly ServiceChoice[]) => Promise<ServiceChoice | null>
@@ -43,6 +52,8 @@ function createDefaultDeps(
   return {
     credentialsPath: credentialsPath(),
     platform: process.platform,
+    env: process.env,
+    listServices,
     isStdinTTY: () => Boolean(ctx.stdin.isTTY),
     promptSecret: (message) => promptSecret(message, process.stdin, process.stdout),
     selectService: (message, services) => promptSelection(message, services, process.stdin, process.stdout),
@@ -58,11 +69,11 @@ export function createAuthCommands(overrides: Partial<AuthDeps> = {}) {
     {
       description: "Store credentials for external services",
       sections: [
-        { title: "SERVICES", body: servicesHelp(), literal: true },
+        { title: "SERVICES", body: servicesHelp((overrides.listServices ?? listServices)()), literal: true },
         {
           title: "NOTES",
           body: [
-            "Service names are case-insensitive. Omit <service> to pick from a numbered list.",
+            "Service names are case-insensitive. On login and logout, omit <service> to pick from a numbered list.",
             CREDENTIALS_LOCATION_NOTE,
             WINDOWS_CREDENTIALS_NOTE,
           ].join("\n"),
@@ -105,8 +116,36 @@ export function createAuthCommands(overrides: Partial<AuthDeps> = {}) {
           },
           runLogout,
           overrides
-        )
+        ),
+        createAuthStatusCommand(overrides)
       )
+  )
+}
+
+function createAuthStatusCommand(overrides: Partial<AuthDeps>) {
+  return defineCommand(
+    STATUS_SUBCOMMAND,
+    {
+      description: "Show which services are authenticated",
+      sections: [
+        {
+          title: "NOTES",
+          body: [
+            "Lists every supported service and where its credential comes from.",
+            "The environment variable overrides the stored credential; empty or whitespace-only values are ignored.",
+            "API keys are never printed. The credentials file is always read and validated.",
+          ].join("\n"),
+        },
+      ],
+    },
+    (command) =>
+      command.action(async (ctx) => {
+        const deps = createDefaultDeps(ctx, overrides)
+        const code = runStatus(deps)
+        if (code !== EXIT_CODES.ok) {
+          ctx.exitCode(code)
+        }
+      })
   )
 }
 
@@ -129,8 +168,8 @@ function createAuthServiceCommand(
   )
 }
 
-function servicesHelp(): string {
-  return listServices()
+function servicesHelp(services: readonly ServiceDefinition[]): string {
+  return services
     .map(
       (service) =>
         `  ${service.name} (${service.displayName})  ${service.authKind}; ${service.envVar} overrides stored credentials`
@@ -139,12 +178,13 @@ function servicesHelp(): string {
 }
 
 async function runLogin(serviceName: string | undefined, deps: AuthDeps): Promise<number> {
-  const namedService = serviceName === undefined ? undefined : resolveNamedService(serviceName)
+  const namedService =
+    serviceName === undefined ? undefined : resolveNamedService(serviceName, deps.listServices())
   if (!deps.isStdinTTY()) {
     throw new Error(INTERACTIVE_TTY_ERROR)
   }
 
-  const service = namedService ?? (await deps.selectService(LOGIN_SELECTION_MESSAGE, listServices()))
+  const service = namedService ?? (await deps.selectService(LOGIN_SELECTION_MESSAGE, deps.listServices()))
   if (!service) {
     deps.error(LOGIN_CANCELLED_MESSAGE)
     return EXIT_CODES.error
@@ -171,12 +211,12 @@ async function runLogin(serviceName: string | undefined, deps: AuthDeps): Promis
 
 async function runLogout(serviceName: string | undefined, deps: AuthDeps): Promise<number> {
   if (serviceName !== undefined) {
-    const service = resolveNamedService(serviceName)
+    const service = resolveNamedService(serviceName, deps.listServices())
     return logoutService(service.name, service.displayName, deps)
   }
 
   const credentials = readCredentials(deps.credentialsPath, deps.platform)
-  const storedServices = storedServiceChoices(credentials.services)
+  const storedServices = storedServiceChoices(credentials.services, deps.listServices())
   if (storedServices.length === 0) {
     deps.log(NO_STORED_CREDENTIALS_MESSAGE)
     return EXIT_CODES.ok
@@ -193,6 +233,57 @@ async function runLogout(serviceName: string | undefined, deps: AuthDeps): Promi
   return logoutService(selected.name, selected.displayName, deps)
 }
 
+function runStatus(deps: AuthDeps): number {
+  // Always read and validate the store first so malformed files or loose
+  // permissions fail the command even when an environment variable is set.
+  const credentials = readCredentials(deps.credentialsPath, deps.platform)
+
+  const services = deps.listServices().map((service) => ({
+    service,
+    source: credentialSource(service, deps.env, credentials.services),
+  }))
+  const rows = services.map(({ service, source }) => [
+    service.displayName,
+    source ? AUTHENTICATED_STATUS : UNAUTHENTICATED_STATUS,
+    source ?? NO_SOURCE,
+  ])
+
+  for (const line of formatStatusTable(rows)) {
+    deps.log(line)
+  }
+  if (services.some(({ source }) => source === undefined)) {
+    deps.log("")
+    deps.log(LOGIN_HINT_MESSAGE)
+  }
+  return EXIT_CODES.ok
+}
+
+function credentialSource(
+  service: ServiceDefinition,
+  env: AuthDeps["env"],
+  storedServices: Record<string, unknown>
+): string | undefined {
+  if (env[service.envVar]?.trim()) {
+    return service.envVar
+  }
+  if (Object.hasOwn(storedServices, service.name)) {
+    return STORED_CREDENTIALS_SOURCE
+  }
+  return undefined
+}
+
+function formatStatusTable(rows: ReadonlyArray<readonly string[]>): string[] {
+  const widths = STATUS_COLUMNS.map((header, index) =>
+    Math.max(header.length, ...rows.map((row) => row[index]?.length ?? 0))
+  )
+  const formatRow = (cells: readonly string[]) =>
+    cells
+      .map((cell, index) => cell.padEnd(widths[index] ?? 0))
+      .join("  ")
+      .trimEnd()
+  return [formatRow(STATUS_COLUMNS), ...rows.map((row) => formatRow(row))]
+}
+
 function logoutService(serviceName: string, displayName: string, deps: AuthDeps): number {
   const removed = removeCredential(deps.credentialsPath, serviceName, deps.platform)
   if (removed) {
@@ -203,20 +294,31 @@ function logoutService(serviceName: string, displayName: string, deps: AuthDeps)
   return EXIT_CODES.ok
 }
 
-function storedServiceChoices(services: Record<string, unknown>): ServiceChoice[] {
+function storedServiceChoices(
+  services: Record<string, unknown>,
+  serviceDefinitions: readonly ServiceDefinition[]
+): ServiceChoice[] {
   return Object.keys(services).map((name) => ({
     name,
-    displayName: findService(name)?.displayName ?? name,
+    displayName: findServiceInList(name, serviceDefinitions)?.displayName ?? name,
   }))
 }
 
-function resolveNamedService(name: string): ServiceDefinition {
-  const service = findService(name)
+function resolveNamedService(name: string, serviceDefinitions: readonly ServiceDefinition[]): ServiceDefinition {
+  const service = findServiceInList(name, serviceDefinitions)
   if (!service) {
-    const available = listServices()
+    const available = serviceDefinitions
       .map((candidate) => `${candidate.displayName} (${candidate.name})`)
       .join(", ")
     throw new CrustError("VALIDATION", `Unknown service "${name}". Available services: ${available}`)
   }
   return service
+}
+
+function findServiceInList(
+  name: string,
+  serviceDefinitions: readonly ServiceDefinition[]
+): ServiceDefinition | undefined {
+  const normalized = name.trim().toLowerCase()
+  return serviceDefinitions.find((service) => service.name === normalized)
 }

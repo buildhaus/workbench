@@ -15,7 +15,7 @@ import { captureExecute } from "crustjs/testing"
 import { buildApp } from "../app.ts"
 import { EXIT_CODES, type AuthDeps } from "../commands/auth.ts"
 import { INTERACTIVE_TTY_ERROR, type ServiceChoice } from "../auth/prompt.ts"
-import { TYPESAFE_SERVICE } from "../auth/registry.ts"
+import { TYPESAFE_SERVICE, type ServiceDefinition } from "../auth/registry.ts"
 import { saveCredential } from "../auth/store.ts"
 
 const PLATFORM = process.platform
@@ -27,6 +27,7 @@ interface Harness {
   credentialsPath: string
   stdout: string[]
   stderr: string[]
+  env: Record<string, string | undefined>
   deps: Partial<AuthDeps>
   control: {
     secret: string | null
@@ -44,6 +45,7 @@ function makeHarness(): Harness {
   const path = join(home, ".config", "workbench", "credentials.json")
   const stdout: string[] = []
   const stderr: string[] = []
+  const env: Record<string, string | undefined> = {}
   const control: Harness["control"] = {
     secret: API_KEY,
     selection: undefined,
@@ -55,6 +57,7 @@ function makeHarness(): Harness {
   const deps: Partial<AuthDeps> = {
     credentialsPath: path,
     platform: PLATFORM,
+    env,
     isStdinTTY: () => control.tty,
     promptSecret: async () => {
       control.promptCalls += 1
@@ -69,7 +72,16 @@ function makeHarness(): Harness {
       return services[0] ?? null
     },
   }
-  return { home, credentialsPath: path, stdout, stderr, deps, control, cleanup: () => rmSync(home, { recursive: true, force: true }) }
+  return {
+    home,
+    credentialsPath: path,
+    stdout,
+    stderr,
+    env,
+    deps,
+    control,
+    cleanup: () => rmSync(home, { recursive: true, force: true }),
+  }
 }
 
 async function withHarness(run: (harness: Harness) => Promise<void>): Promise<void> {
@@ -102,6 +114,7 @@ describe("auth framework routing", () => {
       expect(await runAuth(h, [])).toBe(EXIT_CODES.ok)
       expect(h.stdout.join("\n")).toContain("login")
       expect(h.stdout.join("\n")).toContain("logout")
+      expect(h.stdout.join("\n")).toContain("status")
     })
   })
 
@@ -109,6 +122,7 @@ describe("auth framework routing", () => {
     [["--help"], "Store credentials"],
     [["login", "--help"], "Store credentials for a service"],
     [["logout", "--help"], "Remove stored credentials for a service"],
+    [["status", "--help"], "Show which services are authenticated"],
   ])("prints help for %j and exits 0", async (argv, expected) => {
     await withHarness(async (h) => {
       expect(await runAuth(h, argv)).toBe(EXIT_CODES.ok)
@@ -133,6 +147,13 @@ describe("auth framework routing", () => {
   test("extra positionals exit 2 with a usage error", async () => {
     await withHarness(async (h) => {
       expect(await runAuth(h, ["login", "typesafe", "extra"])).toBe(2)
+      expect(h.stderr.join("\n")).toContain("extra")
+    })
+  })
+
+  test("extra positionals on status exit 2 with a usage error", async () => {
+    await withHarness(async (h) => {
+      expect(await runAuth(h, ["status", "extra"])).toBe(2)
       expect(h.stderr.join("\n")).toContain("extra")
     })
   })
@@ -355,6 +376,176 @@ describe("auth logout", () => {
       expect(await runAuth(h, ["logout"])).toBe(EXIT_CODES.error)
       expect(combinedOutput(h).toLowerCase()).toContain("cancel")
       expect(existsSync(h.credentialsPath)).toBe(true)
+    })
+  })
+})
+
+describe("auth status", () => {
+  const LOGIN_HINT = "Run `workbench auth login <service>` to authenticate."
+
+  function makeService(name: string, displayName: string, envVar: string): ServiceDefinition {
+    return { name, displayName, envVar, authKind: "api-key", credentialField: "apiKey" }
+  }
+
+  test("lists every registry service including unauthenticated ones", async () => {
+    await withHarness(async (h) => {
+      expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.ok)
+      const out = h.stdout.join("\n")
+      expect(out).toContain("SERVICE")
+      expect(out).toContain("STATUS")
+      expect(out).toContain("SOURCE")
+      expect(out).toContain("TypeSafe")
+      expect(out).toContain("Not authenticated")
+      expect(out).toContain("-")
+      expect(out).toContain(LOGIN_HINT)
+      expect(h.control.promptCalls).toBe(0)
+      expect(h.control.selectCalls).toBe(0)
+      expect(existsSync(h.credentialsPath)).toBe(false)
+    })
+  })
+
+  test("reports the environment variable as the source without printing the key", async () => {
+    await withHarness(async (h) => {
+      h.env.TYPESAFE_API_KEY = "  env-secret-key  "
+      expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.ok)
+      const out = h.stdout.join("\n")
+      expect(out).toContain("Authenticated")
+      expect(out).toContain("TYPESAFE_API_KEY")
+      expect(out).not.toContain("Not authenticated")
+      expect(out).not.toContain(LOGIN_HINT)
+      expect(combinedOutput(h)).not.toContain("env-secret-key")
+    })
+  })
+
+  test("prefers the environment variable over a stored credential", async () => {
+    await withHarness(async (h) => {
+      seedCredential(h.credentialsPath, "typesafe", "stored-secret-key")
+      h.env.TYPESAFE_API_KEY = "env-secret-key"
+      expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.ok)
+      const out = combinedOutput(h)
+      expect(out).toContain("TYPESAFE_API_KEY")
+      expect(out).not.toContain("Stored credentials")
+      expect(out).not.toContain("env-secret-key")
+      expect(out).not.toContain("stored-secret-key")
+    })
+  })
+
+  test("ignores empty and whitespace-only environment variables", async () => {
+    await withHarness(async (h) => {
+      for (const value of ["", "   "]) {
+        h.env.TYPESAFE_API_KEY = value
+        expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.ok)
+        expect(h.stdout.join("\n")).toContain("Not authenticated")
+        expect(h.stdout.join("\n")).toContain(LOGIN_HINT)
+        h.stdout.length = 0
+      }
+
+      seedCredential(h.credentialsPath, "typesafe", "stored-secret-key")
+      h.env.TYPESAFE_API_KEY = "   "
+      expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.ok)
+      const out = h.stdout.join("\n")
+      expect(out).toContain("Stored credentials")
+      expect(out).not.toContain("TYPESAFE_API_KEY")
+      expect(out).not.toContain("Not authenticated")
+      expect(combinedOutput(h)).not.toContain("stored-secret-key")
+    })
+  })
+
+  test("reports a stored credential without printing the key", async () => {
+    await withHarness(async (h) => {
+      seedCredential(h.credentialsPath, "typesafe", "stored-secret-key")
+      expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.ok)
+      const out = h.stdout.join("\n")
+      expect(out).toContain("Authenticated")
+      expect(out).toContain("Stored credentials")
+      expect(out).not.toContain(LOGIN_HINT)
+      expect(combinedOutput(h)).not.toContain("stored-secret-key")
+    })
+  })
+
+  test("ignores orphaned stored credentials", async () => {
+    await withHarness(async (h) => {
+      seedCredential(h.credentialsPath, "orphan", "orphan-secret-key")
+      expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.ok)
+      const out = combinedOutput(h)
+      expect(out).toContain("TypeSafe")
+      expect(out).toContain("Not authenticated")
+      expect(out).not.toContain("orphan")
+      expect(out).not.toContain("orphan-secret-key")
+      expect(out).not.toContain("Stored credentials")
+    })
+  })
+
+  test("lists injected registry services in order with independent status and source", async () => {
+    await withHarness(async (h) => {
+      const services = [
+        makeService("alpha", "Alpha", "ALPHA_API_KEY"),
+        makeService("beta", "Beta", "BETA_API_KEY"),
+        makeService("gamma", "Gamma", "GAMMA_API_KEY"),
+      ]
+      h.deps.listServices = () => services
+      h.env.ALPHA_API_KEY = "alpha-secret-key"
+      seedCredential(h.credentialsPath, "beta", "beta-secret-key")
+
+      expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.ok)
+      const expectedTable = [
+        "SERVICE  STATUS             SOURCE",
+        "Alpha    Authenticated      ALPHA_API_KEY",
+        "Beta     Authenticated      Stored credentials",
+        "Gamma    Not authenticated  -",
+        "",
+        LOGIN_HINT,
+      ].join("\n")
+      expect(h.stdout.join("\n")).toBe(expectedTable)
+      expect(combinedOutput(h)).not.toContain("alpha-secret-key")
+      expect(combinedOutput(h)).not.toContain("beta-secret-key")
+    })
+  })
+
+  test.each([
+    [
+      "malformed JSON",
+      '{"version":1,"services":{"typesafe":{"apiKey":"super-secret-key"',
+      "not valid JSON",
+    ],
+    ["unexpected format", '{"version":1,"services":[]}', "unexpected format"],
+    ["unsupported version", '{"version":2,"services":{}}', "unsupported version"],
+  ])("surfaces %s even when an environment variable is set", async (_name, contents, expected) => {
+    await withHarness(async (h) => {
+      mkdirSync(dirname(h.credentialsPath), { recursive: true })
+      writeFileSync(h.credentialsPath, contents, { mode: 0o600 })
+      h.env.TYPESAFE_API_KEY = "env-secret-key"
+
+      expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.error)
+      expect(h.stdout).toEqual([])
+      expect(h.stderr.join("\n")).toContain(expected)
+      expect(combinedOutput(h)).not.toContain("super-secret-key")
+      expect(combinedOutput(h)).not.toContain("env-secret-key")
+    })
+  })
+
+  test("surfaces loose Unix permissions even when an environment variable is set", async () => {
+    if (!UNIX) return
+    await withHarness(async (h) => {
+      seedCredential(h.credentialsPath, "typesafe", "super-secret-key")
+      chmodSync(h.credentialsPath, 0o644)
+      h.env.TYPESAFE_API_KEY = "env-secret-key"
+
+      expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.error)
+      expect(h.stdout).toEqual([])
+      expect(h.stderr.join("\n")).toContain("chmod 600")
+      expect(combinedOutput(h)).not.toContain("super-secret-key")
+      expect(combinedOutput(h)).not.toContain("env-secret-key")
+    })
+  })
+
+  test("works without a TTY and never prompts", async () => {
+    await withHarness(async (h) => {
+      h.control.tty = false
+      expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.ok)
+      expect(h.stdout.join("\n")).toContain("TypeSafe")
+      expect(h.control.promptCalls).toBe(0)
+      expect(h.control.selectCalls).toBe(0)
     })
   })
 })
