@@ -237,34 +237,38 @@ function runStatus(deps: AuthDeps): number {
   // permissions fail the command even when an environment variable is set.
   const credentials = readCredentials(deps.credentialsPath, deps.platform)
 
-  let hasUnauthenticated = false
-  const rows = deps.listServices().map((service) => {
-    const hasEnv = Boolean(deps.env[service.envVar]?.trim())
-    const hasStored = Object.hasOwn(credentials.services, service.name)
-    const authenticated = hasEnv || hasStored
-    if (!authenticated) {
-      hasUnauthenticated = true
-    }
-    const source = hasEnv
-      ? service.envVar
-      : hasStored
-        ? STORED_CREDENTIALS_SOURCE
-        : NO_SOURCE
-    return [
-      service.displayName,
-      authenticated ? AUTHENTICATED_STATUS : UNAUTHENTICATED_STATUS,
-      source,
-    ]
-  })
+  const services = deps.listServices().map((service) => ({
+    service,
+    source: credentialSource(service, deps.env, credentials.services),
+  }))
+  const rows = services.map(({ service, source }) => [
+    service.displayName,
+    source ? AUTHENTICATED_STATUS : UNAUTHENTICATED_STATUS,
+    source ?? NO_SOURCE,
+  ])
 
   for (const line of formatStatusTable(rows)) {
     deps.log(line)
   }
-  if (hasUnauthenticated) {
+  if (services.some(({ source }) => source === undefined)) {
     deps.log("")
     deps.log(LOGIN_HINT_MESSAGE)
   }
   return EXIT_CODES.ok
+}
+
+function credentialSource(
+  service: ServiceDefinition,
+  env: AuthDeps["env"],
+  storedServices: Record<string, unknown>
+): string | undefined {
+  if (env[service.envVar]?.trim()) {
+    return service.envVar
+  }
+  if (Object.hasOwn(storedServices, service.name)) {
+    return STORED_CREDENTIALS_SOURCE
+  }
+  return undefined
 }
 
 function formatStatusTable(rows: ReadonlyArray<readonly string[]>): string[] {
