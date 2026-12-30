@@ -74,6 +74,7 @@ workflow:
         status: reviewed
     - name: commit
       agent: committer
+      status: null
 ```
 
 - Each gate without `review.status` relies on the `review.agent` default (`reviewer`) and defers the step's own `status` until the review passes.

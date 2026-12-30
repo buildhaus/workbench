@@ -115,7 +115,7 @@ Only `name` and `agent` are required.
 | `manual_review` | `false` | When `true`, `/implement` pauses for approval after the step (and its review gate when declared). For a step whose agent supports a propose/apply split (such as `submit`) it is a pre-action gate: the agent proposes, you approve or give feedback, then it applies. Ignored by direct stage commands; no effect on disabled steps. |
 | `condition` | `""` | Freeform natural-language condition evaluated by `/implement` at forward dispatch. Empty or whitespace means unconditional; fail-open; ignored by direct stage commands and on disabled steps. |
 | `instructions` | — | Repository-relative path to a file of repository-specific instructions passed to the step's agent and its review gate. The file must exist. The `documenter` also resolves it when run directly. |
-| `status` | — | Status set when the step succeeds. A string, or `null` for a statusless step that records no issue status (never `needs-revision`). |
+| `status` | — | Status set when the step succeeds. Required on every enabled step (a string, or `null` for a statusless step that records no issue status; never `needs-revision`); disabled steps may omit it. |
 | `review` | — | Review gate object run after the step succeeds. Only valid on a status-bearing step; `status: null` with `review` is rejected. |
 | `review.agent` | `reviewer` | Agent body name of the review agent. |
 | `review.rubric` (required when `review` is present) | — | Rubric name, resolving to `.workbench/workflow/rubrics/{rubric}.yml`. Required in both the schema and flow validation. |
@@ -125,7 +125,7 @@ Only `name` and `agent` are required.
 
 - **Names** — step names must be unique. `name`, `agent` and `review.agent` must match `^[a-z][a-z0-9-]*$`.
 - **Statuses** — all configured string `status` and `review.status` values must match the same pattern, must be unique across every step (including disabled steps), and must not be `needs-revision` or `decomposed`. `status: null` is not a status value and may repeat.
-- **Completion status** — a step's **completion status** is `review.status` when present, otherwise `status` when it is a string. A `status: null` step has no completion status. Every enabled step except the last enabled step must declare a completion status (`status` string or `null`, or `review.status`); the last enabled step may omit `status`, and disabled steps may omit it. A `status: null` step must not declare `review` or `review.status`.
+- **Completion status** — a step's **completion status** is `review.status` when present, otherwise `status` when it is a string. A `status: null` step has no completion status. Every enabled step must declare a completion status (`status` string or `null`, or `review.status`); disabled steps may omit it. A `status: null` step must not declare `review` or `review.status`.
 - **Unknown keys** — rejected by the settings schema at `.workbench/schemas/settings.json`.
 
 See [`settings.yml`](/reference/settings-yml/) for the full key reference, schema and defaults.
@@ -139,7 +139,7 @@ Steps are data in `workflow.steps`: add, remove, reorder or disable entries to c
 Insert an entry in `workflow.steps` at the desired position, with:
 
 - a `name` and an `agent`
-- a declared status (`status` string or `null`, or `review.status`), unless it is the last enabled step; use `status: null` for a statusless step
+- a declared status (`status` string or `null`, or `review.status`); use `status: null` for a statusless step
 - an agent body file that exists at `.workbench/workflow/agents/{agent}.body.md`
 
 A step's status becomes an allowed status value once configured.
@@ -177,6 +177,7 @@ workflow:
         status: verify-reviewed
     - name: commit
       agent: committer
+      status: null
 ```
 
 Omitting `enabled` and `manual_review` uses their defaults. `verifier` is not a shipped agent, so create `.workbench/workflow/agents/verifier.body.md` before enabling the step.
@@ -185,7 +186,7 @@ For a fully shipped example that adds a step with `instructions` and a `docs` re
 
 ### Removing a step
 
-Delete the entry from `workflow.steps`. The remaining flow must still pass flow validation: for example, every enabled step other than the last enabled step still declares `status` (string or `null`) or `review.status`, and statuses stay unique.
+Delete the entry from `workflow.steps`. The remaining flow must still pass flow validation: for example, every enabled step still declares `status` (string or `null`) or `review.status`, and statuses stay unique.
 
 :::tip[Only want to skip it?]
 [Disable the step](#disabling-a-step) instead, so its status stays valid.
@@ -503,7 +504,7 @@ Flow validation runs inside `/implement`, before any agent is dispatched; there 
 ```text
 Workflow validation failed
 - Reason: <one line per failed rule>
-- Remediation: fix the `workflow` section in .workbench/settings.yml, or remove it to use the default flow
+- Remediation: fix the `workflow` section in .workbench/settings.yml (for an enabled step missing `status`, add `status: null`), or remove it to use the default flow
 ```
 
 Match the reason to the rule:
@@ -513,7 +514,7 @@ Match the reason to the rule:
 | Step names are unique | Rename the steps uniquely. |
 | Non-null statuses are unique: every string `status` and `review.status` across all configured steps, including disabled steps | Assign distinct status values. |
 | No status is `needs-revision` or `decomposed` | Choose a different status value. |
-| Every enabled step other than the last enabled step declares a status (`status` string or `null`, or `review.status`) | Add `status` (use `null` for statusless) or `review.status` to the step. |
+| Every enabled step declares a status (`status` string or `null`, or `review.status`) | Add `status` (use `null` for statusless, including a last `commit` step that omits it) or `review.status` to the step. |
 | A step with `status: null` does not declare `review` or `review.status` | Remove the review gate or give the step a string status. |
 | At least one step is enabled | Set `enabled: true` on at least one step or remove the `enabled: false` overrides. |
 | A step declaring `review` also declares `review.rubric` (the schema also requires it) | Add `review.rubric` to the gate. |

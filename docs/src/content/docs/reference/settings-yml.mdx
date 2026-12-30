@@ -62,7 +62,7 @@ The ordered steps `/implement` runs, plus settings for the review loop. See [Wor
 <details>
 <summary>Schema description</summary>
 
-"Ordered workflow steps run by /implement. The shipped .workbench/settings.yml includes the default workflow; when the section is absent, the built-in default flow in .workbench/workflow/skills/implement/SKILL.md applies. Every enabled step except the last enabled step must declare `status` (a string or null) or `review.status`; the last enabled step may omit `status`."
+"Ordered workflow steps run by /implement. The shipped .workbench/settings.yml includes the default workflow; when the section is absent, the built-in default flow in .workbench/workflow/skills/implement/SKILL.md applies. Every enabled step must declare `status` (a string or null) or `review.status`; disabled steps may omit it."
 
 The flow validation rule is the last *enabled* step.
 
@@ -114,14 +114,14 @@ Each step needs a `name` and an `agent`, and unknown keys in a step are not allo
 | `manual_review` | boolean | `false` | When true, `/implement` pauses for user approval or feedback after the step (and its review gate, when declared). For a step whose agent supports a propose/apply split (such as `submit`) it is a pre-action gate: the agent proposes, you approve or give feedback, then it applies. Ignored by direct commands; no effect on disabled steps. |
 | `condition` | string | `""` | Freeform natural-language condition describing when the step should run, evaluated by `/implement` at dispatch time. Fail-open (the step is skipped only when the condition is clearly not satisfied). Absent, empty or whitespace-only means unconditional. Ignored on disabled steps and by direct stage commands. |
 | `instructions` | string, `minLength: 1` | — | Repository-relative path to a file of repository-specific instructions passed to the step's agent. Flow validation requires the file to exist. |
-| `status` | string or `null` | — | Status set on success, or `null` for a statusless step that records no issue status. |
+| `status` | string or `null` | — | Status set on success, or `null` for a statusless step that records no issue status. Required on every enabled step (`status` or `review.status`); disabled steps may omit it. |
 | `review` | object | — | Review gate run after the step succeeds. Rejected on a `status: null` step. See [Review fields](#review-fields). |
 
 **Rules**
 
 - **Names** — `name` and `agent` use the lowercase pattern `^[a-z][a-z0-9-]*$`, and step names must be unique.
 - **Statuses** — all configured string `status` and `review.status` values use the same pattern, must be unique across every step including disabled steps, and must not be `needs-revision` or `decomposed`. `status: null` is not a status value and may repeat.
-- **Completion status** — a step's completion status is `review.status` when present, otherwise `status` when it is a string. A `status: null` step has no completion status. Every enabled step other than the last enabled step must declare a completion status (`status` string or `null`, or `review.status`); the last enabled step may omit `status`, and disabled steps may omit it. A `status: null` step must not declare `review` or `review.status`.
+- **Completion status** — a step's completion status is `review.status` when present, otherwise `status` when it is a string. A `status: null` step has no completion status. Every enabled step must declare a completion status (`status` string or `null`, or `review.status`); disabled steps may omit it. A `status: null` step must not declare `review` or `review.status`.
 - **Unknown keys** — rejected by the settings schema at `.workbench/schemas/settings.json`.
 
 ### Review fields
@@ -376,7 +376,7 @@ Flow validation runs inside `/implement` before any agent is dispatched, and cov
 1. step names are not unique;
 2. non-null statuses — every string `status` and `review.status` across all configured steps, including disabled steps — are not unique;
 3. any status equals `needs-revision` or `decomposed`;
-4. any enabled step other than the last enabled step does not declare a completion status (`status` string or `null`, or `review.status`); the last enabled step may omit `status`, and disabled steps may omit it;
+4. an enabled step does not declare `status` (a string or `null`) or `review.status`; disabled steps may omit it;
 5. a step with `status: null` declares `review` or `review.status`;
 6. no step is enabled;
 7. a step declaring `review` also lacks `review.rubric`;
@@ -388,7 +388,7 @@ On failure, `/implement` stops with:
 ```text
 Workflow validation failed
 - Reason: <one line per failed rule>
-- Remediation: fix the `workflow` section in .workbench/settings.yml, or remove it to use the default flow
+- Remediation: fix the `workflow` section in .workbench/settings.yml (for an enabled step missing `status`, add `status: null`), or remove it to use the default flow
 ```
 
 Flow validation does not check that a `review.rubric` file exists; the reviewer handles a missing rubric. There is no CLI workflow-validation command. See [Flow validation](/configuring-it/workflow-steps/#flow-validation) for how to fix each failure.

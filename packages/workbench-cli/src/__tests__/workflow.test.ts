@@ -85,8 +85,8 @@ function flowInvariantErrors(workflow: Workflow): string[] {
   if (new Set(statuses).size !== statuses.length) errors.push("statuses are not unique")
   if (statuses.some((status) => RESERVED_STATUSES.includes(status))) errors.push("reserved status used")
   if (enabled.length === 0) errors.push("no step is enabled")
-  if (enabled.slice(0, -1).some((step) => !declaresStatus(step))) {
-    errors.push("an enabled step other than the last does not declare a status")
+  if (enabled.some((step) => !declaresStatus(step))) {
+    errors.push("an enabled step does not declare a status")
   }
   if (workflow.steps.some((step) => step.status === null && step.review !== undefined)) {
     errors.push("a status: null step declares review")
@@ -163,7 +163,7 @@ describe("settings schema: workflow", () => {
       steps: [
         { name: "ticket", agent: "ticketer", manual_review: false, status: "open" },
         { name: "plan", agent: "planner", manual_review: true, status: "planned" },
-        { name: "commit", agent: "committer", manual_review: true },
+        { name: "commit", agent: "committer", manual_review: true, status: null },
       ],
     }
 
@@ -184,7 +184,7 @@ describe("settings schema: workflow", () => {
           condition: "only when complexity is high",
         },
         { name: "plan", agent: "planner", status: "planned", condition: "   " },
-        { name: "commit", agent: "committer", condition: "only when research has been done" },
+        { name: "commit", agent: "committer", status: null, condition: "only when research has been done" },
       ],
     }
 
@@ -214,13 +214,13 @@ describe("settings schema: workflow", () => {
     expect(flowInvariantErrors(workflow)).toEqual([])
   })
 
-  test("accepts a last enabled step omitting status and a disabled step omitting status", async () => {
+  test("accepts a disabled step omitting status", async () => {
     const schema = await readSchema()
     const workflow: Workflow = {
       steps: [
         { name: "ticket", agent: "ticketer", status: "open", manual_review: false },
         { name: "commit", agent: "committer", enabled: false, manual_review: false },
-        { name: "submit", agent: "submitter", manual_review: false },
+        { name: "submit", agent: "submitter", manual_review: false, status: null },
       ],
     }
 
@@ -233,7 +233,7 @@ describe("settings schema: workflow", () => {
     const workflow: Workflow = {
       steps: [
         { name: "plan", agent: "planner", status: "planned", instructions: "docs/instructions.md" },
-        { name: "commit", agent: "committer" },
+        { name: "commit", agent: "committer", status: null },
       ],
     }
 
@@ -277,6 +277,15 @@ describe("settings schema: workflow", () => {
           { name: "ticket", agent: "ticketer", status: "open" },
           { name: "commit", agent: "committer" },
           { name: "submit", agent: "submitter", status: null },
+        ],
+      },
+    ],
+    [
+      "an enabled last step that omits status",
+      {
+        steps: [
+          { name: "ticket", agent: "ticketer", status: "open" },
+          { name: "commit", agent: "committer" },
         ],
       },
     ],

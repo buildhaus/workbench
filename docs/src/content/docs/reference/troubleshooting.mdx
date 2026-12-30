@@ -482,7 +482,7 @@ Confirm only if you intend to continue from that status, or set the status to th
 ```text
 Workflow validation failed
 - Reason: <one line per failed rule>
-- Remediation: fix the `workflow` section in .workbench/settings.yml, or remove it to use the default flow
+- Remediation: fix the `workflow` section in .workbench/settings.yml (for an enabled step missing `status`, add `status: null`), or remove it to use the default flow
 ```
 
 A flow is valid when:
@@ -490,7 +490,7 @@ A flow is valid when:
 - step names are unique;
 - non-null statuses — every string `status` and `review.status` across all configured steps, including disabled steps — are unique;
 - no status is `needs-revision` or `decomposed`;
-- every enabled step other than the last enabled step declares a completion status (`status` string or `null`, or `review.status`); the last enabled step may omit `status`, and disabled steps may omit it;
+- every enabled step declares `status` (a string or `null`) or `review.status`; disabled steps may omit it;
 - a step with `status: null` does not declare `review` or `review.status`;
 - at least one step is enabled;
 - a step declaring `review` also declares `review.rubric`;

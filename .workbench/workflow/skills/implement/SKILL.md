@@ -95,7 +95,7 @@ Validate the resolved flow before any dispatch. Hard-stop when any of the follow
 - step names are not unique
 - statuses (every string `status` and every `review.status` across all configured steps) are not unique
 - any status equals `needs-revision` or `decomposed`
-- an enabled step other than the last enabled step does not declare a completion status (a `status` key with a string or `null` value, or a `review.status`); the last enabled step may omit `status` for backward compatibility, and disabled steps may omit it
+- an enabled step does not declare `status` (a string or `null`) or `review.status`; disabled steps may omit it
 - a step with `status: null` declares `review` or `review.status`
 - no step is enabled
 - a step declares `review` without `review.rubric`
@@ -107,8 +107,10 @@ On failure, stop with:
 ```text
 Workflow validation failed
 - Reason: <one line per failed rule>
-- Remediation: fix the `workflow` section in .workbench/settings.yml, or remove it to use the default flow
+- Remediation: fix the `workflow` section in .workbench/settings.yml (for an enabled step missing `status`, add `status: null`), or remove it to use the default flow
 ```
+
+Existing workbenches can have a last `commit` step with no `status`; that step now fails validation, and the remediation tells the user to add `status: null` to it.
 
 ## Status Model
 
@@ -428,5 +430,5 @@ Report output detail: on every run, save the report as a new output using the PM
 To change workflow behavior:
 
 1. For one project, change the `workflow` section in `.workbench/settings.yml`.
-2. For the shipped default, change the Default Flow block in this file, then update `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts` to match; the drift tests in `packages/workbench-cli/src/__tests__/workflow.test.ts` enforce parity. Update `.workbench/settings.yml` too, keeping only this repository's `document` step and documentation-only `execute` condition on top of the default. Keep its statuses aligned with the PM status lifecycle. Statusless steps (`prepare`, `commit`, `submit` in the default flow) must state `status: null` explicitly; only the last enabled step may omit `status`.
+2. For the shipped default, change the Default Flow block in this file, then update `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts` to match; the drift tests in `packages/workbench-cli/src/__tests__/workflow.test.ts` enforce parity. Update `.workbench/settings.yml` too, keeping only this repository's `document` step and documentation-only `execute` condition on top of the default. Keep its statuses aligned with the PM status lifecycle. Every enabled step must state its status explicitly (`status` string or `null`, or `review.status`); statusless steps (`prepare`, `commit`, `submit` in the default flow) state `status: null`. Disabled steps may omit `status`.
 3. Keep `/implement` command wrappers generic: no step names, no status lists, no sequence outside this skill.

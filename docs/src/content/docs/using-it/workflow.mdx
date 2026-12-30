@@ -103,7 +103,7 @@ none → open → researched → planned → implemented → reviewed
 
 - **Setting a status** — a step's `status` is set when the step succeeds. A step with a review gate may also have a `review.status`, set when its review passes.
 - **Two-stage `execute`** — it sets `implemented` after the executer, then `reviewed` after the code review passes.
-- **Statusless steps** — `prepare`, `commit` and `submit` declare `status: null`, so they never change the label. Any step can be statusless, but only the last enabled step may omit `status`.
+- **Statusless steps** — `prepare`, `commit` and `submit` declare `status: null`, so they never change the label. Any step can be statusless. Every enabled step must declare `status` (a string or `null`) or `review.status`; disabled steps may omit it.
 - **Special statuses** — statuses come from the configured workflow. `needs-revision` is a special status valid at any point, and `decomposed` is terminal.
 
 Status is stored as labels on the project management issue, and non-status labels are always preserved:
