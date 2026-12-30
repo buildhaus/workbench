@@ -69,6 +69,15 @@ For the complete command reference, see [CLI commands](/reference/cli-commands/)
 Upgrading from an earlier version? See [UPGRADING.md](https://github.com/buildhaus/workbench/blob/main/UPGRADING.md) for breaking changes by version.
 :::
 
+### Upgrading the CLI and your workbench
+
+Each released CLI version is tied to a matching Workbench release tag, for example CLI version `0.4.6` and tag `v0.4.6`. To upgrade a workbench:
+
+1. Update the CLI: `npm install -g @buildhaus/workbench`.
+2. Run `workbench sync` in the workbench root.
+
+`workbench sync` pulls `buildhaus/workbench` at the release tag matching the installed CLI version; see [Syncing updates](/using-it/syncing-updates/). A CLI built from source with no matching release tag fails `init` and `sync` with an error naming the tag.
+
 ## Windows
 
 Workbench runs natively on Windows. PowerShell is the supported shell.
@@ -107,7 +116,7 @@ Running `workbench init` starts an interactive flow:
 
 1. **Source repository**
 
-   The workbench template to clone. The default is `buildhaus/workbench`.
+   The workbench template to clone. The default is `buildhaus/workbench`, which clones the release tag matching the installed CLI version (for example `v0.4.6`). A custom repository is cloned at its default branch.
 
 2. **Local folder name**
 
@@ -115,7 +124,7 @@ Running `workbench init` starts an interactive flow:
 
 3. **Clone**
 
-   The template is cloned into the folder and initialised as its own git repository.
+   The template is cloned into the folder — the matching release tag for the official source, or the default branch for a custom source — and initialised as its own git repository.
 
 4. **Optional private remote**
 
@@ -180,13 +189,14 @@ The outcomes depend on which flags you pass:
 - **Without `--code-repository` or `--resource-repository`**, `init --no-tui` only initialises the workbench and tells you to run `workbench setup` later.
 - **With one or more repository flags**, setup runs in the same command, adding submodules, writing configuration and committing the result.
 - **With `--remote`**, it creates a private repository named `<org>/<name>` and sets it as `origin`.
+- **With the default `--source buildhaus/workbench`**, `init` clones the release tag matching the installed CLI version (for example `v0.4.6`). Any other `--source` is cloned at its default branch.
 
 These are the common flags. See [CLI commands](/reference/cli-commands/#workbench-init) for the full reference.
 
 | Flag | Description | Default |
 |---|---|---|
 | `--name <name>` | Name for the local folder | `workbench` |
-| `--source <repo>` | Source repository to clone from | `buildhaus/workbench` |
+| `--source <repo>` | Source repository to clone from; the official default clones its release tag, a custom source its default branch | `buildhaus/workbench` |
 | `--remote` | Create a private GitHub repository and set it as `origin` | `false` |
 | `--org <name>` | GitHub organisation for the remote and setup | authenticated `gh` user when omitted |
 | `--code-repository <url>` | Code repository URL (repeatable) | — |
@@ -225,6 +235,8 @@ workbench setup
 
 Run `workbench setup` from the workbench root. It requires `gh` authentication and checks that the root contains `projects/` and `resources/`.
 
+A manual `git clone` gets the template's default branch, not the release tag matching your installed CLI version. To upgrade a workbench to the release matching the installed CLI version, update the CLI and run `workbench sync` (see [Upgrading the CLI and your workbench](#upgrading-the-cli-and-your-workbench)).
+
 ### Interactively
 
 `workbench setup` opens a main menu with `init` (run the setup wizard) and `exit`. Selecting `init` runs the same organisation, code repositories, resource repositories, branches and project management backend wizard as `init`.
@@ -246,7 +258,7 @@ workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/
 
 A successful install and setup leaves you with:
 
-- **`.workbench/config.yaml`** — the selected GitHub organisation, the code and resource repositories with their branches, and the source repository recorded by `workbench init` and preserved by `workbench setup`.
+- **`.workbench/config.yaml`** — the selected GitHub organisation, the code and resource repositories with their branches, and the source recorded by `workbench init` and preserved by `workbench setup`: `source.repository` as you gave it and `source.branch` as the actual cloned ref (the release tag for the official source, or the default branch for a custom source).
 - **`.workbench/settings.yml`** — the chosen project management backend in `project_management`. See the [`settings.yml`](/reference/settings-yml/) reference.
 - **MCP configuration** — `.opencode/opencode.json` and `.mcp.json` carry the chosen tracker's MCP server (`linear` or `clickup`); `github-issues` leaves both server maps empty. See [Linear](/configuring-it/linear/) or [ClickUp](/configuring-it/clickup/).
 - **Git submodules** — code repositories under `projects/` and resource repositories under `resources/`.
@@ -378,6 +390,13 @@ A configured workbench already exists. You see the first message with `setup --n
 <summary>`Not a valid workbench repo root (missing projects/ or resources/ directory).`</summary>
 
 You are not in a workbench root. Run setup from the workbench root.
+
+</details>
+
+<details>
+<summary>`Release tag v0.4.6 not found in buildhaus/workbench. This CLI version has no matching release.`</summary>
+
+The installed CLI version has no matching release tag in `buildhaus/workbench`. Update the CLI to a released version, then try again. `init` leaves no folder behind and `sync` makes no changes.
 
 </details>
 

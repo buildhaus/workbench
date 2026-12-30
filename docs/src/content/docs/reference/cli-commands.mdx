@@ -15,9 +15,9 @@ Those are harness slash commands, which drive the agent workflow. See [Slash com
 
 | Command | What it does |
 |---|---|
-| [`workbench init`](#workbench-init) | Creates a new workbench by cloning the source |
+| [`workbench init`](#workbench-init) | Creates a new workbench by cloning the matching release tag (official source) or a custom source's default branch |
 | [`workbench setup`](#workbench-setup) | Sets up an existing workbench repository |
-| [`workbench sync`](#workbench-sync) | Syncs workbench files from the source repository |
+| [`workbench sync`](#workbench-sync) | Syncs workbench files from `buildhaus/workbench` at the release tag matching the CLI version |
 | [`workbench auth login`](#login) | Stores credentials for a service |
 | [`workbench auth logout`](#logout) | Removes stored credentials for a service |
 | [`workbench auth status`](#status) | Shows which services are authenticated and where the credential comes from |
@@ -114,7 +114,7 @@ workbench init --no-tui --name my-project --remote --org myorg --code-repository
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--name <string>` | string | `"workbench"` | Name for the local folder |
-| `--source <string>` | string | `"buildhaus/workbench"` | Source repository to clone from |
+| `--source <string>` | string | `"buildhaus/workbench"` | Source repository to clone from; the official default clones the release tag matching the CLI version, a custom source its default branch |
 | `--remote` | boolean | `false` | Create a private GitHub repo and set as origin |
 | `--org <string>` | string | — | GitHub organization name |
 | `--code-repository <string>...` | string, repeatable | `[]` | Code repository URL (can be repeated) |
@@ -134,6 +134,7 @@ workbench init --no-tui --name my-project --remote --org myorg --code-repository
 
 `init` prompts for the source repository and local folder name, clones, offers an optional private GitHub remote, then offers to run the setup wizard.
 
+- The default source `buildhaus/workbench` clones the release tag matching the installed CLI version (for example `v0.4.6`); a custom source clones its default branch.
 - `--org` seeds the remote's organisation choice and `--pm` seeds the wizard's backend.
 - If you skip the wizard it prints `To set up your workbench later, run: workbench setup`.
 
@@ -156,12 +157,14 @@ Both messages print on stderr, exit `1`, and write nothing.
 
 In non-interactive mode, `init`:
 
-- clones a shallow, single-branch copy of `https://github.com/<source>.git` (or `--source` as given when it contains `://`) into `./<name>/`;
+- clones a shallow, single-branch copy into `./<name>/`: for the official source, `https://github.com/buildhaus/workbench.git` at the release tag matching the installed CLI version (for example `v0.4.6`); for a custom source, the source URL (or `https://github.com/<source>.git` when it contains no `://`) at its default branch, whatever its name. A missing matching tag stops with an error naming the tag and creates no folder;
 - removes `packages`, `.github`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` and `docs`;
 - removes the documentation step (and the documentation-only `execute` condition) from `.workbench/settings.yml` when present, printing `Removed the documentation step from .workbench/settings.yml` (see [Workflow steps](/configuring-it/workflow-steps/)); the resulting workflow is the default seven-step flow;
-- records `source.repository` and `source.branch: main` in `.workbench/config.yaml`;
+- records `source.repository` as given and `source.branch` as the actual cloned ref (the release tag for the official source, or the detected default branch for a custom source) in `.workbench/config.yaml`;
 - writes `.workbench/sync-manifest.json` with SHA-256 hashes of the managed files, recorded in the `Source Import` commit (`{}` when the source declares no `sync.paths`);
 - re-initialises git by removing `.git`, running `git init -b main`, staging everything and committing `Source Import`.
+
+If any step after validation fails, `init` restores the working directory and removes the target folder.
 
 ### With a private remote
 
@@ -249,7 +252,7 @@ It runs `gh auth status`, then applies the same setup as `init`: it writes `.wor
 
 ## workbench sync
 
-Fetches the source workbench and syncs the paths declared in `sync.paths` into your workbench, skipping locally changed files.
+Fetches `buildhaus/workbench` at the release tag matching the installed CLI version and syncs the paths declared in `sync.paths` into your workbench, skipping locally changed files.
 
 ```bash
 workbench sync
@@ -265,17 +268,18 @@ It also has the global `help` and `json` options. There is no dry-run, branch or
 **It needs**
 
 - to be run from the workbench root
-- `.workbench/config.yaml` with `source.repository` and `source.branch`
+- a readable `.workbench/config.yaml`; the `source` block is not required, and any saved `source.repository` and `source.branch` values are ignored
+- the release tag matching the installed CLI version (for example `v0.4.6`) to exist in `buildhaus/workbench`
 - a clean git working tree
 - a readable `.workbench/sync-manifest.json` when present for a normal sync; a missing manifest is fine because sync bootstraps per file from the most recent `chore: sync workbench from …` or `Source Import` commit that changed that path (`--force` ignores and rebuilds a corrupt manifest)
 - a readable local `.workbench/settings.yml` so sync can re-apply the tracker MCP server to `.opencode/opencode.json`
 - a source whose `.workbench/settings.yml` declares `sync.paths`
 
-It uses git over HTTPS and does not require `gh` authentication.
+It always pulls from `buildhaus/workbench` over HTTPS and does not require `gh` authentication. If the matching release tag is missing, it returns `Error: Release tag v0.4.6 not found in buildhaus/workbench. This CLI version has no matching release.` and exits `1` without changing anything.
 
-**Before the confirmation prompt**, it clones the source shallowly at `source.branch`, reads the source's `sync.paths` and your local `project_management`, compares each source file with its recorded SHA-256 hash in `.workbench/sync-manifest.json`, and builds a per-file plan that skips and reports locally changed, deleted or colliding files. The `--force` prompt lists the files from that plan.
+**Before the confirmation prompt**, it clones `buildhaus/workbench` shallowly at the release tag matching the installed CLI version, reads the source's `sync.paths` and your local `project_management`, compares each source file with its recorded SHA-256 hash in `.workbench/sync-manifest.json`, and builds a per-file plan that skips and reports locally changed, deleted or colliding files. The prompt shows `Source: buildhaus/workbench (v0.4.6)`. The `--force` prompt lists the files from that plan.
 
-**After you confirm**, it applies the plan: it copies or adopts unchanged files, re-applies the tracker MCP server to `.opencode/opencode.json` whenever that file is managed and not skipped, and updates the manifest. When managed files or the manifest changed, it auto-commits `chore: sync workbench from <repository>@<shortSha>` with the managed paths and manifest. It never pushes, deletes, creates or writes `.mcp.json`, or modifies `.workbench/settings.yml`, `.workbench/config.yaml`, `docs/` or `thoughts/`.
+**After you confirm**, it applies the plan: it copies or adopts unchanged files, re-applies the tracker MCP server to `.opencode/opencode.json` whenever that file is managed and not skipped, and updates the manifest. When managed files or the manifest changed, it auto-commits `chore: sync workbench from buildhaus/workbench@v0.4.6` with the managed paths and manifest. It never pushes, deletes, creates or writes `.mcp.json`, or modifies `.workbench/settings.yml`, `.workbench/config.yaml`, `docs/` or `thoughts/`; the `source` block in `.workbench/config.yaml` is preserved untouched.
 
 At the end of a normal sync with skipped files, it lists each skipped file and prints a summary mentioning `--force`. Skipped files are warnings; they do not make the command fail.
 
@@ -613,6 +617,17 @@ Find the message you saw and open it for the meaning and the fix. For sync messa
 **Cause:** The target folder already exists.
 
 **What to do:** Choose another name or remove the folder.
+
+</details>
+
+<details>
+<summary>`Release tag v0.4.6 not found in buildhaus/workbench. This CLI version has no matching release.`</summary>
+
+**Shown as:** `init`, stderr, exit `1`, no folder created
+
+**Cause:** The installed CLI version has no matching release tag in `buildhaus/workbench`.
+
+**What to do:** Update the CLI to a released version, then try again. See [Installation](/start-here/installation/#upgrading-the-cli-and-your-workbench).
 
 </details>
 
