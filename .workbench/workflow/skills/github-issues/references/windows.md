@@ -9,7 +9,7 @@ PowerShell 5.1 — write the query to a temp file and pass it with uppercase `-F
 ```powershell
 $gqlPath = Join-Path $env:TEMP 'query.graphql'
 $query = @'
-query { repository(owner:"buildhaus", name:"workbench") { issue(number:154) { subIssues(first: 50) { nodes { number title } } parent { number title } } } }
+query { repository(owner:"buildhaus", name:"workbench") { issue(number:154) { subIssues(first: 50) { nodes { number title repository { nameWithOwner } } } parent { number title repository { nameWithOwner } } } } }
 '@
 [System.IO.File]::WriteAllText($gqlPath, $query, [System.Text.UTF8Encoding]::new($false))
 gh api graphql -F "query=@$gqlPath"

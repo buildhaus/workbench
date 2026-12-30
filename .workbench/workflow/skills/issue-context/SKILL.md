@@ -25,7 +25,7 @@ For **each** issue ID, in parallel:
 
 Use the PM skill's generic operations rather than provider-specific response fields; "sub-issues (sub-tasks on ClickUp)" covers the ClickUp naming.
 
-**Precedence:** the latest document of each type takes precedence over earlier documents of the same type (including follow-ups such as `(part 2)` and split parts) and over the original issue description where they conflict. Keep earlier documents in the context, but note the newer supersedes them where they differ.
+**Precedence:** split parts (`part=1/3`, `2/3`, `3/3`) are first assembled into one document, which counts as a single version and never overrides its own parts. The latest document of each type then takes precedence over earlier documents of the same type (including follow-ups such as `(part 2)` in the title) and over the original issue description where they conflict. Keep earlier documents in the context, but note the newer supersedes them where they differ.
 
 **Failure handling:** gathering fails only when the main issue or its linked documents cannot be read. If a parent or a sub-issue cannot be read (for example no access, or the sub-issues API being unavailable), warn and continue with the remaining context instead of failing the whole gathering.
 
