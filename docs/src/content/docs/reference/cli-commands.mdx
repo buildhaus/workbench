@@ -62,10 +62,10 @@ Shows the version number. This is a root option only, not a global flag. It prin
 
 ```text
 $ workbench --version
-0.4.0
+<installed-version>
 ```
 
-The value comes from the installed package version. `0.4.0` is the current value, so your installed version may differ. Subcommands do not accept `--version` (`Error: Unknown flag "--version"`, exit `2`), and `--version` combined with a removed root form fails the same way.
+The value comes from the installed package version, so your installed version may differ. Subcommands do not accept `--version` (`Error: Unknown flag "--version"`, exit `2`), and `--version` combined with a removed root form fails the same way.
 
 ### `--json`
 

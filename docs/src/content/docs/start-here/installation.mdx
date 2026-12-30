@@ -9,11 +9,13 @@ New to the idea? [What is Workbench](/start-here/what-is-workbench/) explains wh
 
 ## Prerequisites
 
-Install these before you start:
+Workbench runs on Windows, macOS and Linux. Install these before you start:
 
 - **[Bun](https://bun.sh) 1.4.0 or later** — the CLI is a Bun-targeted package and runs under Bun.
+- **Node.js and npm** — the recommended `npm install -g @buildhaus/workbench` install needs `npm`, which Node.js provides (Bun does not).
 - **Git** — used to clone the template and to work with submodules for your repositories.
 - **GitHub CLI (`gh`), installed and authenticated** — run `gh auth login`. Workbench uses `gh` for organisation and repository discovery, remote repository creation and workbench setup.
+- **A harness** — [OpenCode](https://opencode.ai/v2/docs/) 2.x (verified on 2.1.2) or [Claude Code](https://code.claude.com/docs/en/setup) (verified on 2.1.358), to run the slash commands. See [Pick a harness](#pick-a-harness).
 
 ## Install the CLI
 
@@ -62,6 +64,36 @@ workbench --version
 ```
 
 For the complete command reference, see [CLI commands](/reference/cli-commands/).
+
+:::note[Upgrading]
+Upgrading from an earlier version? See [UPGRADING.md](https://github.com/buildhaus/workbench/blob/main/UPGRADING.md) for breaking changes by version.
+:::
+
+## Windows
+
+Workbench runs natively on Windows. PowerShell is the supported shell.
+
+<Steps>
+
+1. **Install Bun** — run `winget install Oven-sh.Bun`, or use the official installer on the [Bun Windows install guide](https://bun.sh/docs/installation#windows).
+
+2. **Install Git** — run `winget install Git.Git`, or use the [Git for Windows](https://git-scm.com/download/win) installer.
+
+3. **Install `gh`** — run `winget install GitHub.cli`, or use the [GitHub CLI installer](https://cli.github.com/).
+
+4. **Install Node.js** — run `winget install OpenJS.NodeJS.LTS`, or use the [Node.js installer](https://nodejs.org/en/download).
+
+5. **Restart your terminal** — close and reopen PowerShell so the newly installed tools are on `PATH`.
+
+6. **Authenticate `gh`** — in the new PowerShell window, run `gh auth login`.
+
+7. **Install the CLI** — in the new PowerShell window, run `npm install -g @buildhaus/workbench`, as in [Install the CLI](#install-the-cli).
+
+</Steps>
+
+This limit applies to the terminal where you run `workbench` commands: Git Bash and WSL are not officially tested or supported for that. If you use WSL, install and run Workbench inside the Linux environment following the Linux instructions rather than from Windows. Claude Code may still use Git Bash for its own Bash tool commands on Windows; see [Claude Code's setup guide](https://code.claude.com/docs/en/setup).
+
+The workbench includes a PowerShell reference for the GitHub Issues skill at `.workbench/workflow/skills/github-issues/references/windows.md`; the file appears after `workbench init`. You can also read it in the Workbench repository: [Windows PowerShell reference](https://github.com/buildhaus/workbench/blob/main/.workbench/workflow/skills/github-issues/references/windows.md).
 
 ## Create a workbench
 
@@ -219,6 +251,89 @@ A successful install and setup leaves you with:
 - **MCP configuration** — `.opencode/opencode.json` and `.mcp.json` carry the chosen tracker's MCP server (`linear` or `clickup`); `github-issues` leaves both server maps empty. See [Linear](/configuring-it/linear/) or [ClickUp](/configuring-it/clickup/).
 - **Git submodules** — code repositories under `projects/` and resource repositories under `resources/`.
 - **A configuration commit** — the setup wizard commits the configuration, including the MCP files, with the message `(chore) configure workbench`.
+
+## Pick a harness
+
+Workbench ships the same slash commands for OpenCode and Claude Code. Pick the harness you use; both work from the workbench root.
+
+### Install a harness
+
+<Tabs>
+<TabItem label="OpenCode">
+
+Install OpenCode from the [OpenCode install guide](https://opencode.ai/v2/docs/).
+
+macOS and Linux:
+
+```bash
+curl -fsSL https://opencode.ai/v2/install | bash
+```
+
+Any platform with Node.js:
+
+```bash
+npm install -g @opencode/cli
+```
+
+macOS with Homebrew:
+
+```bash
+brew install anomalyco/tap/opencode-v2
+```
+
+On Windows, use npm or the standalone binary from the [OpenCode install guide](https://opencode.ai/v2/docs/). Windows package managers such as winget are not supported.
+
+</TabItem>
+<TabItem label="Claude Code">
+
+Install Claude Code from the [Claude Code install guide](https://code.claude.com/docs/en/setup).
+
+macOS, Linux and WSL:
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://claude.ai/install.ps1 | iex
+```
+
+Windows with winget:
+
+```powershell
+winget install Anthropic.ClaudeCode
+```
+
+</TabItem>
+</Tabs>
+
+### Sign in to your project management tool
+
+| Tracker | OpenCode | Claude Code |
+|---|---|---|
+| GitHub Issues | `gh auth login` | `gh auth login` |
+| Linear | `opencode mcp auth linear` (or `/mcps`) | `/mcp`, select `linear` |
+| ClickUp | `opencode mcp auth clickup` (or `/mcps`) | `/mcp`, select `clickup` |
+
+GitHub Issues has no MCP server because it uses the `gh` CLI. `workbench setup` adds the `linear` or `clickup` server entry to both harness configurations for the selected tracker; before setup the server is not listed. See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
+
+### Confirm the harness works
+
+<Steps>
+
+1. **Open the workbench root** — start `opencode` or Claude Code from the workbench folder.
+
+2. **Check the slash commands** — the shared commands, such as `/ticket` and `/implement`, are available in the slash menu.
+
+</Steps>
+
+Starting OpenCode from the workbench root lets it load the shared skills through the `skills` entry in `.opencode/opencode.json`. See [Slash commands](/using-it/slash-commands/) for the full command list.
+
+### Harness configuration files
+
+OpenCode reads `.opencode/opencode.json`, which holds `mcp.servers` and the `skills` entry. Claude Code reads `.mcp.json`, which holds `mcpServers`. Both files ship with empty server maps, and `workbench setup` adds the selected tracker's server to both.
 
 ## Troubleshooting
 
