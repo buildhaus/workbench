@@ -25,7 +25,7 @@ Learn more in [What is Workbench](https://workbench.buildhaus.ai/start-here/what
 
 ## Quick start
 
-You need:
+Workbench runs on Windows, macOS and Linux. You need:
 
 - [Bun](https://bun.sh) 1.4.0 or later
 - Git
@@ -67,6 +67,7 @@ Connect [GitHub Issues](https://workbench.buildhaus.ai/configuring-it/github-iss
 | Change the steps, agents or manual reviews | [Workflow steps](https://workbench.buildhaus.ai/configuring-it/workflow-steps/) |
 | Add review gates | [Review gates and rubrics](https://workbench.buildhaus.ai/configuring-it/review-gates-and-rubrics/) |
 | Update your workbench with `workbench sync` | [Syncing updates](https://workbench.buildhaus.ai/using-it/syncing-updates/) |
+| Upgrade from an earlier version | [UPGRADING.md](https://github.com/buildhaus/workbench/blob/main/UPGRADING.md) |
 | Look up a CLI command or a setting | [CLI commands](https://workbench.buildhaus.ai/reference/cli-commands/) and [`settings.yml`](https://workbench.buildhaus.ai/reference/settings-yml/) |
 | Fix a problem | [Troubleshooting](https://workbench.buildhaus.ai/reference/troubleshooting/) |
 
