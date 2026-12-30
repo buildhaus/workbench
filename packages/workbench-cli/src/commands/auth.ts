@@ -12,6 +12,13 @@ export const EXIT_CODES = { ok: 0, error: 1 } as const
 
 const LOGIN_SUBCOMMAND = "login"
 const LOGOUT_SUBCOMMAND = "logout"
+const STATUS_SUBCOMMAND = "status"
+const AUTHENTICATED_STATUS = "Authenticated"
+const UNAUTHENTICATED_STATUS = "Not authenticated"
+const STORED_CREDENTIALS_SOURCE = "Stored credentials"
+const NO_SOURCE = "-"
+const STATUS_COLUMNS = ["SERVICE", "STATUS", "SOURCE"] as const
+const LOGIN_HINT_MESSAGE = "Run `workbench auth login <service>` to authenticate."
 const LOGIN_SELECTION_MESSAGE = "Select a service to log in to:"
 const LOGOUT_SELECTION_MESSAGE = "Select a stored service to log out:"
 const NO_STORED_CREDENTIALS_MESSAGE = "No stored credentials to remove."
@@ -29,6 +36,8 @@ export type AuthSubcommand = "login" | "logout"
 export interface AuthDeps {
   credentialsPath: string
   platform: NodeJS.Platform
+  env: Record<string, string | undefined>
+  listServices: () => readonly ServiceDefinition[]
   isStdinTTY: () => boolean
   promptSecret: (message: string) => Promise<string | null>
   selectService: (message: string, services: readonly ServiceChoice[]) => Promise<ServiceChoice | null>
@@ -43,6 +52,8 @@ function createDefaultDeps(
   return {
     credentialsPath: credentialsPath(),
     platform: process.platform,
+    env: process.env,
+    listServices,
     isStdinTTY: () => Boolean(ctx.stdin.isTTY),
     promptSecret: (message) => promptSecret(message, process.stdin, process.stdout),
     selectService: (message, services) => promptSelection(message, services, process.stdin, process.stdout),
@@ -62,7 +73,7 @@ export function createAuthCommands(overrides: Partial<AuthDeps> = {}) {
         {
           title: "NOTES",
           body: [
-            "Service names are case-insensitive. Omit <service> to pick from a numbered list.",
+            "Service names are case-insensitive. On login and logout, omit <service> to pick from a numbered list.",
             CREDENTIALS_LOCATION_NOTE,
             WINDOWS_CREDENTIALS_NOTE,
           ].join("\n"),
@@ -105,8 +116,36 @@ export function createAuthCommands(overrides: Partial<AuthDeps> = {}) {
           },
           runLogout,
           overrides
-        )
+        ),
+        createAuthStatusCommand(overrides)
       )
+  )
+}
+
+function createAuthStatusCommand(overrides: Partial<AuthDeps>) {
+  return defineCommand(
+    STATUS_SUBCOMMAND,
+    {
+      description: "Show which services are authenticated",
+      sections: [
+        {
+          title: "NOTES",
+          body: [
+            "Lists every supported service and where its credential comes from.",
+            "The environment variable overrides the stored credential; empty or whitespace-only values are ignored.",
+            "API keys are never printed. The credentials file is always read and validated.",
+          ].join("\n"),
+        },
+      ],
+    },
+    (command) =>
+      command.action(async (ctx) => {
+        const deps = createDefaultDeps(ctx, overrides)
+        const code = runStatus(deps)
+        if (code !== EXIT_CODES.ok) {
+          ctx.exitCode(code)
+        }
+      })
   )
 }
 
@@ -191,6 +230,53 @@ async function runLogout(serviceName: string | undefined, deps: AuthDeps): Promi
     return EXIT_CODES.error
   }
   return logoutService(selected.name, selected.displayName, deps)
+}
+
+function runStatus(deps: AuthDeps): number {
+  // Always read and validate the store first so malformed files or loose
+  // permissions fail the command even when an environment variable is set.
+  const credentials = readCredentials(deps.credentialsPath, deps.platform)
+
+  let hasUnauthenticated = false
+  const rows = deps.listServices().map((service) => {
+    const hasEnv = Boolean(deps.env[service.envVar]?.trim())
+    const hasStored = Object.hasOwn(credentials.services, service.name)
+    const authenticated = hasEnv || hasStored
+    if (!authenticated) {
+      hasUnauthenticated = true
+    }
+    const source = hasEnv
+      ? service.envVar
+      : hasStored
+        ? STORED_CREDENTIALS_SOURCE
+        : NO_SOURCE
+    return [
+      service.displayName,
+      authenticated ? AUTHENTICATED_STATUS : UNAUTHENTICATED_STATUS,
+      source,
+    ]
+  })
+
+  for (const line of formatStatusTable(rows)) {
+    deps.log(line)
+  }
+  if (hasUnauthenticated) {
+    deps.log("")
+    deps.log(LOGIN_HINT_MESSAGE)
+  }
+  return EXIT_CODES.ok
+}
+
+function formatStatusTable(rows: ReadonlyArray<readonly string[]>): string[] {
+  const widths = STATUS_COLUMNS.map((header, index) =>
+    Math.max(header.length, ...rows.map((row) => row[index]?.length ?? 0))
+  )
+  const formatRow = (cells: readonly string[]) =>
+    cells
+      .map((cell, index) => cell.padEnd(widths[index] ?? 0))
+      .join("  ")
+      .trimEnd()
+  return [formatRow(STATUS_COLUMNS), ...rows.map((row) => formatRow(row))]
 }
 
 function logoutService(serviceName: string, displayName: string, deps: AuthDeps): number {

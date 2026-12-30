@@ -105,10 +105,10 @@ describe("command metadata", () => {
     })
   })
 
-  test("auth has login and logout subcommands with optional service args", () => {
+  test("auth has login, logout and status subcommands", () => {
     const auth = command(["auth"])
     expect(auth.hasAction).toBe(false)
-    expect(Object.keys(auth.subCommands).sort()).toEqual(["login", "logout"])
+    expect(Object.keys(auth.subCommands).sort()).toEqual(["login", "logout", "status"])
     for (const subcommand of ["login", "logout"]) {
       const node = command(["auth", subcommand])
       expect(node.hasAction).toBe(true)
@@ -116,6 +116,9 @@ describe("command metadata", () => {
       expect(node.args[0]).toMatchObject({ name: "service", type: "string" })
       expect(node.args[0].required).toBeUndefined()
     }
+    const status = command(["auth", "status"])
+    expect(status.hasAction).toBe(true)
+    expect(status.args).toHaveLength(0)
   })
 
   test("sync has an action and a force flag", () => {

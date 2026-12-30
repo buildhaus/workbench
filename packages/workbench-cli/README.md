@@ -41,7 +41,10 @@ workbench init --no-tui --name my-project --org myorg --code-repository https://
 | `workbench setup` | Sets up an existing workbench repository |
 | `workbench sync` | Updates managed files from the source workbench |
 | `workbench auth` | Stores or removes credentials for external services |
+| `workbench auth status` | Shows which services are authenticated and where the credential comes from |
 | `workbench judge` | Scores files against a rubric with TypeSafe Jev |
+
+`workbench auth status` lists every service Workbench supports and its credential source. A trimmed, non-empty `TYPESAFE_API_KEY` overrides the stored credential, and API keys are never printed.
 
 Run any command with `--help` to see its options. [CLI commands](https://workbench.buildhaus.ai/reference/cli-commands/) lists every flag, exit code and error message.
 
