@@ -61,6 +61,7 @@ const EXPECTED_DEFAULT_WORKFLOW = {
     { name: "ticket", agent: "ticketer", enabled: true, manual_review: false, status: "open" },
     { name: "research", agent: "researcher", enabled: true, manual_review: false, status: "researched" },
     { name: "plan", agent: "planner", enabled: true, manual_review: false, status: "planned" },
+    { name: "prepare", agent: "preparer", enabled: true, manual_review: false, status: null },
     {
       name: "execute",
       agent: "executer",
@@ -69,7 +70,8 @@ const EXPECTED_DEFAULT_WORKFLOW = {
       status: "implemented",
       review: { agent: "reviewer", rubric: "code", status: "reviewed" },
     },
-    { name: "commit", agent: "committer", enabled: true, manual_review: false },
+    { name: "commit", agent: "committer", enabled: true, manual_review: false, status: null },
+    { name: "submit", agent: "submitter", enabled: true, manual_review: true, status: null },
   ],
 }
 
@@ -198,6 +200,11 @@ workflow:
     enabled: true
     manual_review: false
     status: open
+  - name: prepare
+    agent: preparer
+    enabled: true
+    manual_review: false
+    status: null
   - name: execute
     agent: executer
     enabled: true
@@ -222,6 +229,12 @@ workflow:
     agent: committer
     enabled: true
     manual_review: false
+    status: null
+  - name: submit
+    agent: submitter
+    enabled: true
+    manual_review: true
+    status: null
 `
 
 describe("removeDocumentationStep", () => {
@@ -237,7 +250,13 @@ describe("removeDocumentationStep", () => {
 
     expect(updated.project_management).toBe(original.project_management)
     expect(updated.orchestrator).toEqual(original.orchestrator)
-    expect(updatedSteps.map((step) => step.name)).toEqual(["ticket", "execute", "commit"])
+    expect(updatedSteps.map((step) => step.name)).toEqual([
+      "ticket",
+      "prepare",
+      "execute",
+      "commit",
+      "submit",
+    ])
     expect(updatedSteps.some((step) => step.agent === DOCUMENTATION_STEP_AGENT)).toBe(false)
     expect(updatedSteps.find((step) => step.name === "execute")?.condition).toBeUndefined()
     const expectedSteps = originalSteps
@@ -251,6 +270,20 @@ describe("removeDocumentationStep", () => {
       })
     expect(updatedSteps).toEqual(expectedSteps)
     expect(Object.keys(updated)).toEqual(Object.keys(original))
+  })
+
+  test("preserves status: null steps and submit.manual_review: true", () => {
+    const updated = toDocument(removeDocumentationStep(SETTINGS_WITH_DOCUMENTATION_STEP))
+    const steps = (updated.workflow as {
+      steps: Array<{ name: string; status?: string | null; manual_review?: boolean }>
+    }).steps
+
+    expect(steps.find((step) => step.name === "prepare")?.status).toBeNull()
+    expect(steps.find((step) => step.name === "commit")?.status).toBeNull()
+    expect(steps.find((step) => step.name === "submit")).toMatchObject({
+      status: null,
+      manual_review: true,
+    })
   })
 
   test("removes the execute condition even when the documenter step is absent", () => {

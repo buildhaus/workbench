@@ -205,8 +205,9 @@ Sub-issues created for a decomposed epic never carry a `status-ticket` label: th
 | Issue URL, in documents and plans | `https://linear.app/{workspace}/issue/{issue_id}/{slug}` |
 | Trailer on the first commit | `Delivers {issue_id}`, with no `#`, for example `Delivers PAP-7018` |
 | Issue ID in a branch name | The `{PREFIX}-{NUMBER}` segment, normalised to uppercase, for example `feature/pap-7024-desc` → `PAP-7024` |
+| Pull request reference | `Issue: {issue_id}` (plus the issue URL when available), for example `Issue: PAP-7018`; never `Closes` |
 
-The trailer creates bidirectional links in the Linear UI between the commit and the issue. It is included on the first commit only when an issue ID is associated with the changes.
+The trailer creates bidirectional links in the Linear UI between the commit and the issue. It is included on the first commit only when an issue ID is associated with the changes. Workflow branches follow the Branch Naming rule in the implement skill with the canonical issue ID (max three words from the issue title).
 
 ## Differences from GitHub Issues
 
@@ -223,7 +224,7 @@ The trailer creates bidirectional links in the Linear UI between the commit and 
 | **Dependencies** | Paired comment markers with cycle detection | Native `blockedBy` relations with no comment markers or cycle detection |
 | **Sub-issues** | The GitHub sub-issues API | `parentId`/children |
 | **Commit trailer** | `Delivers #54` | `Delivers PAP-1234` |
-| **Branch names** | `feature/{number}-{slug}` | ID extracted from `{PREFIX}-{NUMBER}` and uppercased |
+| **Branch names** | `feature/{number}-{max-three-word-slug}` | `feature/{issue-id}-{max-three-word-slug}` with the canonical issue ID |
 
 ## Common problems
 

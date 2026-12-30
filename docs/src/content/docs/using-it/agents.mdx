@@ -18,9 +18,11 @@ It is the orchestrator command and implement skill that resolves and validates t
 | [`ticketer`](#ticketer) | Turns the issue into a structured ticket | `/ticket <issue-id>` |
 | [`researcher`](#researcher) | Investigates the codebase and context for the ticket | `/research <issue-id>` |
 | [`planner`](#planner) | Settles design decisions and writes a phased plan | `/plan <issue-id>` |
+| [`preparer`](#preparer) | Creates or reuses the issue worktree and branch(es) | `/prepare <issue-id>` |
 | [`executer`](#executer) | Implements the plan in the working tree and records progress and deviations | `/execute <issue-id>` |
 | [`reviewer`](#reviewer) | Reviews the target against a rubric and returns a verdict | Review gate, or `/review <issue-id>` |
 | [`committer`](#committer) | Groups changes into atomic conventional commits after confirmation | `/commit [issue-id]` |
+| [`submitter`](#submitter) | Pushes branches and opens or reuses ready-for-review pull requests | `/submit <issue-id>` |
 | [`documenter`](#documenter) | Updates the repository's documentation or reports `Nothing to update` | Optional `document` step, or `/document <issue-id>` |
 | [`reverter`](#reverter) | Rolls an issue back to an earlier or original state | `/revert <issue-id> [state] [owner/repo]` (user-invoked only) |
 
@@ -41,6 +43,10 @@ Project management documents are append-only; follow-ups add `(part N)` and are 
 ### Status ownership
 
 Workflow step agents never change status. Only `/implement` sets status labels, evaluates step conditions, enforces `manual_review` and runs review and manual gates. Stage commands produce the same documents and local copies without changing status. The user-invoked `reverter` restores or removes the status label only as part of a confirmed revert.
+
+### Git and GitHub side effects
+
+Agents that change code leave a working tree for you or the committer to commit. `preparer` creates or reuses worktrees and branches locally but never commits, pushes or opens pull requests. `submitter` pushes branches and opens or updates pull requests, and never sets status. `preparer` and `submitter` are statusless steps in the default flow.
 
 ## Workflow agents
 
@@ -103,6 +109,25 @@ Settles design decisions and writes a phased implementation plan, confirming the
 It presents an outline first and asks for feedback before writing the detailed plan. It asks focused questions only where code investigation cannot answer them, may spawn helper agents for research and deeper investigation, and follows the `clean-code` skill.
 
 It never updates earlier documents, makes no code changes or commits, and does not change status.
+
+### `preparer`
+
+Creates or reuses the issue worktree under `.claude/worktrees/` and the `feature/{issue-id}-{slug}` branch (max three words from the issue title, using the single Branch Naming rule in the implement skill), then returns the worktree path so the caller can move its session there.
+
+**Reads**
+
+- The issue ID (required), resolved canonically via the PM skill, and the issue title and description.
+- In configured project mode, `.workbench/config.yaml` (`codes` and `resources`) and the latest `Plan:` document paths to find which projects change.
+- Git state: worktrees, branches, remotes and the default branch per repository.
+
+**Produces**
+
+- A worktree at `.claude/worktrees/{issue-id}-{slug}` (reused when one already exists) and branch(es), and a structured result with the worktree path, branches, base branches and changed projects.
+- No project management document, local copy, commit, push, pull request or status change.
+
+**What to expect**
+
+It reuses in this order: an existing worktree for the issue, a local branch, a remote branch, then a new branch from the branch checked out in the main checkout (or the latest default branch when the default branch is checked out). A branch it creates records its base with `git config branch.<branch>.gh-merge-base`, so `submit` opens the pull request against that base. Running it from the issue's own worktree skips creating a worktree but still loads any missing changed projects and puts them on the issue's branch; running it from another issue's worktree stops and asks you to run it from the main checkout. In configured project mode it loads only the changed project submodules in the worktree and creates the same branch name in each from that project's own default branch; unchanged projects stay unloaded. It never commits, pushes, creates pull requests or moves or removes your existing worktrees. The caller (`/implement` or `/prepare`) moves the session to the returned path and confirms the folder and branch; if the move fails it stops.
 
 ### `executer`
 
@@ -173,18 +198,38 @@ Groups working-tree changes into atomic conventional commits and shows the propo
 **Produces**
 
 - Git commits using conventional prefixes, imperative titles of at most 50 characters and 1–5 body bullets wrapped at 72, staged with specific file paths.
-- The trailer on the first commit: `Delivers #<n>` for GitHub Issues, `Delivers <issue-id>` for Linear or `Delivers #{task_id}` for ClickUp (for example `Delivers #WB-123`).
+- The trailer on the first commit per repository: `Delivers #<n>` for GitHub Issues, `Delivers <issue-id>` for Linear or `Delivers #{task_id}` for ClickUp (for example `Delivers #WB-123`).
 - It shows `git log --oneline -n [N]`. There is no project management document, local copy or status change.
 
 **What to expect**
 
-It presents the files per commit and full messages, then asks exactly:
+In configured project mode it commits inside each changed project repository (`projects/<name>/`, `resources/<name>/`) and commits Workbench changes (if any) separately, excluding submodule gitlink pointer changes. It presents the files per commit and full messages, then asks:
 
 ```text
-I plan to create [N] commit(s) with these changes. Shall I proceed?
+I plan to create [N] commit(s) across [M] repositories with these changes. Shall I proceed?
 ```
 
-It commits only after your explicit confirmation, does not rewrite history unless explicitly asked, and reworks the plan or reports existing commit state on feedback.
+With one repository, it asks `I plan to create [N] commit(s) with these changes. Shall I proceed?`. It commits only after your explicit confirmation, does not rewrite history unless explicitly asked, and reworks the plan or reports existing commit state on feedback.
+
+### `submitter`
+
+Pushes branches and opens ready-for-review pull requests, or returns an existing open pull request after pushing any new commits.
+
+**Reads**
+
+- The issue ID (required), `Mode: propose` or `apply`, and the approved proposal in `apply` mode.
+- Each target repository's branch, pull request base (`branch.<name>.gh-merge-base` when set, otherwise the default branch), commits ahead of base and any existing pull request.
+- The repository's pull request template on the base branch when one exists.
+
+**Produces**
+
+- In `propose` mode, a structured proposal per target repository: action (`create`, `update-existing` or `none`), title, body, base and head branches, existing pull request info and template used. No pushes, pull requests or file changes.
+- In `apply` mode, pushed branch(es) and created or existing ready-for-review pull request URL(s).
+- No project management document, local copy or status change.
+
+**What to expect**
+
+It targets Workbench in development mode and only the changed project repositories in configured project mode (never a Workbench pull request when projects change). If a pull request base branch has not been pushed to `origin`, it stops and asks you to push the base branch first. Pull requests are ready for review (never draft), follow the repository template when present, summarise the changes rather than listing commits, and never duplicate or overwrite an existing pull request. Issue references use `Closes #n` or `Closes owner/repo#n` for a single GitHub pull request, plain `#n`/`owner/repo#n` when there are several, and `Issue: {issue_id}` for non-GitHub tools. When invoked without an approved proposal (for example with `manual_review: false` under `/implement`) it proposes internally and applies without pausing; direct `/submit` always shows the base branch, title and message before pushing and lets you correct the base branch first.
 
 ### `documenter`
 
@@ -242,7 +287,7 @@ It validates the current and target state first:
 - `needs-revision` resolves the reviewed step
 - with no status label, only the original state is allowed
 
-Because it is destructive, it always presents a complete plan and asks exactly `Proceed with this revert?`, waiting for explicit confirmation. Anything other than an affirmative cancels with no changes. It never commits or pushes.
+Because it is destructive, it always presents a complete plan and asks exactly `Proceed with this revert?`, waiting for explicit confirmation. Anything other than an affirmative cancels with no changes. It never commits, pushes, or touches worktrees, branches, pull requests or project submodules.
 
 See [Reverting an issue](/using-it/reverting-an-issue/) for the procedure.
 
@@ -284,7 +329,7 @@ Flow validation runs before any agent is dispatched. A referenced body file that
 ```text
 Workflow validation failed
 - Reason: <one line per failed rule>
-- Remediation: fix the `workflow` section in .workbench/settings.yml, or remove it to use the default flow
+- Remediation: fix the `workflow` section in .workbench/settings.yml (for an enabled step missing `status`, add `status: null`), or remove it to use the default flow
 ```
 
 ### How each harness runs it
@@ -293,6 +338,7 @@ A custom agent needs only its body file for the workflow to resolve it.
 
 - **OpenCode** — `/implement` uses `.opencode/agent/{agent}.md` when that wrapper exists. Otherwise it uses the built-in general-purpose subagent, prompted to load the `workbench-context` skill and read and follow `.workbench/workflow/agents/{agent}.body.md`. Add a wrapper under `.opencode/agent/` if you need to change its OpenCode permissions.
 - **Claude Code** — workflow agents are spawned through the Agent tool with the body path in the prompt, and `CLAUDE.md` maps shipped agents and helpers in its Sub-Agent Dispatch Table.
+- **Session move** — subagents follow the session into the worktree without being given its path. OpenCode moves the session with `session.move`; Claude Code uses `EnterWorktree` (tested with Claude Code 2.1.358; subagents cannot call `/cd`).
 
 ### Repository-specific instructions
 

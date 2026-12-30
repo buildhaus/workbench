@@ -79,6 +79,7 @@ const DEFAULT_WORKFLOW = {
     { name: "ticket", agent: "ticketer", enabled: true, manual_review: false, status: "open" },
     { name: "research", agent: "researcher", enabled: true, manual_review: false, status: "researched" },
     { name: "plan", agent: "planner", enabled: true, manual_review: false, status: "planned" },
+    { name: "prepare", agent: "preparer", enabled: true, manual_review: false, status: null },
     {
       name: "execute",
       agent: "executer",
@@ -87,7 +88,8 @@ const DEFAULT_WORKFLOW = {
       status: "implemented",
       review: { agent: "reviewer", rubric: "code", status: "reviewed" },
     },
-    { name: "commit", agent: "committer", enabled: true, manual_review: false },
+    { name: "commit", agent: "committer", enabled: true, manual_review: false, status: null },
+    { name: "submit", agent: "submitter", enabled: true, manual_review: true, status: null },
   ],
 }
 

@@ -420,13 +420,13 @@ Normal output goes to stdout; errors and diagnostics go to stderr. Framework err
 
 Diagnose workflow problems from the project management issue, not local files.
 
-`/implement` is the orchestrator: it validates the flow, sets status labels, runs gates, creates the `Implementation Report:` and resumes from the issue's status. Stage commands (`/ticket`, `/research`, `/plan`, `/execute`, `/review`, `/commit`, `/document`) do not set status, evaluate conditions or enforce `manual_review`. Apart from `/implement`, only a confirmed `/revert` restores or removes the status label.
+`/implement` is the orchestrator: it validates the flow, sets status labels, runs gates, prepares the worktree and moves the session, creates the `Implementation Report:` and resumes from the issue's status. Stage commands (`/ticket`, `/research`, `/plan`, `/prepare`, `/execute`, `/review`, `/commit`, `/submit`, `/document`) do not set status, evaluate conditions or enforce `manual_review`. Apart from `/implement`, only a confirmed `/revert` restores or removes the status label.
 
 ### Invalid or unexpected statuses
 
 Status is read from the project management issue: `status:`-prefixed labels on GitHub Issues, the `status-ticket` label group on Linear, and `status:`-prefixed tags on ClickUp. Zero status labels is a valid start state, and exactly one allowed value is valid.
 
-**Allowed values** are computed from every `status` and `review.status` in the configured steps (including disabled steps), plus `needs-revision` and `decomposed`. `needs-revision` is valid at any point; `decomposed` is terminal.
+**Allowed values** are computed from every string `status` and `review.status` in the configured steps (including disabled steps), plus `needs-revision` and `decomposed`. `status: null` is not a status value. `needs-revision` is valid at any point; `decomposed` is terminal.
 
 Change labels with the backend's label UI or commands rather than editing documents or code. There is no automated status-repair command.
 
@@ -482,15 +482,16 @@ Confirm only if you intend to continue from that status, or set the status to th
 ```text
 Workflow validation failed
 - Reason: <one line per failed rule>
-- Remediation: fix the `workflow` section in .workbench/settings.yml, or remove it to use the default flow
+- Remediation: fix the `workflow` section in .workbench/settings.yml (for an enabled step missing `status`, add `status: null`), or remove it to use the default flow
 ```
 
 A flow is valid when:
 
 - step names are unique;
-- statuses — every `status` and `review.status` across all configured steps, including disabled steps — are unique;
+- non-null statuses — every string `status` and `review.status` across all configured steps, including disabled steps — are unique;
 - no status is `needs-revision` or `decomposed`;
-- every enabled step other than the last enabled step has a completion status (`status` or `review.status`);
+- every enabled step declares `status` (a string or `null`) or `review.status`; disabled steps may omit it;
+- a step with `status: null` does not declare `review` or `review.status`;
 - at least one step is enabled;
 - a step declaring `review` also declares `review.rubric`;
 - every referenced agent body file exists (step `agent` and `review.agent`, resolving `.workbench/workflow/agents/{agent}.body.md`);
@@ -523,7 +524,7 @@ The cause is one of:
 
 Use a step from the `Allowed` line, use the `review` alias, or omit the stop step. `review` resolves to the first enabled step declaring `review.status`, provided no step is literally named `review`.
 
-With the default flow, `/implement 54 execute` stops after `implemented` (before review) and `/implement 54 review` stops after `reviewed`.
+With the default flow, `/implement 54 prepare` stops after `prepare` completes and the session has moved, `/implement 54 execute` stops after `implemented` (before review), `/implement 54 review` stops after `reviewed`, and `/implement 54 submit` stops after `submit` completes at the end of the flow.
 
 ### Stopped runs and resuming
 
@@ -550,6 +551,7 @@ Any of these stops the run immediately and runs no subsequent agent:
 | Stop-step validation fails | Unknown stop step, or a stop point at or before the current progression | Use a valid stop step; see [Stop-step validation failed](#stop-step-validation-failed). |
 | A review verdict is `escalate` | The reviewer escalated | Address the findings and rerun; see [Review escalation and needs-revision](#review-escalation-and-needs-revision). |
 | A review requests revision after `max_review_rounds` revisions in the run | The revision budget for this run was used | Address the findings and rerun; the budget resets each run. |
+| Session move to the worktree fails | The harness could not move the session into the prepared worktree | Resolve the harness move error (the report names the worktree path and branch(es)), then rerun; see [Preparing the worktree](/using-it/workflow/#preparing-the-worktree). |
 
 Skipping a step whose condition is clearly not satisfied is normal dispatch, not a stop condition; see [Steps that did not run, were skipped, or nothing to do](#steps-that-did-not-run-were-skipped-or-nothing-to-do).
 
@@ -560,7 +562,7 @@ Resume is status-driven from the issue's status label in the project management 
 | Issue status | Where `/implement` resumes |
 |---|---|
 | No status label | First enabled step whose condition is not clearly false |
-| A step's completion status | Next enabled step whose condition is not clearly false |
+| A step's completion status | Next enabled step whose condition is not clearly false, including statusless steps |
 | A two-stage step's `status` (for example `implemented`) | That step's review gate, then its manual gate when configured |
 | `needs-revision` | The step named in the latest `Review:` document |
 | `decomposed` | Stops and lists the sub-issues; run `/implement` on each sub-issue individually |
@@ -570,7 +572,7 @@ A few details:
 
 - **Revision budget** — `max_review_rounds` resets for each `/implement` run; round numbering continues from existing `Review:` documents of the same kind.
 - **Resuming from `needs-revision`** — the review gate re-runs first at round `Round + 1`; findings go back to the producing agent only if that review still requests changes. Step conditions are not evaluated here; they resume for subsequent forward dispatch.
-- **Manual gates** — a run that ended while waiting at a manual gate re-runs the step and its review gate, if any, and prompts you again.
+- **Manual gates** — a run that ended while waiting at a manual gate re-runs the step and its review gate, if any, and prompts you again. A plan/execute/etc. resume from another computer also runs the branch check: if the session is not on the issue branch it runs `prepare` and moves the session to the worktree.
 - **No `Review:` document** — with `log_review_documents: false` there is no `Review:` document to name the revised step, so `/implement` asks which reviewed step to revise. Set `log_review_documents: true` to keep the route deterministic.
 
 ### Review escalation and needs-revision
@@ -606,6 +608,7 @@ When a step sets `manual_review: true`, `/implement` pauses after the step's age
 - **Ended while waiting** — if the run ends while waiting, the next `/implement <issue-id>` re-runs the step and its review gate, if any, and prompts you again.
 - **Uncapped manual rounds** — manual feedback rounds have no cap; `max_review_rounds` governs agent review rounds only.
 - **Logging and routing** — feedback is logged as a `Review: {issue_id} - {step} (manual round {N})` document when `log_review_documents` is true, sets `needs-revision` when the step has a status, and is routed to the producing agent. Approval sets the deferred completion status.
+- **Pre-action gates** — for a step whose agent supports a propose/apply split (such as `submit`), the gate runs before the action: the agent proposes, you approve or give feedback, then it applies. `submit` ships with `manual_review: true` by default and is statusless, so no status changes. Direct `/submit` always pauses before pushing.
 - **Stage commands** — stage commands ignore `manual_review`; only `/implement` enforces it.
 
 See [Manual review](/configuring-it/workflow-steps/#manual-review) for how to configure it.

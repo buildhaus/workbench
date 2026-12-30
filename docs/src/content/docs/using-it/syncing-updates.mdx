@@ -185,6 +185,7 @@ Each file is compared and copied, skipped or adopted on its own; locally changed
 - **`.mcp.json`** — MCP server configuration for Claude Code, managed by `workbench init` and `workbench setup` for the chosen tracker. It is not a sync path and sync never creates or writes it.
 - **`docs/`** — repository-specific documentation instructions (and, in the Workbench repository, the documentation site). It is excluded from `sync.paths` so per-repository instructions survive sync, and removed by `workbench init` in new workbenches.
 - **`thoughts/`** — local ticket, research, plan, execution and review copies.
+- **`.claude/worktrees/`** — local-only issue worktrees. They are not synced and should be gitignored. New workbenches inherit the ignore rule from the template's `.gitignore`; existing workbenches add `.claude/worktrees/` to `.gitignore` themselves. Keeping it ignored stops worktrees affecting clean-tree checks or `workbench sync`.
 - **`projects/` and `resources/`** — your repositories, managed as git submodules.
 
 <a id="how-files-and-directories-overwritten"></a>

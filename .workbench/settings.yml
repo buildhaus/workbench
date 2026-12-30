@@ -19,6 +19,11 @@ workflow:
       enabled: true
       manual_review: false
       status: planned
+    - name: prepare
+      agent: preparer
+      enabled: true
+      manual_review: false
+      status: null
     - name: execute
       agent: executer
       enabled: true
@@ -45,6 +50,12 @@ workflow:
       agent: committer
       enabled: true
       manual_review: false
+      status: null
+    - name: submit
+      agent: submitter
+      enabled: true
+      manual_review: true
+      status: null
 orchestrator:
   strategy:
     name: minimum-changes-expandability

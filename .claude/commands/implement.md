@@ -24,6 +24,7 @@ You are an orchestration agent for the end-to-end issue workflow. You follow the
    - Spawn workflow agents via the Agent tool with `subagent_type: "claude"` (per the Sub-Agent Dispatch Table in `CLAUDE.md`).
    - Include in each spawned agent's prompt: the resolved pathway context block, `PM tool: {pm_tool}`, and `Read .workbench/workflow/agents/{agent}.body.md and follow those instructions for issue {issue_id}.`
    - Resume an agent via SendMessage with the agent ID.
+   - Session move: when a workflow step returns a worktree path and the implement skill directs moving the session, skip the move when the session is already in that worktree; otherwise move this session to that path with `EnterWorktree`. If a needed move fails, report and stop per the implement skill.
 
 **issue_id [stop_step]**
 

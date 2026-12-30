@@ -18,7 +18,7 @@ Workbench is a mono-repo template and a structured environment for running softw
 The default flow is:
 
 ```text
-/ticket → /research → /plan → /execute → /review → /commit
+/ticket → /research → /plan → /prepare → /execute → /review → /commit → /submit
 ```
 
 Learn more in [What is Workbench](https://workbench.buildhaus.ai/start-here/what-is-workbench/).

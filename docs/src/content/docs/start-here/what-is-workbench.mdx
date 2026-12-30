@@ -36,7 +36,7 @@ AI coding agents lose context between sessions. Without a structured workspace, 
 
 Without a shared workflow, each team member interacts with AI coding agents differently: different prompts, different quality gates, different review processes. The result is uneven quality and unpredictable delivery.
 
-**With Workbench,** a pipeline of slash commands such as `/ticket`, `/research`, `/plan`, `/execute`, `/review` and `/commit` guides every issue through consistent stages. Each command is powered by a dedicated sub-agent with a specific responsibility. You run the commands; the agents carry out the structured work.
+**With Workbench,** a pipeline of slash commands such as `/ticket`, `/research`, `/plan`, `/prepare`, `/execute`, `/review`, `/commit` and `/submit` guides every issue through consistent stages. Each command is powered by a dedicated sub-agent with a specific responsibility. You run the commands; the agents carry out the structured work.
 
 ## How the pieces fit together
 
@@ -65,7 +65,7 @@ See [CLI commands](/reference/cli-commands/) for every command and flag.
 
 ### Agents and slash commands
 
-Dedicated sub-agents power the slash commands: `/ticket`, `/research`, `/plan`, `/execute`, `/document`, `/review`, `/commit`, `/implement` and `/revert`. The same workflow is available in OpenCode and Claude Code.
+Dedicated sub-agents power the slash commands: `/ticket`, `/research`, `/plan`, `/prepare`, `/execute`, `/document`, `/review`, `/commit`, `/submit`, `/implement` and `/revert`. The same workflow is available in OpenCode and Claude Code.
 
 Two commands work across steps:
 
@@ -110,7 +110,7 @@ A workbench created by `workbench init` contains:
 
 `workbench init` removes repository-only material from the clone: `packages/`, `docs/`, `.github/`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and `SECURITY.md`. It also removes the documentation step and its documentation-only `execute` condition from `.workbench/settings.yml`.
 
-A new workbench therefore starts with the default five-step flow: `ticket → research → plan → execute` (with its code review gate) `→ commit`.
+A new workbench therefore starts with the default seven-step flow: `ticket → research → plan → prepare → execute` (with its code review gate) `→ commit → submit`.
 
 :::tip[Make it yours]
 Workflow steps, agents and rubrics are configurable in `.workbench/settings.yml`. For example, the Workbench repository itself adds an optional `document` step with its own documentation review gate. See [Workflow steps](/configuring-it/workflow-steps/) and [Review gates and rubrics](/configuring-it/review-gates-and-rubrics/).

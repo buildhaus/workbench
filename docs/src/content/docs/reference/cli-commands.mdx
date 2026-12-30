@@ -156,7 +156,7 @@ In non-interactive mode, `init`:
 
 - clones a shallow, single-branch copy of `https://github.com/<source>.git` (or `--source` as given when it contains `://`) into `./<name>/`;
 - removes `packages`, `.github`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` and `docs`;
-- removes the documentation step (and the documentation-only `execute` condition) from `.workbench/settings.yml` when present, printing `Removed the documentation step from .workbench/settings.yml` (see [Workflow steps](/configuring-it/workflow-steps/));
+- removes the documentation step (and the documentation-only `execute` condition) from `.workbench/settings.yml` when present, printing `Removed the documentation step from .workbench/settings.yml` (see [Workflow steps](/configuring-it/workflow-steps/)); the resulting workflow is the default seven-step flow;
 - records `source.repository` and `source.branch: main` in `.workbench/config.yaml`;
 - writes `.workbench/sync-manifest.json` with SHA-256 hashes of the managed files, recorded in the `Source Import` commit (`{}` when the source declares no `sync.paths`);
 - re-initialises git by removing `.git`, running `git init -b main`, staging everything and committing `Source Import`.

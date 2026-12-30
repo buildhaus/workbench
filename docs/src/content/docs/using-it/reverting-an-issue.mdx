@@ -123,11 +123,12 @@ ClickUp has no page delete, so `/revert` archives workbench document pages (`pag
 
 | Artefact | On reverting | Notes |
 |---|---|---|
-| Project management documents | Deletes documents from reverted status points, no-status steps and orchestrator artefacts | Keep artefacts at or before the target and `Original PRD:` documents. On ClickUp, deleting means archiving the page |
+| Project management documents | Deletes documents from reverted status points, statusless steps and orchestrator artefacts | Keep artefacts at or before the target and `Original PRD:` documents. On ClickUp, deleting means archiving the page |
 | Local `thoughts/` files | Deletes files matching the reverted steps' patterns for the exact issue ID | Only existing files; other issues untouched |
 | Code and commits | Resets only when the target precedes code implementation | Kept at or after the code-producing step's status point |
 | Status label | Restores the target status label, or removes all status labels for original | Non-status labels always preserved |
 | Always kept | Issue title and description, non-status labels, human comments, dependency markers, `Original PRD:` documents | Never deleted or edited |
+| Worktrees, branches, pull requests, project submodules | Never touched | `/revert` does not remove worktrees, delete or switch branches, change pull requests or modify project submodules |
 
 The sections below give the exact rules for each.
 
@@ -180,7 +181,7 @@ The reverter identifies the code-producing step(s) from the agent bodies. In the
 
 **Untracked files.** `git reset --hard` does not remove them. Untracked files from `git status --porcelain` are listed in the plan and deleted only when you explicitly confirm each path. It never runs an unscoped `git clean`.
 
-**What it never touches.** It never touches `projects/` or `resources/` submodules, never creates or switches branches, never commits and never pushes.
+**What it never touches.** It never touches `projects/` or `resources/` submodules, worktrees, branches or pull requests, never creates or switches branches, never commits and never pushes.
 
 :::caution[More than one code-producing step]
 The plan warns prominently, lists every discarded commit and requires explicit confirmation; declining cancels with no changes.
@@ -232,7 +233,7 @@ Before changing anything, `/revert` presents a complete plan. The shape is illus
 
 ```text
 Revert issue 54 — Add widget caching (reviewed → implemented)
-Flow: default (ticket → research → plan → execute [review] → commit)
+Flow: default (ticket → research → plan → prepare → execute [review] → commit → submit)
 Reverted points: reviewed (execute review gate)
 Delete documents:
   - Review: 54 - execute (round 1) (comment 123456)
@@ -293,7 +294,7 @@ The `/revert` command relays reverter questions to you and resumes it until comp
 original → open (ticket) → researched (research) → planned (plan) → implemented (execute) → reviewed (execute review gate)
 ```
 
-The default `commit` step has no status, and its commits attach to the code-producing `execute` step.
+The default `prepare`, `commit` and `submit` steps have no status: `prepare` sets up the worktree and branches, while `commit` and `submit` changes attach to the code-producing `execute` step. `/revert` never touches worktrees, branches or pull requests.
 
 For any flow, the reverter works it out like this:
 

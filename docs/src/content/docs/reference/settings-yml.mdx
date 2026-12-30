@@ -62,9 +62,7 @@ The ordered steps `/implement` runs, plus settings for the review loop. See [Wor
 <details>
 <summary>Schema description</summary>
 
-"Ordered workflow steps run by /implement. The shipped .workbench/settings.yml includes the default workflow; when the section is absent, the built-in default flow in .workbench/workflow/skills/implement/SKILL.md applies. Every enabled step except the last must declare `status` (or `review.status`)."
-
-The flow validation rule is the last *enabled* step.
+"Ordered workflow steps run by /implement. The shipped .workbench/settings.yml includes the default workflow; when the section is absent, the built-in default flow in .workbench/workflow/skills/implement/SKILL.md applies. Every enabled step must declare `status` (a string or null) or `review.status`; disabled steps may omit it."
 
 </details>
 
@@ -111,17 +109,17 @@ Each step needs a `name` and an `agent`, and unknown keys in a step are not allo
 | `name` (required) | string | — | Unique step name. Also accepted as the `/implement` stop-step. |
 | `agent` (required) | string | — | Agent body file name: `.workbench/workflow/agents/{agent}.body.md`. |
 | `enabled` | boolean | `true` | When `false`, `/implement` skips the step; its status stays valid. |
-| `manual_review` | boolean | `false` | When true, `/implement` pauses after the step (and its review gate, when declared) for user approval or feedback. Ignored by direct commands; no effect on disabled steps. |
+| `manual_review` | boolean | `false` | When true, `/implement` pauses for user approval or feedback after the step (and its review gate, when declared). For a step whose agent supports a propose/apply split (such as `submit`) it is a pre-action gate: the agent proposes, you approve or give feedback, then it applies. Ignored by direct commands; no effect on disabled steps. |
 | `condition` | string | `""` | Freeform natural-language condition describing when the step should run, evaluated by `/implement` at dispatch time. Fail-open (the step is skipped only when the condition is clearly not satisfied). Absent, empty or whitespace-only means unconditional. Ignored on disabled steps and by direct stage commands. |
 | `instructions` | string, `minLength: 1` | — | Repository-relative path to a file of repository-specific instructions passed to the step's agent. Flow validation requires the file to exist. |
-| `status` | string | — | Status set on success. |
-| `review` | object | — | Review gate run after the step succeeds. See [Review fields](#review-fields). |
+| `status` | string or `null` | — | Status set on success, or `null` for a statusless step that records no issue status. Required on every enabled step (`status` or `review.status`); disabled steps may omit it. |
+| `review` | object | — | Review gate run after the step succeeds. Rejected on a `status: null` step. See [Review fields](#review-fields). |
 
 **Rules**
 
 - **Names** — `name` and `agent` use the lowercase pattern `^[a-z][a-z0-9-]*$`, and step names must be unique.
-- **Statuses** — all configured `status` and `review.status` values use the same pattern, must be unique across every step including disabled steps, and must not be `needs-revision` or `decomposed`.
-- **Completion status** — a step's completion status is `review.status` when present, otherwise `status`. Every enabled step other than the last enabled step must have one.
+- **Statuses** — all configured string `status` and `review.status` values use the same pattern, must be unique across every step including disabled steps, and must not be `needs-revision` or `decomposed`. `status: null` is not a status value and may repeat.
+- **Completion status** — a step's completion status is `review.status` when present, otherwise `status` when it is a string. A `status: null` step has no completion status. Every enabled step must declare a completion status (`status` string or `null`, or `review.status`); disabled steps may omit it. A `status: null` step must not declare `review` or `review.status`.
 - **Unknown keys** — rejected by the settings schema at `.workbench/schemas/settings.json`.
 
 ### Review fields
@@ -223,7 +221,7 @@ No shipped agent body, workflow skill, PM skill or CLI currently reads `ticketer
 
 ## Complete example
 
-A complete `.workbench/settings.yml` using the default five-step flow and schema-default values for every setting. The [documentation step](/configuring-it/workflow-steps/#switching-on-the-documentation-step) and its instructions file are an optional addition.
+A complete `.workbench/settings.yml` using the default seven-step flow and schema-default values for every setting, except `submit` which sets `manual_review: true` in the default flow. The [documentation step](/configuring-it/workflow-steps/#switching-on-the-documentation-step) and its instructions file are an optional addition.
 
 ```yaml
 project_management: github-issues
@@ -247,6 +245,11 @@ workflow:
       enabled: true
       manual_review: false
       status: planned
+    - name: prepare
+      agent: preparer
+      enabled: true
+      manual_review: false
+      status: null
     - name: execute
       agent: executer
       enabled: true
@@ -260,6 +263,12 @@ workflow:
       agent: committer
       enabled: true
       manual_review: false
+      status: null
+    - name: submit
+      agent: submitter
+      enabled: true
+      manual_review: true
+      status: null
 orchestrator:
   strategy:
     name: minimum-changes-expandability
@@ -313,7 +322,7 @@ Defaults come from four layers:
 
 When a whole section is absent:
 
-- **`workflow`** — the built-in default five-step flow applies: `ticket`, `research`, `plan`, `execute` (with its `code` review gate) and `commit`.
+- **`workflow`** — the built-in default seven-step flow applies: `ticket`, `research`, `plan`, `prepare` (`status: null`), `execute` (with its `code` review gate), `commit` (`status: null`) and `submit` (`status: null`, `manual_review: true`).
 - **`orchestrator`** — the schema defaults apply as behavioural defaults.
 - **`sync`** — no local effect; sync reads the fetched source's `sync.paths`.
 - **`ticketer`** — no runtime effect (no shipped consumer).
@@ -334,7 +343,7 @@ The Workbench repository's shipped `.workbench/settings.yml` is not the schema d
 - sets `orchestrator.escalation.max_auto_answers_per_step: 50` (schema default `2`)
 - omits `ticketer`
 
-The defaults on this page are `2` and the five-step flow, not this repository's values.
+The defaults on this page are `2` and the seven-step flow, not this repository's values.
 
 ## Validation
 
@@ -352,7 +361,8 @@ The schema describes a valid file and is checked against the shipped settings an
 | `additionalProperties: false` | every object level: root, `workflow`, each step, `review`, `orchestrator`, `strategy`, `escalation`, `sync`, `ticketer` — unknown keys are not allowed |
 | `type` | every key |
 | `enum` | `project_management` (`linear`, `github-issues`, `clickup`); `workflow.judge` (`none`, `jev`) |
-| `pattern: ^[a-z][a-z0-9-]*$` | step `name`, `agent`, `status`, `review.agent`, `review.status`, `review.rubric` |
+| `type` union | step `status` accepts a string or `null` (statusless step); `review.status` is a string only |
+| `pattern: ^[a-z][a-z0-9-]*$` | step `name`, `agent`, string `status`, `review.agent`, `review.status`, `review.rubric` |
 | `minimum: 0` | `max_review_rounds`; `max_auto_answers_per_step` |
 | `minLength: 1` | `instructions`; `sync.paths` items |
 | `minItems: 1` | `steps`; `strategy.principles`; `sync.paths` |
@@ -362,20 +372,21 @@ The schema describes a valid file and is checked against the shipped settings an
 Flow validation runs inside `/implement` before any agent is dispatched, and covers the resolved flow. It hard-stops when any of the following holds:
 
 1. step names are not unique;
-2. statuses — every `status` and `review.status` across all configured steps, including disabled steps — are not unique;
+2. non-null statuses — every string `status` and `review.status` across all configured steps, including disabled steps — are not unique;
 3. any status equals `needs-revision` or `decomposed`;
-4. any enabled step other than the last enabled step lacks a completion status (`review.status` when present, otherwise `status`);
-5. no step is enabled;
-6. a step declaring `review` also lacks `review.rubric`;
-7. a referenced agent body file does not exist (step `agent` and `review.agent`, resolving `.workbench/workflow/agents/{agent}.body.md`);
-8. a step's declared `instructions` file does not exist.
+4. an enabled step does not declare `status` (a string or `null`) or `review.status`; disabled steps may omit it;
+5. a step with `status: null` declares `review` or `review.status`;
+6. no step is enabled;
+7. a step declaring `review` also lacks `review.rubric`;
+8. a referenced agent body file does not exist (step `agent` and `review.agent`, resolving `.workbench/workflow/agents/{agent}.body.md`);
+9. a step's declared `instructions` file does not exist.
 
 On failure, `/implement` stops with:
 
 ```text
 Workflow validation failed
 - Reason: <one line per failed rule>
-- Remediation: fix the `workflow` section in .workbench/settings.yml, or remove it to use the default flow
+- Remediation: fix the `workflow` section in .workbench/settings.yml (for an enabled step missing `status`, add `status: null`), or remove it to use the default flow
 ```
 
 Flow validation does not check that a `review.rubric` file exists; the reviewer handles a missing rubric. There is no CLI workflow-validation command. See [Flow validation](/configuring-it/workflow-steps/#flow-validation) for how to fix each failure.
