@@ -127,7 +127,7 @@ Creates or reuses the issue worktree under `.claude/worktrees/` and the `feature
 
 **What to expect**
 
-It reuses in this order: an existing worktree for the issue, a local branch, a remote branch, then a new branch from the latest default branch. In configured project mode it loads only the changed project submodules in the worktree and creates the same branch name in each from that project's own default branch; unchanged projects stay unloaded. It never commits, pushes, creates pull requests or moves or removes your existing worktrees. The caller (`/implement` or `/prepare`) moves the session to the returned path and confirms the folder and branch; if the move fails it stops.
+It reuses in this order: an existing worktree for the issue, a local branch, a remote branch, then a new branch from the branch checked out in the main checkout (or the latest default branch when the default branch is checked out). A branch it creates records its base with `git config branch.<branch>.gh-merge-base`, so `submit` opens the pull request against that base. Running it from the issue's own worktree returns the current path; running it from another issue's worktree stops and asks you to run it from the main checkout. In configured project mode it loads only the changed project submodules in the worktree and creates the same branch name in each from that project's own default branch; unchanged projects stay unloaded. It never commits, pushes, creates pull requests or moves or removes your existing worktrees. The caller (`/implement` or `/prepare`) moves the session to the returned path and confirms the folder and branch; if the move fails it stops.
 
 ### `executer`
 
@@ -218,7 +218,7 @@ Pushes branches and opens ready-for-review pull requests, or returns an existing
 **Reads**
 
 - The issue ID (required), `Mode: propose` or `apply`, and the approved proposal in `apply` mode.
-- Each target repository's branch, base/default branch, commits ahead of base and any existing pull request.
+- Each target repository's branch, pull request base (`branch.<name>.gh-merge-base` when set, otherwise the default branch), commits ahead of base and any existing pull request.
 - The repository's pull request template on the base branch when one exists.
 
 **Produces**

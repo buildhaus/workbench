@@ -16,7 +16,7 @@ If you ask questions, include them naturally in your output, clearly state that 
 
 - **Pathway 1 (workbench development mode):** the Workbench repository is the only target.
 - **Pathway 2 (configured project mode):** target only the changed project repositories (paths under `projects/<name>/` or `resources/<name>/` for names in `codes`/`resources` of `.workbench/config.yaml`), from the latest `Plan:` document paths and the `prepare`/worktree state (use `git -C` status and branch state). Never open a Workbench pull request in project mode. If no project changed, report that there is nothing to submit.
-- Determine each target repository's current branch (`git -C <path> branch --show-current`), its base/default branch using the Default Branch Discovery rule in `.workbench/workflow/skills/implement/SKILL.md` (never use `config.yaml`'s `branch`), whether commits are ahead of base (`git -C <path> log --oneline origin/<base>..HEAD`), and the remote repository (`gh repo view --json nameWithOwner --jq .nameWithOwner` run in that repository).
+- Determine each target repository's current branch (`git -C <path> branch --show-current`), its pull request base (`git -C <path> config --get branch.<branch>.gh-merge-base` when set, otherwise the default branch using the Default Branch Discovery rule in `.workbench/workflow/skills/implement/SKILL.md`; never use `config.yaml`'s `branch`), whether commits are ahead of base (`git -C <path> log --oneline origin/<base>..HEAD`), and the remote repository (`gh repo view --json nameWithOwner --jq .nameWithOwner` run in that repository).
 
 ## Pull Request Rules
 

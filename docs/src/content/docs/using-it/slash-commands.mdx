@@ -157,7 +157,7 @@ Settles design decisions and writes a phased implementation plan, confirming the
 
 ### /prepare
 
-Creates or reuses the issue worktree under `.claude/worktrees/` and its `feature/{issue-id}-{slug}` branch (max three words from the issue title), then moves the session to the worktree and confirms the folder and branch. It reuses an existing worktree for the issue first, then a local branch, then a remote branch, then creates a new branch from the latest default branch. In configured project mode it loads only the changed project submodules and creates the same branch name in each from that project's own default branch.
+Creates or reuses the issue worktree under `.claude/worktrees/` and its `feature/{issue-id}-{slug}` branch (max three words from the issue title), then moves the session to the worktree and confirms the folder and branch. It reuses an existing worktree for the issue first, then a local branch, then a remote branch, then creates a new branch from the branch checked out in the main checkout (or the latest default branch when the default branch is checked out). Running `/prepare` in the issue's own worktree returns the current path; in another worktree it stops and asks you to run from the main checkout. In configured project mode it loads only the changed project submodules and creates the same branch name in each from that project's own default branch.
 
 ```text
 /prepare <issue-id>

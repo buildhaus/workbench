@@ -16,10 +16,14 @@ If you ask questions, include them naturally in your output, clearly state that 
 1. **Resolve the issue**
    - Resolve the issue ID canonically via the PM skill and retrieve the issue title and description.
    - Compute the branch name as `feature/{issue-id}-{slug}` using the Branch Naming rule in `.workbench/workflow/skills/implement/SKILL.md` (single source of truth; do not re-implement a different slug rule here).
-   - Determine the repository root with `git rev-parse --show-toplevel`.
+   - Determine the current checkout root with `git rev-parse --show-toplevel`.
 
 2. **Inspect the current state**
    - Detect the pathway: `test -f .workbench/config.yaml` (Pathway 2 when present, Pathway 1 when absent).
+   - Before creating anything, check whether the session is in a linked worktree: compare `git rev-parse --git-dir` with `git rev-parse --git-common-dir`; different folders mean a worktree.
+     - In this issue's own worktree (its branch matches `feature/{issue-id}-*`, or its path basename starts with `{issue-id}-` under `.claude/worktrees/`), report that the issue is already prepared and return the current worktree path and branch without creating or changing anything, so running `/prepare` twice is safe.
+     - In any other worktree, stop with an error that names the current folder and asks the user to run `/prepare` again from the main checkout.
+   - In the main checkout, record the starting branch with `git branch --show-current`. Any branch is allowed (for example an epic branch); if HEAD is detached, stop and ask the user to check out a branch first.
    - Read existing worktrees with `git worktree list --porcelain`.
    - Decide the workbench worktree directory: `.claude/worktrees/{issue-id}-{slug}` relative to the repository root. `.claude/worktrees/` is local-only and gitignored; do not commit it.
 
@@ -28,7 +32,7 @@ If you ask questions, include them naturally in your output, clearly state that 
    1. **Existing worktree for the issue** — scan `git worktree list --porcelain` for a worktree whose branch matches `feature/{issue-id}-*` or whose path basename starts with `{issue-id}-` under `.claude/worktrees/`. Reuse it as-is (do not move or recreate it). Report the branch it has checked out.
    2. **Local branch** — a local branch matching `feature/{issue-id}-*` (prefer the computed exact name). Attach a worktree for it at `.claude/worktrees/{issue-id}-{slug}` with `git worktree add <path> <branch>`.
    3. **Remote branch** — `git fetch origin`, then check for `origin/{branch}` (or a remote branch matching `feature/{issue-id}-*`). Create a local tracking branch and worktree with `git worktree add <path> -b <branch> origin/<branch>`.
-   4. **New branch from the latest default branch** — discover the default branch using the Default Branch Discovery rule in `.workbench/workflow/skills/implement/SKILL.md`, fetch it, then `git worktree add <path> -b <branch> origin/<default>`.
+   4. **New branch from the starting branch** — when the starting branch is the repository's default branch (using Default Branch Discovery in `.workbench/workflow/skills/implement/SKILL.md`), fetch it and create the latest default as before: `git worktree add <path> -b <branch> origin/<default>`. Otherwise create the new branch off the checked-out starting branch at its current commit: `git worktree add <path> -b <branch> <starting-branch>`. When this creates the branch, record its pull request base with `git config branch.<branch>.gh-merge-base <base>`: the default branch in the first case, or the starting branch in the second.
    - Ensure `.claude/worktrees/` exists before adding the worktree. Never create a worktree at a path that already exists with different content; report the conflict.
 
 4. **Discover the default branch (per repository)**
@@ -57,7 +61,7 @@ If you ask questions, include them naturally in your output, clearly state that 
 Return a structured result the caller can use to move its session:
 
 - Worktree path (absolute or repository-relative, clearly labelled)
-- Workbench branch (and base branch / source: reused worktree, reused local branch, reused remote branch, or new from default)
+- Workbench branch (and base branch / source: reused worktree, reused local branch, reused remote branch, new from default, or new from starting branch)
 - Pathway (1 or 2)
 - Changed projects: list of `{ name, path, branch, baseBranch, state }` (empty in Pathway 1)
 - Warnings (for example remote unavailable fallback, or no plan paths found)
