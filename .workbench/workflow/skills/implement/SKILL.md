@@ -296,12 +296,12 @@ When an enabled step sets `manual_review: true`, run the manual gate after the s
 
 For a step whose agent supports a propose/apply split (a `submit` step, or any step whose agent body defines a `propose` and an `apply` mode), the manual gate is a **pre-action** gate: the approval happens before the action is applied, not after the agent succeeds. In this variant:
 - Spawn the agent in `Mode: propose` to inspect the state and return a structured proposal without pushing, creating pull requests or changing anything.
-- Present the proposal to the user per point 1 below (each pull request title and body for `submit`), and ask to approve or give feedback.
+- Present the proposal to the user per point 1 below (for `submit`, each target repository's base branch beside the pull request title and body), and ask to approve, give feedback or correct the base branch. Record any corrected base branch in the approved proposal passed to `Mode: apply`.
 - Log manual rounds with the same format and round numbering as below (title `Review: {issue_id} - {step} (manual round {N})`, `Step: {step}`, `Manual Round: {N}`).
 - On approval, log the round, then spawn the agent in `Mode: apply` with the approved proposal and continue to the next enabled step.
 - On feedback, log the round, route the feedback to the agent in `Mode: propose`, present the revised proposal and re-prompt at manual round `N + 1`. The step is statusless in the default flow, so no status changes and no `needs-revision` is set.
 - When `manual_review` is false for a propose/apply step, `/implement` spawns the agent once to propose internally and apply without pausing.
-- Direct `/submit` always uses the pre-action approval flow (propose, show the title and message, wait for approval, then apply) regardless of `manual_review`.
+- Direct `/submit` always uses the pre-action approval flow (propose, show the base branch, title and message, wait for approval or a base-branch correction, then apply) regardless of `manual_review`.
 
 1. **Prompt**. The gate is a synchronous user interaction inside the `/implement` run: the run stays alive and waits for the user's response. Present the step, a concise summary of the final output and artifacts, and ask the user to approve or give feedback. This is a blocking user interaction, not an auto-answerable question; it is never auto-answered and is not counted by `max_auto_answers_per_step` (see "Question Handling Policy").
 2. **Round numbering**. Manual round `N` starts at 1, or at the latest manual round for that step + 1 when prior manual gate documents exist. Manual round numbering counts only manual rounds and is independent from agent review round numbering.

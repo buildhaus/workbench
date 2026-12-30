@@ -20,8 +20,8 @@ If you ask questions, include them naturally in your output, clearly state that 
 
 2. **Inspect the current state**
    - Detect the pathway: `test -f .workbench/config.yaml` (Pathway 2 when present, Pathway 1 when absent).
-   - Before creating anything, check whether the session is in a linked worktree: compare `git rev-parse --git-dir` with `git rev-parse --git-common-dir`; different folders mean a worktree.
-     - In this issue's own worktree (its branch matches `feature/{issue-id}-*`, or its path basename starts with `{issue-id}-` under `.claude/worktrees/`), report that the issue is already prepared and return the current worktree path and branch without creating or changing anything, so running `/prepare` twice is safe.
+   - Before creating anything, check whether the session is in a linked worktree: compare `git rev-parse --path-format=absolute --git-dir` with `git rev-parse --path-format=absolute --git-common-dir`; different folders mean a worktree.
+     - In this issue's own worktree (its branch matches `feature/{issue-id}-*`, or its path basename starts with `{issue-id}-` under `.claude/worktrees/`), do not create a new worktree and do not change the Workbench branch: use the current worktree path and continue with the rest of the process. This keeps running `/prepare` twice safe while still allowing step 6 in Pathway 2 to load any changed projects added by a later plan and put them on the issue's branch. In Pathway 1, report that the issue is already prepared and return the current worktree path and branch.
      - In any other worktree, stop with an error that names the current folder and asks the user to run `/prepare` again from the main checkout.
    - In the main checkout, record the starting branch with `git branch --show-current`. Any branch is allowed (for example an epic branch); if HEAD is detached, stop and ask the user to check out a branch first.
    - Read existing worktrees with `git worktree list --porcelain`.

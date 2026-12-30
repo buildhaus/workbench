@@ -327,7 +327,7 @@ Set `manual_review: true` when you want to approve a step's output yourself befo
   status: planned
 ```
 
-It is optional on any step and defaults to `false`, except `submit` which ships with `manual_review: true` in the default flow. You can use it on steps without a review gate and on the final `submit` step. For a step whose agent supports a propose/apply split (such as `submit`), it is a pre-action gate: the agent proposes without applying, you approve or give feedback, then it applies. It has no effect on disabled steps, and direct stage commands (`/ticket`, `/plan`, `/prepare`, `/execute`, `/document`, `/commit`, `/submit` and the others) ignore it; only `/implement` enforces it. Direct `/submit` always shows the title and message before pushing.
+It is optional on any step and defaults to `false`, except `submit` which ships with `manual_review: true` in the default flow. You can use it on steps without a review gate and on the final `submit` step. For a step whose agent supports a propose/apply split (such as `submit`), it is a pre-action gate: the agent proposes without applying, you approve or give feedback, then it applies. It has no effect on disabled steps, and direct stage commands (`/ticket`, `/plan`, `/prepare`, `/execute`, `/document`, `/commit`, `/submit` and the others) ignore it; only `/implement` enforces it. Direct `/submit` always shows the base branch, title and message before pushing and lets you correct the base branch first.
 
 ### What you will see
 

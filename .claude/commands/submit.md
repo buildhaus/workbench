@@ -24,11 +24,11 @@ Thin wrapper that bootstraps context, spawns the submitter agent in propose mode
 
 4. **Relay questions to the user**: if the agent's output contains questions, relay them exactly. Collect the user's response and resume the agent via SendMessage with the agent ID. Repeat until the agent signals completion.
 
-5. **Present the proposal** (pull request title and body per target repository) and wait for approval or feedback. Direct `/submit` always waits before pushing.
+5. **Present the proposal** (base branch alongside the pull request title and body per target repository) and wait for approval, feedback or a base-branch correction. Direct `/submit` always waits before pushing.
 
-6. **On feedback**, resume the propose-mode agent with the feedback and repeat step 5 at the next round.
+6. **On feedback or a base-branch correction**, resume the propose-mode agent with the feedback or corrected base branch and repeat step 5 at the next round.
 
-7. **On approval**, spawn the submitter agent in apply mode with the approved proposal:
+7. **On approval**, spawn the submitter agent in apply mode with the approved proposal (including any corrected base branch):
    - `subagent_type`: `"claude"`
    - Include the same context and `Issue ID`, `Mode: apply`, the approved proposal, and the body file instruction.
 

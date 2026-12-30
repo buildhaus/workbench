@@ -99,7 +99,7 @@ See [The workflow](/using-it/workflow/) for the full explanation and rules.
 
 ## Stage commands
 
-Stage commands each spawn one agent for one step. They take a required issue ID, except `/commit`, where the issue ID is optional, and are best run in a fresh session. `/prepare` moves the caller's session to the worktree; `/submit` always shows the pull request title and message before pushing.
+Stage commands each spawn one agent for one step. They take a required issue ID, except `/commit`, where the issue ID is optional, and are best run in a fresh session. `/prepare` moves the caller's session to the worktree; `/submit` always shows the pull request base branch, title and message before pushing and lets you correct the base branch first.
 
 They produce the same project management documents and local `thoughts/` copies as the matching workflow step, where the agent produces them.
 
@@ -227,7 +227,7 @@ The first commit per repository carries the issue trailer: `Delivers #<n>` for G
 
 ### /submit
 
-Pushes the branch(es) and opens ready-for-review pull requests, or returns an existing open pull request after pushing any new commits. It shows the proposed pull request title and body before pushing (always pausing, even when `submit` has `manual_review: false`). It follows the repository's pull request template when one exists, summarises the changes, and references the issue with `Closes` for a single pull request or a plain reference when there are several.
+Pushes the branch(es) and opens ready-for-review pull requests, or returns an existing open pull request after pushing any new commits. It shows the proposed pull request base branch, title and body before pushing (always pausing, even when `submit` has `manual_review: false`), and you can correct the base branch before approval. If the base branch has not been pushed to `origin`, it stops and asks you to push it first. It follows the repository's pull request template when one exists, summarises the changes, and references the issue with `Closes` for a single pull request or a plain reference when there are several.
 
 ```text
 /submit <issue-id>

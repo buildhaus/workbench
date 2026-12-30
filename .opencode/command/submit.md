@@ -17,9 +17,9 @@ Thin wrapper that spawns the submitter agent in propose mode, gets approval, the
    - If the output contains questions for the user, relay them exactly as presented.
    - Collect the user's response and resume the agent via the `subagent` tool with `sessionID` and the user's response.
    - Repeat until the agent signals completion.
-4. Present the proposed pull request title and body for each target repository to the user and wait for approval or feedback. Direct `/submit` always waits before pushing.
-5. On feedback, resume the propose-mode agent session with the user's feedback and repeat step 4 at the next round.
-6. On approval, spawn the submitter agent in apply mode with the approved proposal:
+4. Present the proposed base branch alongside the pull request title and body for each target repository to the user, and wait for approval, feedback or a base-branch correction. Direct `/submit` always waits before pushing.
+5. On feedback or a base-branch correction, resume the propose-mode agent session with the user's feedback or corrected base branch and repeat step 4 at the next round.
+6. On approval, spawn the submitter agent in apply mode with the approved proposal (including any corrected base branch):
    - `agent`: `"submitter"`
    - `description`: `"Apply submission for issue {issue_id}."`
    - `prompt`: `"Execute the submit workflow for issue {issue_id}. Mode: apply."` plus the approved proposal.

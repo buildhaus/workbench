@@ -39,7 +39,7 @@ Here is what happens in each one:
 - **`prepare`** — creates or reuses a worktree under `.claude/worktrees/` and a `feature/{issue-id}-{slug}` branch (max three words from the issue title). It reuses an existing worktree, local branch or remote branch before creating a new branch from the branch checked out in the main checkout (or the latest default branch when the default branch is checked out), recorded as the pull request base with `gh-merge-base`. In project mode it loads only the changed project submodules and creates the same branch in each from that project's own default branch. `/implement` moves your session to the worktree and confirms the folder and branch before continuing.
 - **`execute`** — implements the plan and records progress and deviations in execution notes, setting `implemented`. A review gate then runs the `reviewer` agent against the `code` rubric; when the review passes, the status becomes `reviewed` and a `Review:` document is logged.
 - **`commit`** — groups the changes into atomic conventional commits after you confirm, with the `Delivers` trailer on the first commit. In project mode it commits inside each changed project repository and commits Workbench changes (if any) without submodule pointer updates. This step sets no status and produces no project management document of its own; if `manual_review` is enabled on it, each manual round logs a `Review:` document.
-- **`submit`** — pushes the branch(es) and opens ready-for-review pull requests, reusing an existing pull request when one exists. It follows the repository's pull request template, summarises the changes, and uses `Closes` for a single pull request or a plain reference when there are several. With the default `manual_review: true` it shows the title and message for approval before pushing.
+- **`submit`** — pushes the branch(es) and opens ready-for-review pull requests, reusing an existing pull request when one exists. It follows the repository's pull request template, summarises the changes, and uses `Closes` for a single pull request or a plain reference when there are several. With the default `manual_review: true` it shows the base branch, title and message for approval before pushing, and you can correct the base branch first.
 
 [Agents](/using-it/agents/) covers each agent in detail.
 
@@ -160,7 +160,7 @@ A step can be configured with `manual_review: true` to pause `/implement` for yo
 - There is no cap on manual rounds, and the step's completion status is held back until you approve.
 - There is no waiting status label while a run waits at a manual gate.
 - Only `/implement` enforces manual review; stage commands ignore it.
-- `submit` uses `manual_review: true` by default as a pre-push gate: the `submitter` proposes the pull request title and body, shows them for approval or feedback, and only pushes and opens or updates pull requests after you approve. With `manual_review: false`, `/implement` submits without pausing. Direct `/submit` always pauses before pushing.
+- `submit` uses `manual_review: true` by default as a pre-push gate: the `submitter` proposes the pull request base branch, title and body, shows them for approval, feedback or a base-branch correction, and only pushes and opens or updates pull requests after you approve. With `manual_review: false`, `/implement` submits without pausing. Direct `/submit` always pauses before pushing.
 
 See [Manual review](/configuring-it/workflow-steps/#manual-review) for how to configure it.
 
