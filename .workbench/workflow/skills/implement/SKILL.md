@@ -195,14 +195,14 @@ If the remote is unavailable, use the existing local or remote-tracking default 
 `/implement` checks the current branch itself, without starting an agent, once at the start of every run, whatever the issue's status, before any agent or review gate runs, including when resuming at a later status or from `needs-revision` (for example on another computer):
 
 1. Run `git branch --show-current` in the current session directory.
-2. If the current branch matches `feature/{issue-id}-*`, the session is already on this issue's branch. Bypass the branch check and record the bypass in the run report (not as `skipped`).
-3. Otherwise, determine the step about to run from status dispatch, including a review gate or resuming from `needs-revision`. If that step comes after `prepare` in the resolved flow, and `prepare` is enabled with a condition that is not clearly false and `stop_step` does not end the run before `prepare`, run `prepare` first before dispatching that step or review gate, then move the session below.
+2. If the current branch matches `feature/{issue-id}-*`, the session is already on this issue's branch. Do not run `prepare` early from this check and do not mark it as skipped; record that the branch check found the session already on the issue branch in the run report. When the flow reaches `prepare` in its usual position, run it even though the session is already on the issue's branch, so projects added by a later plan are still loaded.
+3. Otherwise, the session is not on the issue branch. Determine the step about to run from status dispatch, including a review gate or resuming from `needs-revision`. If that step comes after `prepare` in the resolved flow, and `prepare` is enabled with a condition that is not clearly false and `stop_step` does not end the run before `prepare`, run `prepare` first before dispatching that step or review gate, then move the session below.
 4. If the step about to run is at or before `prepare` in the flow (for example `research` on a new issue), do not run `prepare` early; let it run in its usual flow position, because it needs the plan to know which projects change.
-5. `preparer` returns the worktree path and branches. Move the session to the worktree path using the harness session-move mechanics in the `/implement` command definition (OpenCode `session.move`, Claude Code `EnterWorktree`).
+5. `preparer` returns the worktree path and branches. If the session is already in the returned worktree path, skip the session move; otherwise move the session to the worktree path using the harness session-move mechanics in the `/implement` command definition (OpenCode `session.move`, Claude Code `EnterWorktree`).
 6. Confirm the folder and branch(es) to the user before continuing.
-7. If the session move fails, stop per Stop Conditions and report the worktree path, branches and failure.
+7. If a needed session move fails, stop per Stop Conditions and report the worktree path, branches and failure.
 8. Do not detect or warn about unpushed work on another computer.
-9. When `stop_step` resolves to `prepare`, stop after `prepare` completes and the session has moved. When `stop_step` is earlier than `prepare`, the check does not run.
+9. When `stop_step` resolves to `prepare`, stop after `prepare` completes and the session has moved or was already in the returned worktree. When `stop_step` is earlier than `prepare`, the check does not run.
 10. This check applies only to `/implement`. Stage commands run directly, such as `/execute` or `/review`, do not perform it; the user is responsible for running `/prepare` first.
 
 ## Stop-Step
@@ -233,7 +233,7 @@ Stop-step validation, progression and the `review` alias are unchanged and ignor
 
 Before points 1-9, apply the **condition gate** (forward dispatch only): when a step reached by forward dispatch is enabled and its non-empty condition is clearly false per "Step Conditions", announce the skip, record outcome `skipped`, do not run points 1-9 (no step-start announcement, no agent spawn, no status, no gates), and continue to the next candidate.
 
-At the start of every `/implement` run (including resumes), before point 1 of the first step or review gate to run, perform the **Prepare Branch Check** (see "Prepare Branch Check"): it checks the current branch itself without spawning an agent, runs `prepare` first when the step about to run comes after `prepare` in the flow and the session is not already on the issue's branch, and moves the session to the returned worktree path. When the step about to run comes at or before `prepare`, `prepare` runs in its usual flow position instead.
+At the start of every `/implement` run (including resumes), before point 1 of the first step or review gate to run, perform the **Prepare Branch Check** (see "Prepare Branch Check"): it checks the current branch itself without spawning an agent, runs `prepare` first when the step about to run comes after `prepare` in the flow and the session is not already on the issue's branch, and moves the session to the returned worktree path only when the session is not already there. When the flow reaches `prepare` in its usual position it runs even if the session is already on the issue's branch, so missing changed projects are loaded; when the step about to run comes at or before `prepare`, `prepare` runs in its usual flow position instead.
 
 For each step that passes the condition gate, the orchestrator must:
 
@@ -411,7 +411,7 @@ A successful orchestrator run includes:
   - Steps attempted or skipped in order
   - Outcome per step (`success`/`blocked`/`failed`/`skipped`)
   - Per-step summary of what happened, questions asked, answers provided, documents and artifacts created, manual gate rounds and verdicts where present, and runtime if known; for skipped steps, state the skip and that the condition was not satisfied
-  - The worktree path, the branches used (per repository), the prepared project submodules where applicable, and any pull request URLs; mention a Prepare Branch Check bypass and statusless step outcomes
+  - The worktree path, the branches used (per repository), the prepared project submodules where applicable, and any pull request URLs; mention the Prepare Branch Check outcome (including already being on the issue branch) and statusless step outcomes
   - `Workflow outcome: completed or first failure/blocker`
 - Final summary includes notable artifacts created by agents
 - A new `Implementation Report:` output is saved on every run with title `Implementation Report: <ISSUE_ID> - YYYY-MM-DDTHH-MM-SSZ`

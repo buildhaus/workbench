@@ -23,11 +23,11 @@ Thin wrapper that bootstraps context, spawns the preparer agent and moves the se
 
 4. **Relay questions to the user**: if the agent's output contains questions, relay them exactly. Collect the user's response and resume the agent via SendMessage with the agent ID. Repeat until the agent signals completion.
 
-5. **Move the session**: read the worktree path and branch(es) from the agent's structured result, then move this session to the worktree path with `EnterWorktree`.
+5. **Move the session**: read the worktree path and branch(es) from the agent's structured result. If this session is already in the returned worktree path, skip the move; otherwise move this session to the worktree path with `EnterWorktree`.
 
 6. **Confirm** the folder and branch(es) to the user before continuing.
 
-7. If the move fails, report the failure and stop.
+7. If a needed move fails, report the failure and stop.
 
 8. **Report** the agent's final outcome to the user.
 

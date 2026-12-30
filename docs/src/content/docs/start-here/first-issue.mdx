@@ -113,7 +113,7 @@ You: Only on the import command — the other commands don't write data.
 
 *Creates or reuses the worktree and branch(es) and moves the session there.*
 
-The `preparer` agent creates or reuses a worktree under `.claude/worktrees/` and a `feature/42-dry-run-flag` branch (up to three meaningful words from the issue title). `/implement` then moves your session to the worktree and confirms the folder and branch. If the session is already on the issue branch, `prepare` is bypassed.
+The `preparer` agent creates or reuses a worktree under `.claude/worktrees/` and a `feature/42-dry-run-flag` branch (up to three meaningful words from the issue title). `/implement` then moves your session to the worktree and confirms the folder and branch, skipping the move if the session is already in that worktree. If the session is already on the issue branch, `prepare` still runs when the flow reaches it, so projects added to a later plan are loaded.
 
 - **You get:** a worktree under `.claude/worktrees/` and a branch. In project mode, only the changed project submodules are loaded and branched.
 - **Status label:** `status:planned` (unchanged; `prepare` has no status)

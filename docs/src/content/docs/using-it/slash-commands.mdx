@@ -64,7 +64,7 @@ Task IDs are unique across the workspace, so no repository is needed. Both custo
 
 ### /implement
 
-Resumes from the issue's current status label and runs the remaining enabled workflow steps automatically, applying step conditions, review gates and manual gates when configured. At the start of every run it checks the current branch itself, before any agent or review gate runs: if the session is not on the issue branch and the step about to run comes after `prepare` in the flow, it runs `prepare` first and moves the session to the worktree. If the step about to run comes at or before `prepare`, `prepare` runs in its usual flow position.
+Resumes from the issue's current status label and runs the remaining enabled workflow steps automatically, applying step conditions, review gates and manual gates when configured. At the start of every run it checks the current branch itself, before any agent or review gate runs: if the session is not on the issue branch and the step about to run comes after `prepare` in the flow, it runs `prepare` first and moves the session to the worktree. If the session is already on the issue branch, `prepare` still runs in its usual flow position so projects added by a later plan are loaded. If the step about to run comes at or before `prepare`, `prepare` runs in its usual flow position. The session move is skipped when the session is already in the returned worktree.
 
 ```text
 /implement <issue-id> [stop-step]
@@ -164,7 +164,7 @@ Creates or reuses the issue worktree under `.claude/worktrees/` and its `feature
 ```
 
 - **Arguments:** `issue-id` (required).
-- **Produces:** a worktree under `.claude/worktrees/{issue-id}-{slug}`, the branch(es), and a session move. It never commits, pushes, opens pull requests or changes status. If the move fails it stops with the failure.
+- **Produces:** a worktree under `.claude/worktrees/{issue-id}-{slug}`, the branch(es), and a session move (skipped when the session is already in the returned worktree). It never commits, pushes, opens pull requests or changes status. If a needed move fails it stops with the failure.
 
 ```text
 /prepare 54
