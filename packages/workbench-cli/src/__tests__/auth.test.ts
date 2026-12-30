@@ -488,19 +488,15 @@ describe("auth status", () => {
       seedCredential(h.credentialsPath, "beta", "beta-secret-key")
 
       expect(await runAuth(h, ["status"])).toBe(EXIT_CODES.ok)
-      const lines = h.stdout.join("\n").split("\n")
-      const rowFor = (displayName: string) => lines.find((line) => line.startsWith(displayName)) ?? ""
-      expect(rowFor("Alpha")).toContain("Authenticated")
-      expect(rowFor("Alpha")).toContain("ALPHA_API_KEY")
-      expect(rowFor("Beta")).toContain("Authenticated")
-      expect(rowFor("Beta")).toContain("Stored credentials")
-      expect(rowFor("Gamma")).toContain("Not authenticated")
-      expect(rowFor("Gamma")).toContain("-")
-      expect(lines.findIndex((line) => line.startsWith("Gamma"))).toBeGreaterThan(
-        lines.findIndex((line) => line.startsWith("Alpha"))
-      )
-      expect(h.stdout.join("\n")).toContain(LOGIN_HINT)
-      expect(h.stdout.join("\n")).not.toContain("TypeSafe")
+      const expectedTable = [
+        "SERVICE  STATUS             SOURCE",
+        "Alpha    Authenticated      ALPHA_API_KEY",
+        "Beta     Authenticated      Stored credentials",
+        "Gamma    Not authenticated  -",
+        "",
+        LOGIN_HINT,
+      ].join("\n")
+      expect(h.stdout.join("\n")).toBe(expectedTable)
       expect(combinedOutput(h)).not.toContain("alpha-secret-key")
       expect(combinedOutput(h)).not.toContain("beta-secret-key")
     })
