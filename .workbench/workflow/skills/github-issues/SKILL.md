@@ -535,5 +535,4 @@ Example: `feature/42-github-skill`
 
 - Single pull request for the issue: `Closes #123`. When the issue is in a different repository from the pull request, use the full reference `Closes owner/repo#123`.
 - Several pull requests for the same issue (for example one per changed project): each pull request uses a plain reference `#123` (or `owner/repo#123` cross-repository), so merging the first does not close the issue.
-- Pull requests are opened ready for review (not draft), follow the repository's pull request template when one exists, and summarise the changes rather than listing commits.
 - Never use `Closes` in commit trailers; keep `Delivers` for commits.

@@ -23,12 +23,8 @@ If you ask questions, include them naturally in your output, clearly state that 
 1. **Ready for review:** create PRs with `gh pr create` without `--draft`.
 2. **Existing PR:** detect with `gh pr list --repo {owner}/{repo} --head <branch> --state open --json number,url,title,body` (or `gh pr view`). If an open PR already exists for the branch, on apply push any new commits and return the existing PR; never create a duplicate and never overwrite the existing PR's title or body.
 3. **Template discovery:** per target repository, look for `.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `docs/pull_request_template.md`, or a file under `.github/PULL_REQUEST_TEMPLATE/` on the base branch (`git show <base>:<path>` or `gh api`). Use the first match, fill its headings, and leave checklist items unchanged. If none exists, use `## Summary`, `## Changes`, `## Testing`.
-4. **Title and body:** summarise the changes rather than listing the commits. Keep the body concise and include the issue reference line below.
-5. **Issue references:**
-   - GitHub Issues, single target PR: `Closes #n`, or `Closes owner/repo#n` when the issue repository differs from the PR repository.
-   - GitHub Issues, multiple target PRs: plain `#n` (or `owner/repo#n` cross-repository) in each PR, so merging the first does not close the issue.
-   - Non-GitHub PM (Linear/ClickUp): plain `Issue: {issue_id}` (plus the issue URL when the PM skill provides one); never use `Closes`.
-   - Commit trailers stay `Delivers {issue_id}` and are unchanged.
+4. **Title and body:** summarise the changes rather than listing the commits. Keep the body concise and include the issue reference line.
+5. **Issue references:** follow "Pull Request References" in the configured PM skill for the reference line, passing it what the format depends on: how many pull requests there are for this issue, and whether the issue is in a different repository from the pull request. Commit trailers stay as specified there; `Delivers` trailers are unchanged.
 
 ## Process
 
