@@ -13,6 +13,10 @@ import { createSpinner } from "../utils/spinner.ts"
 import { theme } from "../theme"
 
 const SCREEN_ID = "repo-select-screen"
+const KEY_HINT_TEXT = "Type to filter | Up/Down to navigate | Space to toggle | Enter to confirm"
+const EMPTY_STATE_TEXT = "No repositories match"
+const REQUIRED_SELECTION_HINT = "Select at least one repository (required)"
+const OPTIONAL_SELECTION_HINT = "Selection is optional"
 
 export interface Repo {
   name: string
@@ -20,12 +24,18 @@ export interface Repo {
   defaultBranch: string
 }
 
+export interface RepoSelectOptions {
+  requireSelection?: boolean
+}
+
 export async function showRepoSelect(
   renderer: CliRenderer,
   orgLogin: string,
   stepTitle: string,
-  onConfirm: (repos: Repo[]) => void
+  onConfirm: (repos: Repo[]) => void,
+  options: RepoSelectOptions = {}
 ): Promise<void> {
+  const requireSelection = options.requireSelection ?? false
   // Remove any existing screen
   const existing = renderer.root.getRenderable(SCREEN_ID)
   if (existing) {
@@ -69,10 +79,17 @@ export async function showRepoSelect(
 
   const hint = new TextRenderable(renderer, {
     id: "repo-hint",
-    content: "Space to toggle | Tab to switch filter/list | Enter to confirm",
+    content: KEY_HINT_TEXT,
     fg: theme.tokens.subtitle.fg,
   })
   container.add(hint)
+
+  const selectionHint = new TextRenderable(renderer, {
+    id: "repo-selection-hint",
+    content: requireSelection ? REQUIRED_SELECTION_HINT : OPTIONAL_SELECTION_HINT,
+    fg: theme.tokens.subtitle.fg,
+  })
+  container.add(selectionHint)
 
   // Filter input
   const filterInput = new InputRenderable(renderer, {
@@ -85,6 +102,11 @@ export async function showRepoSelect(
   })
 
   const selected = new Set<number>() // indices into repos array
+  let selectionWarning = false
+
+  function updateSelectionHint(): void {
+    selectionHint.fg = selectionWarning ? theme.tokens.error.fg : theme.tokens.subtitle.fg
+  }
 
   // Current filtered repo indices
   let filteredIndices: number[] = repos.map((_, i) => i)
@@ -97,6 +119,14 @@ export async function showRepoSelect(
     }))
   }
 
+  const emptyState = new TextRenderable(renderer, {
+    id: "repo-empty",
+    content: EMPTY_STATE_TEXT,
+    fg: theme.tokens.subtitle.fg,
+  })
+  emptyState.visible = filteredIndices.length === 0
+  container.add(emptyState)
+
   const selectList = new SelectRenderable(renderer, {
     id: "repo-select-list",
     width: 60,
@@ -105,18 +135,46 @@ export async function showRepoSelect(
     selectedIndex: 0,
   })
 
-  filterInput.on(InputRenderableEvents.CHANGE, (value: string) => {
+  function applyFilter(value: string): void {
+    const currentIdx = selectList.getSelectedIndex()
+    const previousRepoIdx = filteredIndices[currentIdx]
+
     filteredIndices = repos.reduce<number[]>((acc, r, i) => {
       if (r.name.toLowerCase().includes(value.toLowerCase())) acc.push(i)
       return acc
     }, [])
-    selectList.options = buildOptions()
-  })
 
-  let listFocused = false
+    selectList.options = buildOptions()
+    emptyState.visible = filteredIndices.length === 0
+
+    if (filteredIndices.length === 0) {
+      selectList.selectedIndex = 0
+    } else if (previousRepoIdx !== undefined) {
+      const preservedIdx = filteredIndices.indexOf(previousRepoIdx)
+      selectList.selectedIndex = preservedIdx >= 0 ? preservedIdx : 0
+    } else {
+      selectList.selectedIndex = 0
+    }
+  }
+
+  filterInput.on(InputRenderableEvents.INPUT, applyFilter)
+
+  function confirm(): void {
+    renderer.keyInput.off("keypress", keypressHandler)
+    const chosenRepos = repos
+      .filter((_, i) => selected.has(i))
+      .map((r) => ({
+        name: r.name,
+        url: r.url,
+        defaultBranch: r.defaultBranch,
+      }))
+    container.visible = false
+    onConfirm(chosenRepos)
+  }
 
   const keypressHandler = (key: KeyEvent) => {
-    if (key.name === "space" && listFocused) {
+    if (key.name === "space") {
+      key.preventDefault()
       const currentIdx = selectList.getSelectedIndex()
       const currentOpts = selectList.options as Array<{ value: number }>
       if (currentIdx >= 0 && currentIdx < currentOpts.length) {
@@ -128,28 +186,25 @@ export async function showRepoSelect(
         }
         selectList.options = buildOptions()
         selectList.selectedIndex = currentIdx
+        if (selected.size > 0) {
+          selectionWarning = false
+        }
+        updateSelectionHint()
       }
-    } else if (key.name === "tab") {
-      if (!listFocused) {
-        filterInput.blur()
-        selectList.focus()
-        listFocused = true
-      } else {
-        selectList.blur()
-        filterInput.focus()
-        listFocused = false
+    } else if (key.name === "up") {
+      key.preventDefault()
+      selectList.moveUp()
+    } else if (key.name === "down") {
+      key.preventDefault()
+      selectList.moveDown()
+    } else if (key.name === "return" || key.name === "enter") {
+      key.preventDefault()
+      if (requireSelection && selected.size === 0) {
+        selectionWarning = true
+        updateSelectionHint()
+        return
       }
-    } else if ((key.name === "return" || key.name === "enter") && listFocused) {
-      renderer.keyInput.off("keypress", keypressHandler)
-      const chosenRepos = repos
-        .filter((_, i) => selected.has(i))
-        .map((r) => ({
-          name: r.name,
-          url: r.url,
-          defaultBranch: r.defaultBranch,
-        }))
-      container.visible = false
-      onConfirm(chosenRepos)
+      confirm()
     }
   }
 
