@@ -1,6 +1,6 @@
 # Upgrading Workbench
 
-Breaking changes and upgrade notes for `@buildhaus/workbench`, newest first. Releases not listed have no breaking changes.
+Breaking changes and upgrade notes for `@buildhaus/workbench`, newest first. These notes start at 0.4.0 and do not cover earlier releases.
 
 To upgrade the CLI and update an existing workbench:
 
@@ -16,7 +16,27 @@ Previously the last enabled step could omit `status`. Now every enabled step mus
 - **Symptom:** `Workflow validation failed`.
 - **What to do:** add `status: null` to the last enabled step, or give it a status or `review.status`.
 
-The default flow also adds `prepare` and `submit` steps. `.workbench/settings.yml` is not synced, so existing workbenches keep their configured steps unless you edit them. See [Workflow steps](https://workbench.buildhaus.ai/configuring-it/workflow-steps/).
+The default flow also adds `prepare` and `submit` steps. `.workbench/settings.yml` is not synced, so existing workbenches keep their configured steps unless you edit them. Adding these steps is optional: put `prepare` before `execute` and `submit` after `commit` in `.workbench/settings.yml`:
+
+```yaml
+- name: prepare
+  agent: preparer
+  enabled: true
+  manual_review: false
+  status: null
+```
+
+```yaml
+- name: submit
+  agent: submitter
+  enabled: true
+  manual_review: true
+  status: null
+```
+
+`prepare` creates worktrees under `.claude/worktrees/`. Sync does not add the ignore rule to an existing workbench, so add `.claude/worktrees/` to `.gitignore`; otherwise the worktrees show up as untracked files and `workbench sync` stops because the working tree is not clean.
+
+See [Workflow steps](https://workbench.buildhaus.ai/configuring-it/workflow-steps/).
 
 ## 0.4.5 — Sync skips locally changed files by default
 
@@ -35,7 +55,7 @@ Root flags became subcommands. The removed root options `--init`, `--sync`, `--t
 | `workbench --init` | `workbench init` |
 | `workbench --sync` | `workbench sync` |
 | `workbench --tui` | `workbench setup` |
-| `workbench --org <org>` | `workbench setup --no-tui --org <org>` |
+| `workbench --org <org> --code-repository <url>` | `workbench setup --no-tui --org <org> --code-repository <url>` |
 
 `init` and `setup` run the interactive terminal UI by default and require `--no-tui` in non-interactive terminals. See [CLI commands](https://workbench.buildhaus.ai/reference/cli-commands/) and [Troubleshooting](https://workbench.buildhaus.ai/reference/troubleshooting/).
 

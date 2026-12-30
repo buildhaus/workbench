@@ -12,9 +12,10 @@ New to the idea? [What is Workbench](/start-here/what-is-workbench/) explains wh
 Workbench runs on Windows, macOS and Linux. Install these before you start:
 
 - **[Bun](https://bun.sh) 1.4.0 or later** — the CLI is a Bun-targeted package and runs under Bun.
+- **Node.js and npm** — the recommended `npm install -g @buildhaus/workbench` install needs `npm`, which Node.js provides (Bun does not).
 - **Git** — used to clone the template and to work with submodules for your repositories.
 - **GitHub CLI (`gh`), installed and authenticated** — run `gh auth login`. Workbench uses `gh` for organisation and repository discovery, remote repository creation and workbench setup.
-- **A harness** — [OpenCode](https://opencode.ai/) 2.x (verified on 2.1.2) or [Claude Code](https://claude.ai/code) (verified on 2.1.358), to run the slash commands. See [Pick a harness](#pick-a-harness).
+- **A harness** — [OpenCode](https://opencode.ai/v2/docs/) 2.x (verified on 2.1.2) or [Claude Code](https://code.claude.com/docs/en/setup) (verified on 2.1.358), to run the slash commands. See [Pick a harness](#pick-a-harness).
 
 ## Install the CLI
 
@@ -78,15 +79,19 @@ Workbench runs natively on Windows. PowerShell is the supported shell.
 
 2. **Install Git** — run `winget install Git.Git`, or use the [Git for Windows](https://git-scm.com/download/win) installer.
 
-3. **Install and authenticate `gh`** — run `winget install GitHub.cli`, or use the [GitHub CLI installer](https://cli.github.com/), then run `gh auth login`.
+3. **Install `gh`** — run `winget install GitHub.cli`, or use the [GitHub CLI installer](https://cli.github.com/).
 
-4. **Install the CLI** — run `npm install -g @buildhaus/workbench`, as in [Install the CLI](#install-the-cli).
+4. **Install Node.js** — run `winget install OpenJS.NodeJS.LTS`, or use the [Node.js installer](https://nodejs.org/en/download).
 
-5. **Restart your terminal** — close and reopen PowerShell, or refresh `PATH`, if a newly installed command is not found.
+5. **Restart your terminal** — close and reopen PowerShell so the newly installed tools are on `PATH`.
+
+6. **Authenticate `gh`** — in the new PowerShell window, run `gh auth login`.
+
+7. **Install the CLI** — in the new PowerShell window, run `npm install -g @buildhaus/workbench`, as in [Install the CLI](#install-the-cli).
 
 </Steps>
 
-Git Bash and WSL are not officially tested or supported. If you use WSL, install and run Workbench inside the Linux environment following the Linux instructions rather than from Windows.
+This limit applies to the terminal where you run `workbench` commands: Git Bash and WSL are not officially tested or supported for that. If you use WSL, install and run Workbench inside the Linux environment following the Linux instructions rather than from Windows. Claude Code may still use Git Bash for its own Bash tool commands on Windows; see [Claude Code's setup guide](https://code.claude.com/docs/en/setup).
 
 The workbench includes a PowerShell reference for the GitHub Issues skill at `.workbench/workflow/skills/github-issues/references/windows.md`; the file appears after `workbench init`. You can also read it in the Workbench repository: [Windows PowerShell reference](https://github.com/buildhaus/workbench/blob/main/.workbench/workflow/skills/github-issues/references/windows.md).
 
@@ -256,28 +261,50 @@ Workbench ships the same slash commands for OpenCode and Claude Code. Pick the h
 <Tabs>
 <TabItem label="OpenCode">
 
-Install OpenCode from the [OpenCode install guide](https://opencode.ai/) using one of:
+Install OpenCode from the [OpenCode install guide](https://opencode.ai/v2/docs/).
+
+macOS and Linux:
 
 ```bash
 curl -fsSL https://opencode.ai/v2/install | bash
+```
+
+Any platform with Node.js:
+
+```bash
 npm install -g @opencode/cli
+```
+
+macOS with Homebrew:
+
+```bash
 brew install anomalyco/tap/opencode-v2
 ```
 
-OpenCode does not support Windows package managers; use the standalone Windows binary from the OpenCode install page.
+OpenCode does not support Windows package managers; use the standalone Windows binary from the [OpenCode install guide](https://opencode.ai/v2/docs/).
 
 </TabItem>
 <TabItem label="Claude Code">
 
-Install Claude Code from the [Claude Code install guide](https://claude.ai/code) using one of:
+Install Claude Code from the [Claude Code install guide](https://code.claude.com/docs/en/setup).
+
+macOS, Linux and WSL:
 
 ```bash
 curl -fsSL https://claude.ai/install.sh | bash
-irm https://claude.ai/install.ps1 | iex
-winget install Anthropic.ClaudeCode
 ```
 
-The first command is for macOS, Linux and WSL; the second is for Windows PowerShell.
+Windows PowerShell:
+
+```powershell
+irm https://claude.ai/install.ps1 | iex
+```
+
+Windows with winget:
+
+```powershell
+winget install Anthropic.ClaudeCode
+```
 
 </TabItem>
 </Tabs>
