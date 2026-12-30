@@ -173,13 +173,7 @@ A step may declare an optional `condition`: a freeform natural-language string d
 
 ## Branch Naming
 
-Workflow branches are named `feature/{issue-id}-{slug}`. The slug rule is defined here once and used by `preparer` and the Prepare Branch Check so they cannot drift:
-
-1. Lowercase the issue title.
-2. Treat anything outside `[a-z0-9]` as a separator.
-3. Drop common stop words (`a, an, the, and, or, of, for, to, in, on, with, from, by, at, as, is, be, that, this, it, its`) and leading issue verbs (`add, add support for, allow, create, implement, fix, update, remove, improve, refactor, support, make, use, move, rename, document`).
-4. Take the first three remaining words joined with `-`.
-5. If no word remains, take the first three non-stop tokens. If the slug is still empty, ask the user.
+Workflow branches are named `feature/{issue-id}-{slug}`. Use up to three meaningful words from the issue title, in lowercase and joined with `-`. Lookups match on `feature/{issue-id}-*` rather than the exact name.
 
 Example: "Add prepare and submit workflow steps" → `feature/160-prepare-submit-workflow`.
 
