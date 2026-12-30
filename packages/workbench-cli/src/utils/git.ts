@@ -4,6 +4,32 @@ import { runCommand } from "./spawn.ts"
 
 export type CommitOutcome = "committed" | "nothing-to-commit" | "warning"
 
+export type RemoteTagStatus = "found" | "missing" | "unreachable"
+
+/**
+ * Check whether `tag` exists in the remote at `url`.
+ * A non-zero exit or spawn error is treated as unreachable, not missing.
+ */
+export async function checkRemoteTag(url: string, tag: string): Promise<RemoteTagStatus> {
+  const lines: string[] = []
+  try {
+    await runCommand("git", ["ls-remote", "--tags", url, `refs/tags/${tag}`], (line, isStderr) => {
+      if (!isStderr) lines.push(line)
+    })
+  } catch {
+    return "unreachable"
+  }
+  return lines.some((line) => line.trim().length > 0) ? "found" : "missing"
+}
+
+export async function currentBranch(dir: string = process.cwd()): Promise<string> {
+  const lines: string[] = []
+  await runCommand("git", ["-C", dir, "rev-parse", "--abbrev-ref", "HEAD"], (line, isStderr) => {
+    if (!isStderr) lines.push(line)
+  })
+  return lines.join("\n").trim()
+}
+
 export interface CommitResult {
   outcome: CommitOutcome
   /** git's error text; set only when outcome is "warning" */

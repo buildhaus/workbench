@@ -1,7 +1,16 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "fs"
+import { join } from "path"
 import type { CliRenderer } from "@opentui/core"
 import { defineCommand } from "crustjs"
 import { runCommand } from "../utils/spawn.ts"
+import { checkRemoteTag, currentBranch } from "../utils/git.ts"
+import {
+  cloneUrlForSource,
+  isOfficialSource,
+  missingReleaseTagMessage,
+  OFFICIAL_CLONE_URL,
+  releaseTag,
+} from "../utils/source.ts"
 import { createRepo, getCurrentUserLogin, validateRepoName } from "../utils/gh.ts"
 import { showInitOrgSelect } from "../screens/initOrgSelect.ts"
 import { showInitNameInput } from "../screens/initNameInput.ts"
@@ -48,18 +57,21 @@ export function validateInitialiseState(state: InitialiseState): string | null {
 }
 
 export async function executeClone(
-  source: string,
+  cloneUrl: string,
   name: string,
-  progress: InitProgress
+  progress: InitProgress,
+  ref?: string
 ): Promise<InitialiseResult> {
   const { onLine, startThrottle, stopThrottle } = progress
-  const cloneUrl = source.includes("://") ? source : `https://github.com/${source}.git`
 
   try {
     onLine(`--- Cloning into ./${name}/ ---`, true, false)
     startThrottle()
+    const args = ["clone", "--depth", "1", "--single-branch"]
+    if (ref) args.push("--branch", ref)
+    args.push(cloneUrl, name)
     try {
-      await runCommand("git", ["clone", "--depth", "1", "--single-branch", cloneUrl, name], (line, _, isCR) =>
+      await runCommand("git", args, (line, _, isCR) =>
         onLine(line, false, isCR)
       )
     } finally {
@@ -154,37 +166,64 @@ export async function executeCreateRemote(
   }
 }
 
+export interface InitialiseOptions {
+  /** Internal test seam for the official source clone URL. */
+  officialCloneUrl?: string
+}
+
 export async function executeInitialise(
   state: InitialiseState,
-  progress: InitProgress
+  progress: InitProgress,
+  options: InitialiseOptions = {}
 ): Promise<InitialiseResult> {
   const validationError = validateInitialiseState(state)
   if (validationError) {
     return { success: false, error: validationError }
   }
 
-  const result = await executeClone(state.source, state.name, progress)
+  const official = isOfficialSource(state.source)
+  const tag = releaseTag()
+  const cloneUrl = official
+    ? (options.officialCloneUrl ?? OFFICIAL_CLONE_URL)
+    : cloneUrlForSource(state.source)
+
+  if (official && (await checkRemoteTag(cloneUrl, tag)) === "missing") {
+    return { success: false, error: missingReleaseTagMessage(tag) }
+  }
+
+  const startDir = process.cwd()
+  const targetDir = join(startDir, state.name)
+  const cleanupTarget = (): void => {
+    process.chdir(startDir)
+    rmSync(targetDir, { recursive: true, force: true })
+  }
+
+  const result = await executeClone(cloneUrl, state.name, progress, official ? tag : undefined)
   if (!result.success) {
+    cleanupTarget()
     return result
   }
 
-  await executeCleanup(progress)
-
-  // Persist source info so `workbench sync` knows where to fetch from
-  writeSourceConfig(state.source, "main")
-
   try {
+    await executeCleanup(progress)
+
+    // Record the cloned ref for backward compatibility; `sync` no longer reads it.
+    const ref = official ? tag : await currentBranch()
+    writeSourceConfig(state.source, ref)
+
     writeInitialSyncManifest(process.cwd())
+
+    const reinitResult = await executeReinit(progress)
+    if (!reinitResult.success) {
+      cleanupTarget()
+      return reinitResult
+    }
+
+    return result
   } catch (error) {
+    cleanupTarget()
     return { success: false, error: String(error) }
   }
-
-  const reinitResult = await executeReinit(progress)
-  if (!reinitResult.success) {
-    return reinitResult
-  }
-
-  return result
 }
 
 export interface InitFlowOptions {

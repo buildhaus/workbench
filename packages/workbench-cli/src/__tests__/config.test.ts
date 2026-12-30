@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { load } from "js-yaml"
 import {
   isWorkbenchConfigured,
   readLocalProjectManagement,
   readSyncPaths,
+  writeSourceConfig,
 } from "../utils/config.ts"
 
 function withTempDir(run: (dir: string) => void): void {
@@ -52,6 +54,27 @@ describe("isWorkbenchConfigured", () => {
       const path = join(dir, "config.yaml")
       write(path, "github: [unterminated")
       expect(isWorkbenchConfigured(path)).toBe(true)
+    })
+  })
+})
+
+describe("writeSourceConfig", () => {
+  test("records the ref and preserves other keys", () => {
+    withTempDir((dir) => {
+      const previousCwd = process.cwd()
+      const path = join(dir, ".workbench/config.yaml")
+      write(path, "source:\n  repository: x\n  branch: main\ngithub:\n  org: probe\ncodes: []\nresources: []\n")
+      process.chdir(dir)
+      try {
+        writeSourceConfig("buildhaus/workbench", "v0.4.6")
+      } finally {
+        process.chdir(previousCwd)
+      }
+      const config = load(readFileSync(path, "utf-8")) as Record<string, unknown>
+      expect(config.source).toEqual({ repository: "buildhaus/workbench", branch: "v0.4.6" })
+      expect(config.github).toEqual({ org: "probe" })
+      expect(config.codes).toEqual([])
+      expect(config.resources).toEqual([])
     })
   })
 })
