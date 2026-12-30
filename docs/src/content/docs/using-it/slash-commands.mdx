@@ -25,7 +25,7 @@ Slash commands are the entry points for the workflow. Each one runs a dedicated 
 | [`/document <issue-id>`](#document) | Updates the repository's documentation, or reports `Nothing to update` |
 | **Supporting commands** | |
 | [`/revert <issue-id> [state] [owner/repo]`](#revert) | Rolls an issue back to an earlier or original workflow state |
-| [`/context <issue-id> [issue-id ...]`](#context) | Builds context from one or more issues, their relations and linked documents |
+| [`/context <issue-id> [issue-id ...]`](#context) | Builds context from one or more issues, their relations and linked documents using the shared `issue-context` skill |
 
 ### Conventions
 
@@ -64,7 +64,7 @@ Task IDs are unique across the workspace, so no repository is needed. Both custo
 
 ### /implement
 
-Resumes from the issue's current status label and runs the remaining enabled workflow steps automatically, applying step conditions, review gates and manual gates when configured. At the start of every run it checks the current branch itself, before any agent or review gate runs: if the session is not on the issue branch and the step about to run comes after `prepare` in the flow, it runs `prepare` first and moves the session to the worktree. If the session is already on the issue branch, `prepare` still runs in its usual flow position so projects added by a later plan are loaded. If the step about to run comes at or before `prepare`, `prepare` runs in its usual flow position. The session move is skipped when the session is already in the returned worktree.
+Resumes from the issue's current status label and runs the remaining enabled workflow steps automatically, applying step conditions, review gates and manual gates when configured. At the start of every fresh-session run, including resumes from a later status or `needs-revision`, it builds issue context with the shared `issue-context` skill when the session does not already know the issue, announcing `Building issue context`. It skips the build when `/context` or an earlier `/implement` context build in the same session already covered the issue, and stops if gathering fails. After the context build and before any agent or review gate runs, it checks the current branch itself: if the session is not on the issue branch and the step about to run comes after `prepare` in the flow, it runs `prepare` first and moves the session to the worktree. If the session is already on the issue branch, `prepare` still runs in its usual flow position so projects added by a later plan are loaded. If the step about to run comes at or before `prepare`, `prepare` runs in its usual flow position. The session move is skipped when the session is already in the returned worktree.
 
 ```text
 /implement <issue-id> [stop-step]
@@ -90,7 +90,7 @@ With the default flow, `plan` stops after `planned`, `prepare` stops after the w
 
 The orchestrator announces and runs each step in turn.
 
-- **Questions** — it answers non-critical, high-confidence questions itself within the configured limit, and escalates blocking or critical decisions to you one at a time with concise options and a recommended default.
+- **Questions** — it answers non-critical, high-confidence questions itself from the built issue context first, fetching additional project management detail on demand when needed, within the configured limit. It escalates blocking or critical decisions to you one at a time with concise options and a recommended default. The escalation rules are unchanged, and the context snapshot is not refreshed mid-run.
 - **Progress** — it sets status labels, runs review gates and manual gates when configured, prepares the worktree and moves the session there when needed, and pauses before `submit` by default for approval of the pull request message.
 - **Reporting** — it writes a new `Implementation Report:` document on every run, including partial runs (the report has no local copy), including the worktree path, branches and pull request URLs where applicable.
 - **Finishing** — it stops on a blocker, failure or escalated review and finishes with a Complete or Partial summary and a stop reason.
@@ -304,11 +304,12 @@ Builds context from one or more issues so you can ask questions about them.
 /context <issue-id> [issue-id ...]
 ```
 
-It takes one or more space-separated issue IDs, normalised to uppercase where Workbench handles them (for example `pap-123` → `PAP-123`; the ClickUp skill retries casing for built-in IDs), and then:
+It takes one or more space-separated issue IDs and uses the shared `issue-context` skill, which normalises the IDs to uppercase (for example `pap-123` → `PAP-123`; the ClickUp skill retries casing for built-in IDs). The skill:
 
 1. fetches each issue with its parent, sub-issues (one level) and linked documents from the project management tool
-2. summarises the context
-3. answers your questions from it, fetching additional detail if needed
+2. synthesises the context
+
+`/context` then summarises the context and answers your questions from it, fetching additional detail if needed.
 
 It is read-only: no status changes, no documents written, no code edits and no commits. It works entirely from the project management tool and does not read local `thoughts/` files.
 
@@ -320,7 +321,7 @@ It is read-only: no status changes, no documents written, no code edits and no c
 
 ## Claude Code and OpenCode
 
-Workbench ships the same twelve workflow slash commands in OpenCode (`.opencode/command/`) and Claude Code (`.claude/commands/`), with the same names, arguments and behaviour. Both load the shared agent bodies from `.workbench/workflow/agents/*.body.md` and the shared skills, which live in `.workbench/workflow/skills/`. OpenCode finds them through the `skills` entry in `.opencode/opencode.json`, so start it from the workbench root.
+Workbench ships the same twelve workflow slash commands in OpenCode (`.opencode/command/`) and Claude Code (`.claude/commands/`), with the same names, arguments and behaviour. Both load the shared agent bodies from `.workbench/workflow/agents/*.body.md` and the shared skills, which live in `.workbench/workflow/skills/`. The `issue-context` shared skill is used by both `/context` and `/implement` to gather issue context. OpenCode finds the skills through the `skills` entry in `.opencode/opencode.json`, so start it from the workbench root.
 
 Any differences between the harnesses are internal mechanics, such as agent dispatch, session resume and moving the session to a worktree (`EnterWorktree` in Claude Code, `session.move` in OpenCode), and do not change how you invoke the commands or what they produce. Slash-menu descriptions can differ slightly in wording for some commands, without changing invocation or behaviour.
 

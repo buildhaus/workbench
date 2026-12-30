@@ -34,3 +34,23 @@ describe("OpenCode skill delivery", () => {
     expect(existsSync(join(REPO_ROOT, ".opencode/skill"))).toBe(false)
   })
 })
+
+describe("shared issue-context skill wiring", () => {
+  const FILES_REFERENCING_ISSUE_CONTEXT = [
+    ".claude/commands/context.md",
+    ".opencode/command/context.md",
+    ".claude/commands/implement.md",
+    ".opencode/command/implement.md",
+    `${SKILLS_PATH}/implement/SKILL.md`,
+  ]
+
+  test("issue-context skill exists", () => {
+    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "issue-context", "SKILL.md"))).toBe(true)
+  })
+
+  for (const file of FILES_REFERENCING_ISSUE_CONTEXT) {
+    test(`${file} references issue-context`, () => {
+      expect(readFileSync(join(REPO_ROOT, file), "utf8")).toContain("issue-context")
+    })
+  }
+})

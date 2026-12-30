@@ -18,6 +18,7 @@ You are an orchestration agent for the end-to-end issue workflow. You follow the
 2. **Load context**
    - Load the `workbench-context` skill (`skill({ id: 'workbench-context' })`) and resolve the configured PM tool, then use the corresponding PM skill.
    - Load the `implement` workflow skill (`skill({ id: 'implement' })`) and follow it as the single source of truth for all orchestration.
+   - When the implement skill directs building issue context, load the `issue-context` skill with `skill({ id: 'issue-context' })`.
 
 3. **Harness mechanics**
    - Spawn workflow subagents via the `subagent` tool.

@@ -127,9 +127,13 @@ Status is stored as labels on the project management issue, and non-status label
 
 Only `/implement` sets status labels; stage commands do not. Disabled steps are skipped, and a disabled step's status still acts as a valid resume point.
 
+### Building issue context
+
+At the start of every fresh-session `/implement` run, including resumes from a later status and `needs-revision`, the orchestrator builds issue context after flow, `status-ticket` and stop-step validation and before the branch check and the first agent. It uses the shared `issue-context` skill when the session does not already know the issue, announcing `Building issue context`. When `/context` or an earlier `/implement` context build in the same session already covered the issue, it skips the build. The context is kept as a session snapshot and is not refreshed mid-run, and if gathering fails `/implement` stops rather than continuing without context.
+
 ### Preparing the worktree
 
-At the start of every run, whatever the issue's status, `/implement` checks the current branch without starting an agent, before any agent or review gate runs. If the session is already on a `feature/{issue-id}-*` branch, the check records that in the report and does not run `prepare` early; `prepare` still runs when the flow reaches it, so projects added by a later plan are loaded. Otherwise, when the step about to run comes after `prepare` in the flow, it runs `prepare` first, moves the session to the returned worktree path, and confirms the folder and branch before continuing; this includes review gates and resuming from `needs-revision`. When the step about to run comes at or before `prepare` (such as `research` on a new issue), `prepare` runs in its usual flow position. The session move is skipped when the session is already in the returned worktree. The check applies when resuming an issue at a later step, including on another computer. If a needed session move fails, `/implement` stops. Unpushed work on another computer is not detected or warned about.
+At the start of every run, whatever the issue's status, `/implement` checks the current branch without starting an agent, after the Issue Context Build and before any agent or review gate runs. If the session is already on a `feature/{issue-id}-*` branch, the check records that in the report and does not run `prepare` early; `prepare` still runs when the flow reaches it, so projects added by a later plan are loaded. Otherwise, when the step about to run comes after `prepare` in the flow, it runs `prepare` first, moves the session to the returned worktree path, and confirms the folder and branch before continuing; this includes review gates and resuming from `needs-revision`. When the step about to run comes at or before `prepare` (such as `research` on a new issue), `prepare` runs in its usual flow position. The session move is skipped when the session is already in the returned worktree. The check applies when resuming an issue at a later step, including on another computer. If a needed session move fails, `/implement` stops. Unpushed work on another computer is not detected or warned about.
 
 ### Step conditions
 
@@ -138,6 +142,7 @@ A step can carry an optional natural-language condition that `/implement` evalua
 - **Conditions fail open.** A step is skipped only when its condition is clearly not satisfied, and an ambiguous condition runs the step.
 - **A skipped step leaves no trace on the issue.** It runs no agent or gate, sets no status and creates no documents; the skip is recorded in the run report.
 - **Conditions do not always apply.** They are not evaluated when resuming from `needs-revision`, and direct stage commands ignore them.
+- **Conditions are independent of the context build.** Condition evaluation is unchanged and does not reuse the built issue context; it keeps its own lazy `Ticket:` fetch.
 
 See [Step conditions](/configuring-it/workflow-steps/#step-conditions) for how to configure them.
 
@@ -207,8 +212,8 @@ Pass the task ID on its own:
 
 The orchestrator announces and runs each step in turn. Along the way it:
 
-- answers non-critical, high-confidence questions itself within the configured limit
-- escalates blocking or critical decisions to you one at a time, with concise options and a recommended default
+- answers non-critical, high-confidence questions itself from the built issue context first, fetching additional project management detail on demand when a question is not covered, within the configured limit
+- escalates blocking or critical decisions to you one at a time, with concise options and a recommended default (the escalation rules are unchanged)
 - records questions and answers in the run report
 - sets status labels, and runs review gates and manual gates when configured
 - writes the `Implementation Report:`
