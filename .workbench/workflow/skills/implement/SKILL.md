@@ -237,8 +237,8 @@ At the start of every `/implement` run, whatever the issue's status, after Flow 
 - When a build is needed, announce `Building issue context` to the user before gathering.
 - Load the `issue-context` skill using the loading mechanics in the `/implement` command definition and run it inline in the orchestrator's own session (not a spawned subagent) with the issue ID. Keep the synthesised context it returns as the session snapshot.
 - Continue straight into orchestration: do not print the `/context` summary or invite questions.
-- Do not refresh the snapshot mid-run after agents create new documents.
-- If context gathering fails (for example a PM or issue error), stop the run per "Stop Conditions"; never continue without context.
+- Keep the initial snapshot; do not rebuild it mid-run after agents create new documents. Newer documents and the user's own messages take precedence over the snapshot where they conflict, and before answering from it, re-read the relevant document from the PM tool when it has changed since the build.
+- If the main issue or its linked documents cannot be read during context gathering (for example a PM or issue error), stop the run per "Stop Conditions"; never continue without context. A parent or sub-issue that cannot be read is a warning only: continue gathering the remaining context. Having no parent or no sub-issues is not a failure.
 
 ## Run Contract Per Step
 
@@ -360,7 +360,7 @@ For a step whose agent supports a propose/apply split (a `submit` step, or any s
 When a workflow agent asks a question:
 
 - Read the agent's freeform output for question indicators.
-- Answer from the built issue context first, and fetch additional details from the PM tool on demand when a question is not covered by it.
+- Answer from the built issue context first, and fetch additional details from the PM tool on demand when a question is not covered by it. Newer documents and the user's own messages take precedence over the snapshot; re-read the relevant document when it has changed since the build.
 - First apply orchestrator strategy from `.workbench/settings.yml`.
 - Auto-answer only when confidence is high and the question is non-critical.
 - Keep auto-answers minimal, scoped and extensible.
@@ -392,7 +392,7 @@ Stop immediately when any of the following occurs:
 - `status-ticket` is `decomposed` (terminal — issue has been split into sub-issues; list the sub-issues and run `/implement` on individual sub-issues instead)
 - `status-ticket` validation fails (multiple values or invalid value)
 - Stop-step validation fails (unknown step, or requested step is earlier than current progression)
-- Context gathering fails during the Issue Context Build (for example a PM or issue error) — never continue without context
+- The main issue or its linked documents cannot be read during the Issue Context Build (for example a PM or issue error) — never continue without context. A parent or sub-issue that cannot be read is only a warning; continue gathering.
 - A review verdict is `escalate`
 - A review requests revision after `max_review_rounds` revisions in this run
 - Moving the session to the prepared worktree fails (report the worktree path, the branch and the move failure, and stop)
@@ -403,7 +403,7 @@ Failure reporting detail:
 
 - On `failed`: stop immediately and show the failing step, concise reason and safe diagnostic summary.
 - On unresolved `blocked`: stop immediately and report the pending decision.
-- On Issue Context Build failure: stop immediately and report the concise reason and safe diagnostic summary; never continue without context.
+- On Issue Context Build failure (main issue or its linked documents unreadable): stop immediately and report the concise reason and safe diagnostic summary; never continue without context. A parent or sub-issue read failure is reported as a warning and the run continues.
 - Review escalation stops as for `blocked`.
 - Never run subsequent agents after a stop condition.
 
