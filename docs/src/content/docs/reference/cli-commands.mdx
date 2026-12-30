@@ -371,6 +371,7 @@ Run `workbench auth login <service>` to authenticate.
 - API keys are never printed, not even partially.
 - It always reads and validates the credentials file, even when an environment variable supplies a key. A malformed or over-permissive file reports its [credentials file error](#credentials-file-errors) on stderr with exit `1` instead of a table.
 - It exits `0` when the status was read successfully, even if no service is authenticated. Unexpected positionals exit `2`.
+- A stored credential is not enough for the `/implement` Jev review gate: the gate requires `TYPESAFE_API_KEY` in the environment. See [Storing the key](/configuring-it/jev-quality-gate/#storing-the-key).
 
 ## workbench judge
 
