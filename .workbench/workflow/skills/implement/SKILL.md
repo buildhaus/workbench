@@ -177,6 +177,17 @@ Workflow branches are named `feature/{issue-id}-{slug}`. Use up to three meaning
 
 Example: "Add prepare and submit workflow steps" → `feature/160-prepare-submit-workflow`.
 
+## Default Branch Discovery
+
+Discover the default branch per repository once, and use this rule in `preparer` and `submitter` so both agree on the base branch:
+
+1. `git fetch origin`
+2. `git symbolic-ref --short refs/remotes/origin/HEAD` (strip `origin/`)
+3. else `git ls-remote --symref origin HEAD`
+4. else `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`
+
+If the remote is unavailable, use the existing local or remote-tracking default ref if present and include a warning; otherwise fail with a clear message. Never use `config.yaml`'s `branch` as the default branch.
+
 ## Prepare Branch Check
 
 `/implement` checks the current branch itself, without starting an agent, before the first forward dispatch point of a run, including when resuming at a later status (for example on another computer):

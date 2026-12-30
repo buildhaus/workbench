@@ -28,16 +28,11 @@ If you ask questions, include them naturally in your output, clearly state that 
    1. **Existing worktree for the issue** — scan `git worktree list --porcelain` for a worktree whose branch matches `feature/{issue-id}-*` or whose path basename starts with `{issue-id}-` under `.claude/worktrees/`. Reuse it as-is (do not move or recreate it). Report the branch it has checked out.
    2. **Local branch** — a local branch matching `feature/{issue-id}-*` (prefer the computed exact name). Attach a worktree for it at `.claude/worktrees/{issue-id}-{slug}` with `git worktree add <path> <branch>`.
    3. **Remote branch** — `git fetch origin`, then check for `origin/{branch}` (or a remote branch matching `feature/{issue-id}-*`). Create a local tracking branch and worktree with `git worktree add <path> -b <branch> origin/<branch>`.
-   4. **New branch from the latest default branch** — discover the default branch per step 4, fetch it, then `git worktree add <path> -b <branch> origin/<default>`.
+   4. **New branch from the latest default branch** — discover the default branch using the Default Branch Discovery rule in `.workbench/workflow/skills/implement/SKILL.md`, fetch it, then `git worktree add <path> -b <branch> origin/<default>`.
    - Ensure `.claude/worktrees/` exists before adding the worktree. Never create a worktree at a path that already exists with different content; report the conflict.
 
 4. **Discover the default branch (per repository)**
-   1. `git fetch origin`
-   2. `git symbolic-ref --short refs/remotes/origin/HEAD` (strip `origin/`)
-   3. else `git ls-remote --symref origin HEAD`
-   4. else `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`
-   - If the remote is unavailable, use the existing local or remote-tracking default ref if present and include a warning; otherwise fail with a clear message.
-   - Never use `config.yaml`'s `branch` as the default branch.
+   - Follow the Default Branch Discovery rule in `.workbench/workflow/skills/implement/SKILL.md` (do not duplicate it here).
 
 5. **Pathway 1 (workbench development mode)**
    - Create or reuse the worktree and branch in the Workbench repository only, using steps 2-4. Report the worktree path and branch.
@@ -48,7 +43,7 @@ If you ask questions, include them naturally in your output, clearly state that 
    - If there is no plan or no matching paths, treat the changed projects list as empty and state that clearly in the output.
    - Check which changed project submodules are not loaded yet with `git -C <worktree> submodule status -- projects/<name> ... resources/<name> ...`; a leading `-` marks an unloaded submodule.
    - Run `git -C <worktree> submodule update --init -- <paths>` only for changed projects that are not loaded yet. Do not load unchanged projects. For projects that are already loaded, leave the checkout and any uncommitted changes alone. When an existing worktree is reused, do not run `submodule update --init` on its loaded projects, because the recorded submodule commit can be older than the work in the project (detached HEAD or a checkout conflict).
-   - In each changed project repository inside the worktree, create or reuse the same branch name. A freshly loaded submodule is in detached HEAD; follow the same reuse precedence (local branch → remote branch → new branch from the project's own latest default branch using step 4 inside the project repository). For an already loaded project, leave its checkout and uncommitted changes alone and only make sure it is on the issue's branch (reuse the matching local branch, or create it at the current HEAD without resetting); if switching branches would overwrite local changes, stop and report the conflict. Use `git -C <worktree>/projects/<name> ...` for all project git operations.
+   - In each changed project repository inside the worktree, create or reuse the same branch name. A freshly loaded submodule is in detached HEAD; follow the same reuse precedence (local branch → remote branch → new branch from the project's own latest default branch using Default Branch Discovery inside the project repository). For an already loaded project, leave its checkout and uncommitted changes alone and only make sure it is on the issue's branch (reuse the matching local branch, or create it at the current HEAD without resetting); if switching branches would overwrite local changes, stop and report the conflict. Use `git -C <worktree>/projects/<name> ...` for all project git operations.
    - Report each project's branch, base/default branch and commit state.
    - In project mode the Workbench branch stays local (no Workbench push here); only changed projects are pushed and pull-requested later by `submit`.
 
