@@ -53,7 +53,7 @@ When the checks pass, sync prints a summary, shows the configured source and ask
 A normal sync prints:
 
 ```text
-Updating managed files from the source workbench.
+Updating managed files from the official Workbench release.
 Locally changed files are skipped and reported; use --force to overwrite them.
 
 Source: buildhaus/workbench (v0.4.6)
@@ -226,7 +226,7 @@ Sync targets the `buildhaus/workbench` release matching your installed CLI versi
 :::
 
 :::note[Changing what is synced]
-Changing `sync.paths` locally does not change what sync pulls, because the list comes from the fetched source. To change what is synced, change the source workbench's `settings.yml`.
+Changing `sync.paths` locally does not change what sync pulls, because the list comes from the fetched official Workbench release. To change what is synced, change `sync.paths` in `buildhaus/workbench`'s `settings.yml`.
 :::
 
 ## What is safe to customise
@@ -247,7 +247,7 @@ Changing `sync.paths` locally does not change what sync pulls, because the list 
 
 To change behaviour a shipped file controls, either:
 
-- change the source workbench (template) so sync delivers the change to every workbench, or
+- change `buildhaus/workbench` (the template) so sync delivers the change to every workbench, or
 - use a distinct-named file or a non-synced location, for example a `settings.yml` key, a custom agent name or a `docs/` instruction file.
 
 :::tip[Already lost a change?]
@@ -326,11 +326,11 @@ Find the message you saw and open it for the usual cause and what to do.
 </details>
 
 <details>
-<summary>`Error: No sync.paths found in the source workbench's .workbench/settings.yml. The source workbench may not support syncing yet.`</summary>
+<summary>`Error: No sync.paths found in buildhaus/workbench's .workbench/settings.yml. The official Workbench release may not support syncing yet.`</summary>
 
-**Cause:** The source workbench has no `sync.paths`.
+**Cause:** The official Workbench release has no `sync.paths`.
 
-**What to do:** Update the source workbench's settings or use a source that supports sync.
+**What to do:** Update the CLI to a released version whose tag declares `sync.paths`, or declare it in `buildhaus/workbench`; see [Syncing updates](/using-it/syncing-updates/).
 
 </details>
 
@@ -449,7 +449,7 @@ Find the message you saw and open it for the usual cause and what to do.
 
 **Cause:** `workbench sync --force` was run, or a custom file reused a shipped name and was overwritten.
 
-**What to do:** Recover the committed version from git history, then use a distinct-named file, a non-synced file or a source workbench change.
+**What to do:** Recover the committed version from git history, then use a distinct-named file, a non-synced file or a change to the official Workbench release.
 
 </details>
 

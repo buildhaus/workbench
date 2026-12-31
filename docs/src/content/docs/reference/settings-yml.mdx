@@ -196,7 +196,7 @@ sync:
 If the source has no `sync.paths` (or it is empty), sync fails with:
 
 ```text
-Error: No sync.paths found in the source workbench's .workbench/settings.yml. The source workbench may not support syncing yet.
+Error: No sync.paths found in buildhaus/workbench's .workbench/settings.yml. The official Workbench release may not support syncing yet.
 ```
 
 A path declared in the source that does not exist in the fetched source logs a warning and sync continues:
@@ -450,11 +450,11 @@ These are the verified runtime checks; schema validation is not among them.
 </details>
 
 <details>
-<summary>`Error: No sync.paths found in the source workbench's .workbench/settings.yml. The source workbench may not support syncing yet.`</summary>
+<summary>`Error: No sync.paths found in buildhaus/workbench's .workbench/settings.yml. The official Workbench release may not support syncing yet.`</summary>
 
 **Cause:** `workbench sync` found no or empty `sync.paths` in the fetched source's settings (exit `1`).
 
-**What to do:** Declare `sync.paths` in the source workbench's settings; see [Syncing updates](/using-it/syncing-updates/).
+**What to do:** Declare `sync.paths` in `buildhaus/workbench`'s settings; see [Syncing updates](/using-it/syncing-updates/).
 
 </details>
 

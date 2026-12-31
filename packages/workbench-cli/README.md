@@ -39,7 +39,7 @@ workbench init --no-tui --name my-project --org myorg --code-repository https://
 |---|---|
 | `workbench init` | Creates a new workbench |
 | `workbench setup` | Sets up an existing workbench repository |
-| `workbench sync` | Updates managed files from the source workbench |
+| `workbench sync` | Updates managed files from the official Workbench release |
 | `workbench auth` | Stores or removes credentials for external services |
 | `workbench auth status` | Shows which services are authenticated and where the credential comes from |
 | `workbench judge` | Scores files against a rubric with TypeSafe Jev |

@@ -38,7 +38,7 @@ export function createSyncCommand() {
   return defineCommand(
     "sync",
     {
-      description: "Sync workbench files from the source repository",
+      description: "Sync workbench files from the official Workbench release",
     },
     (command) =>
       command
@@ -121,7 +121,7 @@ function printForcePrompt(overwriteList: string[], repository: string, tag: stri
 }
 
 function printNormalPrompt(repository: string, tag: string): void {
-  console.log("Updating managed files from the source workbench.")
+  console.log("Updating managed files from the official Workbench release.")
   console.log("Locally changed files are skipped and reported; use --force to overwrite them.")
   console.log("")
   console.log(`Source: ${repository} (${tag})`)
@@ -224,7 +224,7 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
     if (!syncPaths || syncPaths.length === 0) {
       return {
         success: false,
-        error: "Error: No sync.paths found in the source workbench's .workbench/settings.yml. The source workbench may not support syncing yet."
+        error: "Error: No sync.paths found in buildhaus/workbench's .workbench/settings.yml. The official Workbench release may not support syncing yet."
       }
     }
 
