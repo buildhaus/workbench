@@ -9,6 +9,16 @@ npm install -g @buildhaus/workbench
 workbench sync
 ```
 
+## 0.4.7 — Init and sync use the release tag matching the CLI version
+
+`workbench init` and `workbench sync` now use the release tag matching the installed CLI version, for example CLI `0.4.6` and tag `v0.4.6`, instead of the latest commit on `main`. `workbench init --source <repo>` still clones a custom repository's default branch.
+
+`workbench sync` now always pulls from `buildhaus/workbench`, including for workbenches created from a custom source. It no longer uses the saved `source` values in `.workbench/config.yaml`; existing workbenches with those values keep working and the values are preserved untouched.
+
+A missing matching tag stops `init` and `sync` with an error naming the tag; neither falls back to `main`.
+
+To upgrade a workbench, update the CLI first, then run `workbench sync`.
+
 ## 0.4.6 — Workflow validation requires `status` on every enabled step
 
 Previously the last enabled step could omit `status`. Now every enabled step must declare `status` (a string or `null`) or `review.status`. Disabled steps may omit it.
