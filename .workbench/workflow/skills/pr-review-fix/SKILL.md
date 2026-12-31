@@ -102,7 +102,7 @@ For each approved finding, choose the anchor:
 
 ### Step 6 — Post the review
 
-Post **one review** for the run containing all approved findings as inline comments, with `commit_id` set to the pull request's current head SHA and the marker `<!-- workbench:pr-review -->` on its own line in the review `body`. Use `event: "COMMENT"`.
+Post **one review** for the run containing all approved findings as inline comments, with `commit_id` set to the `headRefOid` saved in Step 1 (the commit that was reviewed) and the marker `<!-- workbench:pr-review -->` on its own line in the review `body`. Use `event: "COMMENT"`.
 
 Marker-only reviews and skipped reviews — apply these rules exactly:
 

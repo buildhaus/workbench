@@ -127,7 +127,7 @@ gh api -X POST repos/{o}/{r}/pulls/{n}/reviews --input review.json
 Rules:
 
 - `event` must be set explicitly. Omitting it creates a `PENDING` review that is not visible until submitted. Use `"COMMENT"` — never `"APPROVE"` or `"REQUEST_CHANGES"`.
-- `commit_id` is the pull request's current head SHA (`headRefOid`).
+- `commit_id` is the `headRefOid` saved before reviewing (the commit that was reviewed), not a newer head if someone pushed while findings were being approved.
 - `comments` is optional. A marker-only review (no `comments`) is used when there are no approved findings but new code was reviewed, so later runs know a review happened.
 - Inline comment anchors must be valid diff positions:
   - `line` is the line number in the side identified by `side`; `side` is `"RIGHT"` for the new file and `"LEFT"` for the old file.
