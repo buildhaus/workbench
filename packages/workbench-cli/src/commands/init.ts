@@ -192,35 +192,42 @@ export function runInitFlow(
   void showOrgSelect(renderer, (orgLogin) => {
     state.selectedOrg = orgLogin
 
-    void showRepoSelect(renderer, orgLogin, "Select Code Repositories (projects/)", (codeRepos) => {
-      state.codeRepos = codeRepos
+    void showRepoSelect(
+      renderer,
+      orgLogin,
+      "Select Code Repositories (projects/)",
+      (codeRepos) => {
+        state.codeRepos = codeRepos
 
-      void showRepoSelect(
-        renderer,
-        orgLogin,
-        "Select Resource Repositories (resources/)",
-        (resourceRepos) => {
-          state.resourceRepos = resourceRepos
+        void showRepoSelect(
+          renderer,
+          orgLogin,
+          "Select Resource Repositories (resources/)",
+          (resourceRepos) => {
+            state.resourceRepos = resourceRepos
 
-          const allRepos = [...codeRepos, ...resourceRepos]
-          setTimeout(() => {
-            showBranchConfig(renderer, allRepos, (branches) => {
-              state.branches = branches
+            const allRepos = [...codeRepos, ...resourceRepos]
+            setTimeout(() => {
+              showBranchConfig(renderer, allRepos, (branches) => {
+                state.branches = branches
 
-              setTimeout(() => {
-                showPmSelect(renderer, initialPm, (pm) => {
-                  state.pm = pm
+                setTimeout(() => {
+                  showPmSelect(renderer, initialPm, (pm) => {
+                    state.pm = pm
 
-                  setTimeout(() => {
-                    void runInit(renderer, state as InitState, onComplete)
-                  }, 0)
-                })
-              }, 0)
-            })
-          }, 0)
-        }
-      )
-    })
+                    setTimeout(() => {
+                      void runInit(renderer, state as InitState, onComplete)
+                    }, 0)
+                  })
+                }, 0)
+              })
+            }, 0)
+          },
+          { requireSelection: false }
+        )
+      },
+      { requireSelection: true }
+    )
   })
 }
 

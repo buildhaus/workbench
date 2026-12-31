@@ -143,6 +143,10 @@ When the setup wizard runs, it prompts in order:
 
 </Steps>
 
+On the **Code repositories** and **Resource repositories** screens, type to filter the list, use Up and Down to move through the matches, Space to select or deselect the highlighted repository, and Enter to continue. A filter with no matches shows `No repositories match`. At least one code repository is required; resource repositories are optional.
+
+On the **GitHub organisation** screens, including when choosing where to create a remote repository, type to filter the list, use Up and Down to move through the matches, and Enter to select the highlighted organisation. A filter with no matches shows `No organizations match` and Enter does nothing.
+
 When you choose `linear` or `clickup`, setup adds that tracker's MCP server to `.opencode/opencode.json` and `.mcp.json`. `github-issues` adds no MCP server because it uses the `gh` CLI.
 
 If you skip setup during `init`, you can run it later with `workbench setup`. The CLI reminds you with the guidance message `To set up your workbench, run: workbench setup`.
