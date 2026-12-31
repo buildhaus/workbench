@@ -313,7 +313,7 @@ Fixes the open review comments on a pull request, one commit per comment, pushes
 
 - **Reads** — the open review threads from any author, the latest code, and the working tree state.
 - **Changes** — code in the pull request's head branch, one commit per comment, a push, and a reply on each thread. Replies carry a hidden marker. It never resolves a thread and never merges.
-- **What to expect** — it stops without changes if the current branch is not the head branch or the tree is not clean; threads whose latest comment is already a `/pr-fix` reply are skipped and listed as awaiting review or a decision; comments it disagrees with, or that need a design decision, get a reply with reasons and stay open and listed at the end; a fix whose checks fail is reported rather than pushed.
+- **What to expect** — it stops without changes if the current branch is not the head branch, the tree is not clean, or local `HEAD` does not match the pull request's head commit (telling you whether the branch is behind, ahead or both); threads whose latest comment is already a `/pr-fix` reply are skipped and listed as awaiting review or a decision; comments it disagrees with, or that need a design decision, get a reply with reasons and stay open and listed at the end; a fix whose checks fail is reported rather than pushed.
 
 ## Helper agents
 

@@ -379,7 +379,7 @@ Extra arguments or unknown flags fail with the usage message.
 
 **What to expect**
 
-- The working tree must be on the pull request's head branch and clean; otherwise the command stops and asks you to switch branch or clean up, with no changes made.
+- The working tree must be on the pull request's head branch and clean, and local `HEAD` must match the pull request's current head commit; otherwise the command stops and asks you to switch branch, clean up or sync the branch (saying whether it is behind, ahead or both), with no changes made.
 - Each unresolved review thread, from any author, is fixed with one commit per comment, checked and pushed, and then answered with a reply. If the checks fail, it reports the failure instead of pushing broken changes.
 - Replies carry hidden markers so reruns can recognise them: a thread whose latest comment is already a `/pr-fix` reply is skipped and listed as awaiting review or a decision instead of receiving a duplicate reply.
 - Comments that `/pr-fix` disagrees with, or that need a design decision, get a reply with the reasons and stay open. They are listed for you at the end.

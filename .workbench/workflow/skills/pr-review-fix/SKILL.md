@@ -136,8 +136,9 @@ Before changing anything:
 
 - The current branch in the target repository (`git -C <path> branch --show-current`) must be the pull request's `headRefName`.
 - The working tree must be clean (`git -C <path> status --porcelain` is empty).
+- Fetch the pull request's head branch (`git -C <path> fetch origin <headRefName>`) and check that local `HEAD` (`git -C <path> rev-parse HEAD`) equals the pull request's `headRefOid`. If it does not, use `git -C <path> rev-list --left-right --count HEAD...origin/<headRefName>` to tell the user whether the local branch is behind, ahead or both.
 
-If the branch does not match or the tree is not clean, stop, make no changes, and ask the user to switch to the head branch or clean the tree, then re-run. Do not commit, stash or switch branches on your own.
+If the branch does not match, the tree is not clean, or local `HEAD` does not equal `headRefOid`, stop before changing anything, make no changes, ask the user to switch to the head branch, clean the tree or sync the branch with the pull request, then re-run. Do not commit, stash or switch branches on your own.
 
 ### Step 3 — Fetch the open review threads
 
