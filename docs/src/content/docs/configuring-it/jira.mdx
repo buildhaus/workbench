@@ -1,0 +1,374 @@
+---
+title: Jira
+description: Use Jira Cloud as the home for your workflow. Connect it, see how Workbench uses issues, labels and attachments, and fix common problems.
+---
+
+import { CardGrid, LinkCard, Steps, TabItem, Tabs } from "@astrojs/starlight/components"
+
+Jira Cloud is one of the `project_management` backends. Workbench drives your issues, labels and documents through Atlassian's MCP server connected through your harness.
+
+The Jira issue is the source of truth: its description holds the requirement or epic content, its attachments hold the workflow documents, and status is tracked with `status:` labels. Jira issue keys such as `PROJ-123` or full ticket URLs are accepted; no repository is needed.
+
+Using another backend? See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), [ClickUp](/configuring-it/clickup/), or [how the backends differ](#differences-from-github-issues-linear-and-clickup).
+
+## Setup and authentication
+
+### Setup checklist
+
+<Steps>
+
+1. Make sure the workbench is installed and the GitHub CLI is authenticated (`gh auth login`). See [Installation](/start-here/installation/).
+
+2. Confirm the Jira Cloud site and the issues you will work on. A Jira Cloud site has a host such as `your-site.atlassian.net`.
+
+3. Set `project_management: jira` in `.workbench/settings.yml`.
+
+4. Choose `jira` when running `workbench init` or `workbench setup` (the wizard or `--pm jira`). Workbench adds the `jira` MCP server during that setup for a new workbench, so connect and sign in to it in your harness. `workbench setup` refuses an already configured workbench.
+
+5. Run `/ticket <issue-key>` or `/implement <issue-key>`, for example `/implement PROJ-123`, or pass a full ticket URL.
+
+</Steps>
+
+The sections below explain each part.
+
+### Choosing the backend
+
+The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, one of `github-issues`, `linear`, `clickup` or `jira`. `github-issues` is the default that `workbench init` writes, so `jira` is an explicit choice.
+
+```yaml
+project_management: jira
+```
+
+You can set it in any of these ways:
+
+- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen, where `jira` is described as "Jira issues". Non-interactively, pass `--pm <github-issues|linear|clickup|jira>`, which defaults to `github-issues`.
+- **`workbench setup --pm <github-issues|linear|clickup|jira>`** — sets the default choice in the setup menu.
+- **Hand editing** — editing `.workbench/settings.yml` directly remains valid.
+
+:::note
+`workbench init` writes `project_management` when it also sets up repositories. Without repositories it finishes initialisation and prints the command to run `workbench setup`.
+:::
+
+An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup, jira` (exit code 2) and writes nothing.
+
+### Jira MCP server and authentication
+
+All Jira project management operations use Atlassian's MCP server at `https://mcp.atlassian.com/v2/mcp`. When the backend is `jira`, `workbench init` and `workbench setup` add the `jira` MCP server to both harness configurations, so you only need to sign in. Authentication is an OAuth sign-in to Atlassian through your harness's MCP client:
+
+<Tabs>
+<TabItem label="OpenCode">
+
+Open `/mcps`, select the `jira` server and sign in, or run:
+
+```bash
+opencode mcp auth jira
+```
+
+The server is configured under `mcp.servers.jira` in `.opencode/opencode.json` as `{ "type": "remote", "url": "https://mcp.atlassian.com/v2/mcp", "codemode": false }`. See [OpenCode MCP servers](https://opencode.ai/docs/mcp-servers/).
+
+</TabItem>
+<TabItem label="Claude Code">
+
+Run `/mcp`, select the `jira` server and sign in.
+
+The server is configured under `mcpServers.jira` in `.mcp.json` at the workbench root as `{ "type": "http", "url": "https://mcp.atlassian.com/v2/mcp" }`. Only the `jira` server is added when selected. See [Claude Code MCP](https://code.claude.com/docs/en/mcp).
+
+</TabItem>
+</Tabs>
+
+Atlassian's MCP server exposes some operations as deferred catalog tools: Workbench discovers the operation, then runs it through the matching read, write or destructive runner. Missing required tools are reported as a blocker rather than falling back to another path.
+
+:::caution[Never paste a Jira token into settings]
+There is no Jira API key, token or environment variable to put in `.workbench/settings.yml`: authentication stays with the MCP connection in your harness, and `workbench auth` has no Jira service.
+:::
+
+**Jira site** — a full ticket URL such as `https://your-site.atlassian.net/browse/PROJ-123` supplies the site. When you pass only a key such as `PROJ-123` and your account has access to several sites, Workbench asks once which site to use and reuses the answer for the current command or `/implement` run. A later run may ask again. No site setting is stored.
+
+**Network access** — file uploads and downloads go to `api.media.atlassian.com`, in addition to tool calls to `mcp.atlassian.com`. Your network or proxy must allow both hosts.
+
+**Upload command approval** — uploading an attachment runs a short-lived `curl` command produced by Atlassian's MCP server. Upload links work once and expire after about two minutes. Pre-approve or allowlist that upload command in your harness so approval prompts do not consume the link's lifetime; if a link expires, Workbench requests a fresh one and retries once.
+
+**Ticket history and notifications** — attaching documents and changing labels appear in the Jira issue history. They may also email watchers or trigger Jira automations, depending on the project's configuration.
+
+**Markdown attachments** — Jira's preview may not display Markdown files inline. They can still be downloaded and opened in any Markdown editor.
+
+The Jira skill has no startup checks. It relies on the `jira` MCP connection being available and authenticated.
+
+### GitHub CLI prerequisite
+
+You still need the [GitHub CLI](https://cli.github.com) (`gh`), even with Jira, because the workbench repository itself is hosted on GitHub. This is separate from the Atlassian MCP authentication agents use at runtime.
+
+- `workbench init` uses `gh` for organisation and repository discovery and remote repository creation.
+- `workbench setup` runs `gh auth status` and fails with the message below, even when `project_management: jira`.
+
+```text
+gh CLI is not authenticated. Run `gh auth login` first.
+```
+
+Install and authenticate `gh` with `gh auth login` as in [Installation](/start-here/installation/).
+
+### Synced configuration and skill
+
+The Jira integration is the skill at `.workbench/workflow/skills/jira/SKILL.md`. OpenCode loads it from there through the `skills` entry in `.opencode/opencode.json`, so start OpenCode from the workbench root. Both harness configurations ship with empty server maps; setup adds the `jira` entry to `.opencode/opencode.json` and `.mcp.json` when `project_management: jira`.
+
+`.workbench/workflow` and `.opencode` are synced paths. `workbench sync` re-applies the `jira` entry to `.opencode/opencode.json` whenever that file is managed and not skipped, based on your local `project_management` setting, and skips locally changed files unless you use `--force`. `.mcp.json` is setup-managed and is not a synced path. See [Syncing updates](/using-it/syncing-updates/).
+
+## How issues, labels and attachments are used
+
+The Jira issue is the sole source of truth for the workflow: its fields, comments and attachments are the inputs agents read.
+
+- **Local files** under `thoughts/` are convenience copies only; agents do not read them as inputs.
+- **Documents** are append-only and never replaced in place. Workbench uses the latest document of each type.
+- **Issue IDs** — a Jira key such as `PROJ-123` or a full ticket URL is accepted. The key is the canonical issue ID and is used in attachment names, local paths, branch names and the commit trailer. A full URL is resolved to its site and key and never written into those places.
+
+### Documents on the ticket
+
+Each Workbench document is attached to the ticket as one Markdown file. Documents are never split across several files; follow-ups are added as new files with unique names. No summary comments are added to the ticket — the attachments are the documents.
+
+File names use the existing prefixes with a dash instead of a colon, because Windows does not allow colons in file names:
+
+| Prefix | File name | Comes from |
+|---|---|---|
+| `Ticket` | `Ticket - PROJ-123 - subject.md` | ticket |
+| `Research` | `Research - PROJ-123 - topic.md` | research |
+| `Plan` | `Plan - PROJ-123 - topic.md` | plan |
+| `Execution Notes` | `Execution Notes - PROJ-123 - topic.md` | execute |
+| `Review` | `Review - PROJ-123 - step (round N).md` or `(manual round N)` | the review gate |
+| `Implementation Report` | `Implementation Report - PROJ-123 - YYYY-MM-DDTHH-MM-SSZ.md` | every `/implement` run |
+| `Original PRD` | `Original PRD - PROJ-123.md` | decomposition of an epic |
+
+- **Unique names** — Jira accepts two attachments with the same name, so names include part and round numbers. Before uploading, Workbench checks the ticket's existing attachments and adds a distinguishing suffix if a collision remains.
+- **Never replaced** — an existing attachment is never replaced or updated; revisions add a new file.
+- **Finding documents** — agents list the ticket's attachments with `getJiraIssue` (`fields: ["attachment"]`), filter by the file-name prefix, and take the latest of each type (highest part number, or newest created date for `Review` and `Implementation Report` files).
+- **Uploading and downloading** — upload uses a two-stage flow with a short-lived upload link to `api.media.atlassian.com`; download uses a signed `api.media.atlassian.com` link. On Windows PowerShell, Workbench uses `curl.exe` because `curl` may be an alias for a different command.
+- **Temporary files** — downloaded and uploaded files live in a per-invocation temporary directory outside the repository and are deleted after use, on both success and failure.
+- **Expired upload links** — upload links work once and expire after about two minutes. If one has expired, Workbench requests a fresh link and retries once.
+
+:::note[`/revert` can delete attachments when Jira allows it]
+Deleting an attachment needs the `delete_jira` permission group: an organisation admin must enable it, and you must then reconnect your OAuth session in your harness. The Jira project permission "Delete own attachments" or "Delete all attachments" is also required. If deletion isn't available, `/revert` stops before changing anything and tells you what to ask for; if a later deletion fails, it stops, reports what was and wasn't deleted and leaves the status label unchanged. See [Reverting an issue](/using-it/reverting-an-issue/).
+:::
+
+### Status labels and the status guard
+
+Status is tracked with `status:` labels on the issue, not Jira's own status field. Labels are compared case-insensitively and written in lowercase. The default lifecycle is:
+
+```text
+status:open → status:researched → status:planned → status:implemented → status:reviewed
+```
+
+- **`status:needs-revision`** is set by the orchestrator when a review requests changes and is valid at any point in the flow.
+- **`status:decomposed`** is the terminal state for a decomposed epic; no further workflow steps apply.
+- **Your own statuses** — a configured workflow extends the allowed status set with its own statuses. See [Workflow steps](/configuring-it/workflow-steps/).
+
+Jira's own status field and workflow transitions are never read or changed, and Workbench does not use `priority:*` or `estimate:*` labels.
+
+#### What the guard checks
+
+The status guard runs before workflow operations and before label updates. Workbench inspects the issue's labels for names starting with `status:`. No `status:` label is a valid start state; exactly one allowed value is valid. Multiple `status:` labels or a value outside the allowed set is invalid and a hard stop:
+
+```text
+Status-ticket validation failed
+- Found: <values from status: labels>
+- Allowed: open, researched, planned, implemented, reviewed, needs-revision, decomposed
+- Reason: multiple values | invalid value
+- Remediation: keep exactly one status: label with an allowed value, or remove all status: labels to reset to start state
+```
+
+The `Allowed:` line lists the workflow's allowed statuses; the default set is shown above.
+
+A valid status that is not the one the operation expects produces a warning and waits for explicit confirmation:
+
+```text
+The `status:` label is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?
+```
+
+#### How a status update treats other labels
+
+Editing labels in Jira replaces the whole label list. A status update therefore reads the current labels first and writes the complete list back in one update:
+
+1. Validate the current `status:` state and that the new status is allowed by the resolved workflow.
+2. Keep every label whose name does not start with `status:`.
+3. Write all preserved labels plus the new `status:{value}` label in one update.
+
+Jira creates labels implicitly when they are added, so the status label is created by the update even if it doesn't exist yet; there is no separate create step. A partial list is never sent, so non-status labels are never dropped. For example, an issue labelled `status:researched` and `Improvement` becomes `Improvement` and `status:planned`.
+
+#### Resetting an issue by hand
+
+To reset an issue to the start state, keep exactly one allowed `status:` label or remove all `status:` labels, as the remediation line describes, while preserving all non-status labels.
+
+### Epics and child tickets
+
+Jira's native Epic issue type marks an epic. Workbench uses the Epic issue type and never adds an `Epic` label. `status:decomposed` is a `status:` label and the terminal state for a decomposed epic.
+
+When splitting a ticket that isn't an Epic, Workbench tries to change its type to Epic before any other decomposition change. If Jira refuses, Workbench stops with nothing else changed and asks you to convert the ticket to Epic in Jira.
+
+Child ticket types are looked up from the project's available issue types instead of assuming a name such as `Sub-task`; if more than one child type is available, Workbench asks which one to use. Child tickets created for a decomposed epic never carry a `status:` label: they start with no workflow status and you begin the workflow on each individually via `/implement`.
+
+### Dependencies are not supported
+
+Dependency and blocking relations are not supported for Jira in this version. When a dependency operation is requested, Workbench stops before making any change and reports that dependencies are not supported; it does not create fake markers or fall back to another tool.
+
+### Issue references
+
+| Reference | Format |
+|---|---|
+| Issue URL, in documents and plans | `https://{site}.atlassian.net/browse/{key}`, for example `https://your-site.atlassian.net/browse/PROJ-123` |
+| Trailer on the first commit | `Delivers PROJ-123` |
+| Issue ID in a branch name | The canonical uppercase key, for example `feature/PROJ-123-slug` |
+| Pull request reference | `Issue: PROJ-123` (plus the issue URL when available); never `Closes` |
+
+The trailer is included on the first commit only when an issue ID is associated with the changes. Workflow branches follow the Branch Naming rule in the implement skill with the canonical issue key (max three words from the issue title).
+
+## Differences from GitHub Issues, Linear and ClickUp
+
+| | GitHub Issues | Linear | ClickUp | Jira |
+|---|---|---|---|---|
+| **Default backend** | Yes | No | No | No |
+| **Authentication** | The `gh` CLI and `gh auth status`, including the skill's startup checks | The Linear MCP server added by setup when `project_management: linear`, with OAuth sign-in in your harness | The ClickUp MCP server added by setup when `project_management: clickup`, with OAuth sign-in in your harness; `workspace_id` when you belong to multiple workspaces | The Atlassian MCP server added by setup when `project_management: jira`, with OAuth sign-in in your harness; site selection when you have several sites |
+| **Issue IDs** | Numeric (`54`), unique within a repository, so `owner/repo` is needed | `{PREFIX}-{NUMBER}` (`PAP-1234`), unique across the workspace | Custom (`WB-123`, uppercase-safe) or built-in (lowercase), passed on their own, with a casing retry | A key (`PROJ-123`) or a full ticket URL; the key is canonical |
+| **Documents** | Append-only issue comments with `<!-- workbench:document:{Type} -->` markers and headings `### {Prefix}: {issue_id} - {topic}` | Native documents on the issue with the six prefixes and no markers | One document per task with one page per output, the six prefixes plus `Original PRD:`, and a visible `workbench:doc:{document_id}` marker comment | One Markdown attachment per output named `Prefix - PROJ-123 - topic.md`; no markers or summary comments |
+| **Long documents** | `part=N/M` splitting | No splitting | `(part N)` pages | Never split; follow-ups are `(part N)` files |
+| **`Original PRD:`** | Supported | Not used | Supported (page in the task document) | Supported (`Original PRD - PROJ-123.md` attachment) |
+| **`/revert`** | Can delete documents | Stops before any change, because document deletion is not supported | Archives pages (`page.archive` with `archived: true`) | Deletes attachments when the `delete_jira` group and project delete permission are enabled; otherwise stops before changing anything |
+| **Status labels** | `status:`-prefixed labels with standard colours | The `status-ticket` label group with lowercase values | `status:` tags, stored lowercase, assigned before removal, created in the space on demand, with the native ClickUp status untouched | `status:` labels written as a whole list that preserves every non-status label, with Jira's native status untouched |
+| **Dependencies** | Paired comment markers with cycle detection | Native `blockedBy` relations | Not supported | Not supported |
+| **Sub-tasks** | The GitHub sub-issues API | `parentId`/children | `parent` task ID on `clickup_create_task` | The Jira Epic issue type with child types looked up from the project |
+| **Commit trailer** | `Delivers #54` | `Delivers PAP-1234` | `Delivers #WB-1` | `Delivers PROJ-123` |
+| **Branch names** | `feature/{number}-{max-three-word-slug}` | `feature/{issue-id}-{max-three-word-slug}` with the canonical issue ID | `feature/{issue-id}-{max-three-word-slug}` based on the canonical task ID; the skill retries task ID casing | `feature/{key}-{max-three-word-slug}` with the canonical key |
+
+## Common problems
+
+### Connection and settings
+
+<details>
+<summary>The Jira MCP server is not connected or not authenticated</summary>
+
+**Cause:** Agents cannot read or update the issue.
+
+**What to do:** Confirm the workbench was set up with `jira` chosen (the wizard or `--pm jira`) so the `jira` server is in `.opencode/opencode.json` and `.mcp.json`, then sign in to the `jira` server in your harness again.
+
+</details>
+
+<details>
+<summary>A Jira tool is missing, for example an attachment operation</summary>
+
+**Cause:** The harness did not load the required Atlassian MCP tool or deferred catalog operation, so document upload, download or deletion cannot run.
+
+**What to do:** Check the `jira` MCP connection and tool list in your harness, confirm your Atlassian site permissions, and reconnect. Workbench reports a blocker instead of using an alternative path.
+
+</details>
+
+<details>
+<summary>An upload link expired or the upload command waits for approval</summary>
+
+**Cause:** Upload links work once and expire after about two minutes. An approval prompt that stays open consumes the link's lifetime.
+
+**What to do:** Pre-approve or allowlist the upload command in your harness. Workbench requests a fresh link and retries once when a link expires, so approve it promptly if you see a second prompt.
+
+</details>
+
+<details>
+<summary>A file transfer fails with a network error</summary>
+
+**Cause:** File uploads and downloads use `api.media.atlassian.com`, which may be blocked by a proxy or firewall.
+
+**What to do:** Allow network access to `mcp.atlassian.com` and `api.media.atlassian.com`.
+
+</details>
+
+<details>
+<summary>``gh CLI is not authenticated. Run `gh auth login` first.`` when running `workbench setup` with Jira</summary>
+
+**Cause:** `workbench setup` requires `gh` authentication even when `project_management: jira`, because the workbench repository is on GitHub.
+
+**What to do:** Run `gh auth login` and retry. See [Installation](/start-here/installation/).
+
+</details>
+
+<details>
+<summary>``No project management tool configured. Add `project_management: <tool>` to `.workbench/settings.yml` ``</summary>
+
+**Cause:** `.workbench/settings.yml` is missing `project_management`.
+
+**What to do:** Add `project_management: jira`. See [`settings.yml`](/reference/settings-yml/).
+
+</details>
+
+### Status and labels
+
+<details>
+<summary>`Status-ticket validation failed` with `Found: ...` and `Reason: multiple values | invalid value`</summary>
+
+**Cause:** The issue has multiple `status:` labels or a value outside the allowed set.
+
+**What to do:** Keep exactly one allowed `status:` label, or remove all `status:` labels to reset the start state, while keeping all other labels. See [Workflow steps](/configuring-it/workflow-steps/) and [The workflow](/using-it/workflow/).
+
+</details>
+
+<details>
+<summary>``The `status:` label is currently `{status}`, not `{expected}`. {Operation} is intended to run after {previous step}. Do you want to proceed anyway?``</summary>
+
+**Cause:** The issue is not at the expected status for the operation.
+
+**What to do:** Confirm whether to proceed, or set the status to the expected value. See [The workflow](/using-it/workflow/).
+
+</details>
+
+<details>
+<summary>A non-status label disappeared after a status change</summary>
+
+**Cause:** Editing labels in Jira replaces the whole label list; a partial update would drop the others.
+
+**What to do:** Restore the label, then retry the status update so Workbench reads the current labels and writes all of them back together. Workbench never sends a partial label list.
+
+</details>
+
+### Documents, identifiers and reverting
+
+<details>
+<summary>`/revert` stops and says deletion isn't available</summary>
+
+**Cause:** The `delete_jira` permission group is disabled by default, or the connection lacks the Jira project permission "Delete own attachments" or "Delete all attachments". `/revert` stops before changing anything.
+
+**What to do:** Ask an organisation admin to enable the `delete_jira` group and the project delete permission, then reconnect the `jira` MCP server in your harness and retry. If there is nothing to delete, no permission is needed.
+
+</details>
+
+<details>
+<summary>A document attachment is not shown in Jira's preview</summary>
+
+**Cause:** Jira's preview may not render Markdown attachments inline.
+
+**What to do:** Download the attachment and open it in a Markdown editor or viewer. The content is the same Markdown the workflow generated.
+
+</details>
+
+<details>
+<summary>Asking which Jira site to use every time</summary>
+
+**Cause:** Key-only invocations on an account with several sites ask once per command or `/implement` run; the answer is cached only briefly.
+
+**What to do:** Pass the full ticket URL to supply the site directly, or answer the prompt once; no site setting is stored.
+
+</details>
+
+<details>
+<summary>Passing `owner/repo` with a Jira issue</summary>
+
+**Cause:** Jira issues take no repository. `/revert` treats an argument containing `/` as `owner/repo`, except an `http://` or `https://` URL, which is the issue ID.
+
+**What to do:** Pass the key on its own, for example `/revert PROJ-123`, or pass the full ticket URL. See [Slash commands](/using-it/slash-commands/).
+
+</details>
+
+For general problems see [Troubleshooting](/reference/troubleshooting/).
+
+## Related pages
+
+<CardGrid>
+  <LinkCard title="Your first issue" description="Walk an issue through the whole workflow." href="/start-here/first-issue/" />
+  <LinkCard title="The workflow" description="How the flow, status model, resume and gates work." href="/using-it/workflow/" />
+  <LinkCard title="Slash commands" description="Argument syntax and issue identifiers." href="/using-it/slash-commands/" />
+  <LinkCard title="GitHub Issues" description="Set up the GitHub Issues backend." href="/configuring-it/github-issues/" />
+  <LinkCard title="Linear" description="Set up the Linear backend and compare backends." href="/configuring-it/linear/" />
+</CardGrid>

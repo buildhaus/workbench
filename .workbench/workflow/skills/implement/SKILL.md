@@ -18,6 +18,8 @@ The optional stop-step input is case-insensitive at input, normalized to lowerca
 
 Before resolving the flow, retrieve the issue by the provided issue ID and read its description and labels. This is for flow resolution; the fuller context build is separate (see "Issue Context Build").
 
+Throughout this skill and in agent prompts, `{issue_id}` means the canonical issue ID returned by the PM skill. Resolve it once at issue load (a Jira URL becomes its key) and use it for branch names, worktree and local paths, document titles and commit trailers.
+
 ## Workflow Resolution
 
 1. Read the `workflow` key from `.workbench/settings.yml`. The shipped settings file starts from the default flow with this repository's `document` step and documentation-only `execute` condition added; it can be edited in place, and `--init` removes those additions for new workbenches.
@@ -351,7 +353,7 @@ For a step whose agent supports a propose/apply split (a `submit` step, or any s
 ## Setting Status
 
 - Stage agents never set status. The orchestrator sets it after each successful step, review verdict and revision, as defined in the Status Model and the Review Gate.
-- Use the PM skill's Label Preservation Protocol, and make sure the new status label exists first, because custom statuses and `needs-revision` may not exist yet. For GitHub, apply its Ensure-Label-Exists Protocol; for Linear, the protocol includes the check.
+- Use the PM skill's Label Preservation Protocol, and make sure the new status label exists first, because custom statuses and `needs-revision` may not exist yet. Apply the PM skill's Ensure-Label-Exists Protocol where it defines one (GitHub and Jira); Linear's protocol includes the check.
 - Before setting status after any step, re-read the issue labels. If the status is now `decomposed` (for example, the ticket step decomposed the issue), stop with the decomposed message and set nothing.
 - Stage agents called directly (`/ticket`, `/research`, `/plan`, `/prepare`, `/execute`, `/document`, `/review`, `/commit`, `/submit`) do not change status.
 

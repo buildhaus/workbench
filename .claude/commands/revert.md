@@ -10,8 +10,8 @@ Thin wrapper that bootstraps context and spawns the reverter agent.
 
 1. **Parse arguments**
    Parse `$ARGUMENTS` into `issue_id`, optional `state`, and optional `owner/repo`:
-   - The first argument is `issue_id` (required). Normalize to uppercase (e.g., `pap-123` → `PAP-123`). If it is missing, fail with the usage message `Usage: /revert <issue-id> [state] [owner/repo]` and do not spawn the agent.
-   - An argument containing `/` is treated as `owner/repo` (optional, for GitHub Issues).
+   - The first argument is `issue_id` (required). Use the issue ID as supplied; the PM skill resolves its canonical form. If it is missing, fail with the usage message `Usage: /revert <issue-id> [state] [owner/repo]` and do not spawn the agent.
+   - An argument containing `/` is treated as `owner/repo` (optional, for GitHub Issues), except an `http://` or `https://` URL, which is the issue ID.
    - The remaining positional argument, if any, is the optional `state`. Normalize it case-insensitively to lowercase.
    - Any extra or unrecognised arguments fail with `Usage: /revert <issue-id> [state] [owner/repo]` and no agent is spawned.
    - Do not validate `state` here: valid states depend on the issue's resolved flow and are validated by the reverter.

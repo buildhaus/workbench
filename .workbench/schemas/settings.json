@@ -10,7 +10,8 @@
       "enum": [
         "linear",
         "github-issues",
-        "clickup"
+        "clickup",
+        "jira"
       ]
     },
     "orchestrator": {

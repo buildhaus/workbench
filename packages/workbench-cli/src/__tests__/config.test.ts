@@ -93,6 +93,8 @@ describe("readLocalProjectManagement", () => {
       expect(readLocalProjectManagement(path)).toBe("linear")
       write(path, "project_management: clickup\n")
       expect(readLocalProjectManagement(path)).toBe("clickup")
+      write(path, "project_management: jira\n")
+      expect(readLocalProjectManagement(path)).toBe("jira")
     })
   })
 

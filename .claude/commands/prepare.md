@@ -9,7 +9,7 @@ Thin wrapper that bootstraps context, spawns the preparer agent and moves the se
 ## Instructions
 
 1. **Parse arguments**
-   Extract the issue ID from `$ARGUMENTS`. Normalize to uppercase if provided.
+   Extract the issue ID from `$ARGUMENTS`. Use the issue ID as supplied; the PM skill resolves its canonical form.
 
 2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`.
 

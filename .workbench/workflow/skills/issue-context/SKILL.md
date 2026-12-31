@@ -8,7 +8,7 @@ Gathers and synthesises issue context for one or more issue IDs so a caller can 
 
 ## Purpose and boundaries
 
-- Accepts one or more issue IDs (space-separated or supplied by the caller) and normalises them to uppercase (for example `pap-123` → `PAP-123`).
+- Accepts one or more issue IDs (space-separated or supplied by the caller) and passes each ID to the PM skill for canonical resolution (for example `pap-123` → `PAP-123` for keys; a Jira URL resolves to its site and key).
 - Runs inline in the caller's own session, never in a spawned subagent, so the caller keeps the gathered context in its conversation.
 - Only gathers and synthesises context. It never prints the `/context` summary, invites questions, answers user questions, writes PM documents or status, or reads local `thoughts/` files.
 - Uses the PM skill already resolved by the caller. If the PM skill is not loaded yet, load the configured PM skill first.

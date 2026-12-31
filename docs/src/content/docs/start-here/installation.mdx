@@ -148,7 +148,7 @@ When the setup wizard runs, it prompts in order:
 
 4. **Branches** — the branch to check out for each selected repository.
 
-5. **Project management backend** — `github-issues`, `linear` or `clickup`.
+5. **Project management backend** — `github-issues`, `linear`, `clickup` or `jira`.
 
 </Steps>
 
@@ -156,7 +156,7 @@ On the **Code repositories** and **Resource repositories** screens, type to filt
 
 On the **GitHub organisation** screens, including when choosing where to create a remote repository, type to filter the list, use Up and Down to move through the matches, and Enter to select the highlighted organisation. A filter with no matches shows `No organizations match` and Enter does nothing.
 
-When you choose `linear` or `clickup`, setup adds that tracker's MCP server to `.opencode/opencode.json` and `.mcp.json`. `github-issues` adds no MCP server because it uses the `gh` CLI.
+When you choose `linear`, `clickup` or `jira`, setup adds that tracker's MCP server to `.opencode/opencode.json` and `.mcp.json`. `github-issues` adds no MCP server because it uses the `gh` CLI.
 
 If you skip setup during `init`, you can run it later with `workbench setup`. The CLI reminds you with the guidance message `To set up your workbench, run: workbench setup`.
 
@@ -186,6 +186,9 @@ workbench init --no-tui --name my-project --pm linear
 
 # Choose ClickUp
 workbench init --no-tui --name my-project --pm clickup
+
+# Choose Jira
+workbench init --no-tui --name my-project --pm jira
 ```
 
 The outcomes depend on which flags you pass:
@@ -207,7 +210,7 @@ These are the common flags. See [CLI commands](/reference/cli-commands/#workbenc
 | `--resource-repository <url>` | Resource repository URL (repeatable) | — |
 | `--code-branch <name>` | Branch for all code repositories | `main` |
 | `--resource-branch <name>` | Branch for all resource repositories | `main` |
-| `--pm <github-issues\|linear\|clickup>` | Project management backend | `github-issues` |
+| `--pm <github-issues\|linear\|clickup\|jira>` | Project management backend | `github-issues` |
 | `--tui`, `--no-tui` | Run interactively; `--no-tui` uses defaults or provided values | `--tui` |
 
 The folder name may contain alphanumeric characters, hyphens, dots and underscores, and the target folder must not already exist.
@@ -256,6 +259,7 @@ workbench setup
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm linear
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm clickup
+workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm jira
 ```
 
 ## What you end up with
@@ -264,7 +268,7 @@ A successful install and setup leaves you with:
 
 - **`.workbench/config.yaml`** — the selected GitHub organisation, the code and resource repositories with their branches, and the source recorded by `workbench init` and preserved by `workbench setup`: `source.repository` as you gave it and `source.branch` as the actual cloned ref (the release tag for the official source, or the default branch for a custom source).
 - **`.workbench/settings.yml`** — the chosen project management backend in `project_management`. See the [`settings.yml`](/reference/settings-yml/) reference.
-- **MCP configuration** — `.opencode/opencode.json` and `.mcp.json` carry the chosen tracker's MCP server (`linear` or `clickup`); `github-issues` leaves both server maps empty. See [Linear](/configuring-it/linear/) or [ClickUp](/configuring-it/clickup/).
+- **MCP configuration** — `.opencode/opencode.json` and `.mcp.json` carry the chosen tracker's MCP server (`linear`, `clickup` or `jira`); `github-issues` leaves both server maps empty. See [Linear](/configuring-it/linear/), [ClickUp](/configuring-it/clickup/) or [Jira](/configuring-it/jira/).
 - **Git submodules** — code repositories under `projects/` and resource repositories under `resources/`.
 - **A configuration commit** — the setup wizard commits the configuration, including the MCP files, with the message `(chore) configure workbench`.
 
@@ -332,8 +336,9 @@ winget install Anthropic.ClaudeCode
 | GitHub Issues | `gh auth login` | `gh auth login` |
 | Linear | `opencode mcp auth linear` (or `/mcps`) | `/mcp`, select `linear` |
 | ClickUp | `opencode mcp auth clickup` (or `/mcps`) | `/mcp`, select `clickup` |
+| Jira | `opencode mcp auth jira` (or `/mcps`) | `/mcp`, select `jira` |
 
-GitHub Issues has no MCP server because it uses the `gh` CLI. `workbench setup` adds the `linear` or `clickup` server entry to both harness configurations for the selected tracker; before setup the server is not listed. See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
+GitHub Issues has no MCP server because it uses the `gh` CLI. `workbench setup` adds the `linear`, `clickup` or `jira` server entry to both harness configurations for the selected tracker (Jira uses `https://mcp.atlassian.com/v2/mcp`); before setup the server is not listed. See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), [ClickUp](/configuring-it/clickup/) and [Jira](/configuring-it/jira/).
 
 ### Confirm the harness works
 
@@ -412,6 +417,7 @@ The installed CLI version has no matching release tag in `buildhaus/workbench`. 
   <LinkCard title="GitHub Issues" description="Set up the GitHub Issues backend." href="/configuring-it/github-issues/" />
   <LinkCard title="Linear" description="Set up the Linear backend." href="/configuring-it/linear/" />
   <LinkCard title="ClickUp" description="Set up the ClickUp backend." href="/configuring-it/clickup/" />
+  <LinkCard title="Jira" description="Set up the Jira backend." href="/configuring-it/jira/" />
 </CardGrid>
 
 Once you are up and running, [Syncing updates](/using-it/syncing-updates/) shows how to keep your workbench current.

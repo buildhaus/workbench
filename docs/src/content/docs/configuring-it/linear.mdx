@@ -9,7 +9,7 @@ Linear is one of the `project_management` backends. Workbench drives your issues
 
 The Linear issue is the source of truth: its description and its documents hold the workflow artefacts, and status is tracked with the `status-ticket` label group. Linear identifiers such as `PAP-1234` are unique across the workspace, so Workbench needs no repository for them.
 
-Using another backend? See [GitHub Issues](/configuring-it/github-issues/), [ClickUp](/configuring-it/clickup/), or [how Linear differs from GitHub Issues](#differences-from-github-issues).
+Using another backend? See [GitHub Issues](/configuring-it/github-issues/), [ClickUp](/configuring-it/clickup/), [Jira](/configuring-it/jira/), or [how the backends differ](#differences-from-github-issues-clickup-and-jira).
 
 ## Setup and authentication
 
@@ -33,7 +33,7 @@ The sections below explain each part.
 
 ### Choosing the backend
 
-The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, one of `github-issues`, `linear` or `clickup`. `github-issues` is the default that `workbench init` writes, so `linear` is an explicit choice.
+The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, one of `github-issues`, `linear`, `clickup` or `jira`. `github-issues` is the default that `workbench init` writes, so `linear` is an explicit choice.
 
 ```yaml
 project_management: linear
@@ -41,15 +41,15 @@ project_management: linear
 
 You can set it in any of these ways:
 
-- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen, where `linear` is described as "Linear issues". Non-interactively, pass `--pm <github-issues|linear|clickup>`, which defaults to `github-issues`.
-- **`workbench setup --pm <github-issues|linear|clickup>`** — sets the default choice in the setup menu.
+- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen, where `linear` is described as "Linear issues". Non-interactively, pass `--pm <github-issues|linear|clickup|jira>`, which defaults to `github-issues`.
+- **`workbench setup --pm <github-issues|linear|clickup|jira>`** — sets the default choice in the setup menu.
 - **Hand editing** — editing `.workbench/settings.yml` directly remains valid.
 
 :::note
 `workbench init` writes `project_management` when it also sets up repositories. Without repositories it finishes initialisation and prints the command to run `workbench setup`.
 :::
 
-An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup` (exit code 2) and writes nothing.
+An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup, jira` (exit code 2) and writes nothing.
 
 ### Linear MCP server and authentication
 
@@ -109,7 +109,7 @@ The Linear issue is the sole source of truth for the workflow: its description a
 
 - **Local files** under `thoughts/` are convenience copies only; agents do not read them as inputs.
 - **Documents** are append-only and never edited in place. Workbench uses the latest document of each type (or the latest part).
-- **Issue IDs** have the form `{PREFIX}-{NUMBER}`, such as `PAP-1234`. Write them as Linear displays them; Workbench normalises identifiers to uppercase where it handles them (for example `/context` turns `pap-123` into `PAP-123`).
+- **Issue IDs** have the form `{PREFIX}-{NUMBER}`, such as `PAP-1234`. Write them as Linear displays them; Workbench passes identifiers to the Linear skill, which resolves them canonically (for example `pap-123` → `PAP-123`).
 
 ### Documents on the issue
 
@@ -209,22 +209,22 @@ Sub-issues created for a decomposed epic never carry a `status-ticket` label: th
 
 The trailer creates bidirectional links in the Linear UI between the commit and the issue. It is included on the first commit only when an issue ID is associated with the changes. Workflow branches follow the Branch Naming rule in the implement skill with the canonical issue ID (max three words from the issue title).
 
-## Differences from GitHub Issues
+## Differences from GitHub Issues, ClickUp and Jira
 
-| | GitHub Issues | Linear |
-|---|---|---|
-| **Default backend** | Yes | No |
-| **Authentication** | The `gh` CLI and `gh auth status`, including the skill's startup checks | The Linear MCP server added by `workbench init`/`workbench setup` when `project_management: linear`, with OAuth sign-in in your harness. No token in settings and no skill startup check; the workbench repository setup still uses `gh` |
-| **Issue IDs** | Numeric (`54`), unique within a repository, so `owner/repo` is needed | `{PREFIX}-{NUMBER}` (`PAP-1234`), unique across the workspace and passed on their own |
-| **Documents** | Append-only issue comments with `<!-- workbench:document:{Type} -->` markers and headings `### {Prefix}: {issue_id} - {topic}` | Native documents on the issue with the six prefixes and no markers |
-| **Long documents** | `part=N/M` splitting | No splitting |
-| **`Original PRD:`** | Supported | Not used |
-| **`/revert`** | Can delete documents | Stops before any change, because document deletion is not supported |
-| **Status labels** | `status:`-prefixed labels with standard colours | The `status-ticket` label group with lowercase values, missing status labels created in the group, and Linear-specific validation and warning wording |
-| **Dependencies** | Paired comment markers with cycle detection | Native `blockedBy` relations with no comment markers or cycle detection |
-| **Sub-issues** | The GitHub sub-issues API | `parentId`/children |
-| **Commit trailer** | `Delivers #54` | `Delivers PAP-1234` |
-| **Branch names** | `feature/{number}-{max-three-word-slug}` | `feature/{issue-id}-{max-three-word-slug}` with the canonical issue ID |
+| | GitHub Issues | Linear | Jira |
+|---|---|---|---|
+| **Default backend** | Yes | No | No |
+| **Authentication** | The `gh` CLI and `gh auth status`, including the skill's startup checks | The Linear MCP server added by `workbench init`/`workbench setup` when `project_management: linear`, with OAuth sign-in in your harness. No token in settings and no skill startup check; the workbench repository setup still uses `gh` | The Atlassian MCP server added by setup when `project_management: jira`, with OAuth sign-in in your harness; site selection when you have several sites |
+| **Issue IDs** | Numeric (`54`), unique within a repository, so `owner/repo` is needed | `{PREFIX}-{NUMBER}` (`PAP-1234`), unique across the workspace and passed on their own | A key (`PROJ-123`) or a full ticket URL; the key is canonical |
+| **Documents** | Append-only issue comments with `<!-- workbench:document:{Type} -->` markers and headings `### {Prefix}: {issue_id} - {topic}` | Native documents on the issue with the six prefixes and no markers | One Markdown attachment per output named `Prefix - PROJ-123 - topic.md`; no markers or summary comments |
+| **Long documents** | `part=N/M` splitting | No splitting | Never split; follow-ups are `(part N)` files |
+| **`Original PRD:`** | Supported | Not used | Supported (`Original PRD - PROJ-123.md` attachment) |
+| **`/revert`** | Can delete documents | Stops before any change, because document deletion is not supported | Deletes attachments when the `delete_jira` group and project delete permission are enabled; otherwise stops before changing anything |
+| **Status labels** | `status:`-prefixed labels with standard colours | The `status-ticket` label group with lowercase values, missing status labels created in the group, and Linear-specific validation and warning wording | `status:` labels written as a whole list that preserves every non-status label, with Jira's native status untouched |
+| **Dependencies** | Paired comment markers with cycle detection | Native `blockedBy` relations with no comment markers or cycle detection | Not supported |
+| **Sub-issues** | The GitHub sub-issues API | `parentId`/children | The Jira Epic issue type with child types looked up from the project |
+| **Commit trailer** | `Delivers #54` | `Delivers PAP-1234` | `Delivers PROJ-123` |
+| **Branch names** | `feature/{number}-{max-three-word-slug}` | `feature/{issue-id}-{max-three-word-slug}` with the canonical issue ID | `feature/{key}-{max-three-word-slug}` with the canonical key |
 
 ## Common problems
 
@@ -300,7 +300,7 @@ The trailer creates bidirectional links in the Linear UI between the commit and 
 <details>
 <summary>Passing `owner/repo` with a Linear issue, or an identifier that is not found</summary>
 
-**Cause:** Linear identifiers are unique across the workspace and take no repository; `/revert` treats any argument containing `/` as `owner/repo`.
+**Cause:** Linear identifiers are unique across the workspace and take no repository; `/revert` treats any argument containing `/` as `owner/repo`, except an `http://` or `https://` URL, which is the issue ID.
 
 **What to do:** Use the `PREFIX-NUMBER` identifier on its own, for example `/revert PAP-1234`; see [Slash commands](/using-it/slash-commands/).
 
@@ -334,4 +334,5 @@ For general problems see [Troubleshooting](/reference/troubleshooting/).
   <LinkCard title="Slash commands" description="Argument syntax and issue identifiers." href="/using-it/slash-commands/" />
   <LinkCard title="GitHub Issues" description="Set up the GitHub Issues backend." href="/configuring-it/github-issues/" />
   <LinkCard title="ClickUp" description="Set up the ClickUp backend." href="/configuring-it/clickup/" />
+  <LinkCard title="Jira" description="Set up the Jira backend." href="/configuring-it/jira/" />
 </CardGrid>

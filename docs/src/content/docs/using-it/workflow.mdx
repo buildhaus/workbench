@@ -65,7 +65,7 @@ The project management tool is the source of truth for the workflow. Status-bear
 
 - Documents are append-only and titled with the issue ID and a subject.
 - Follow-ups add `(part N)` and are complete on their own.
-- On [GitHub Issues](/configuring-it/github-issues/) they are stored as issue comments; on [Linear](/configuring-it/linear/) they are stored as documents on the issue; on [ClickUp](/configuring-it/clickup/) they are stored as pages in the task's Workbench document.
+- On [GitHub Issues](/configuring-it/github-issues/) they are stored as issue comments; on [Linear](/configuring-it/linear/) they are stored as documents on the issue; on [ClickUp](/configuring-it/clickup/) they are stored as pages in the task's Workbench document; on [Jira](/configuring-it/jira/) they are stored as Markdown attachments on the issue.
 
 ### The implementation report
 
@@ -82,6 +82,7 @@ Each step that produces a document also saves a copy under `thoughts/`: `tickets
 - **GitHub Issues** — `Delivers #42`
 - **Linear** — `Delivers <issue-id>`, for example `Delivers PAP-7018`
 - **ClickUp** — `Delivers #{task_id}`, for example `Delivers #WB-123`
+- **Jira** — `Delivers PROJ-123`
 
 `Delivers` is deliberate: it avoids auto-closing keywords in commits. Pull request merge becomes the closing point: `submit` uses `Closes #42` for a single pull request, a plain reference (`#42`) when there are several pull requests, and `Closes owner/repo#42` when the issue is in another repository. Non-GitHub project management tools use `Issue: {issue_id}` instead. The commit step has no status and no project management document of its own; with `manual_review` enabled, its manual rounds log `Review:` documents.
 
@@ -113,6 +114,7 @@ Status is stored as labels on the project management issue, and non-status label
 - [GitHub Issues](/configuring-it/github-issues/) uses `status:`-prefixed labels (`status:open`, `status:researched` and so on).
 - [Linear](/configuring-it/linear/) uses the `status-ticket` label group with the same lowercase values.
 - [ClickUp](/configuring-it/clickup/) uses `status:` tags (stored lowercase and compared case-insensitively) and leaves the native ClickUp status untouched.
+- [Jira](/configuring-it/jira/) uses `status:` labels written as a whole list that preserves every non-status label, and leaves Jira's own status untouched.
 
 ### How /implement resumes
 
@@ -205,6 +207,16 @@ Pass the task ID on its own:
 
 ```text
 /implement WB-123
+```
+
+</TabItem>
+<TabItem label="Jira">
+
+Pass the issue key on its own, or a full ticket URL:
+
+```text
+/implement PROJ-123
+/implement https://your-site.atlassian.net/browse/PROJ-123
 ```
 
 </TabItem>

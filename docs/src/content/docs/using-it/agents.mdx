@@ -202,7 +202,7 @@ Groups working-tree changes into atomic conventional commits and shows the propo
 **Produces**
 
 - Git commits using conventional prefixes, imperative titles of at most 50 characters and 1–5 body bullets wrapped at 72, staged with specific file paths.
-- The trailer on the first commit per repository: `Delivers #<n>` for GitHub Issues, `Delivers <issue-id>` for Linear or `Delivers #{task_id}` for ClickUp (for example `Delivers #WB-123`).
+- The trailer on the first commit per repository: `Delivers #<n>` for GitHub Issues, `Delivers <issue-id>` for Linear, `Delivers #{task_id}` for ClickUp (for example `Delivers #WB-123`) or `Delivers PROJ-123` for Jira.
 - It shows `git log --oneline -n [N]`. There is no project management document, local copy or status change.
 
 **What to expect**

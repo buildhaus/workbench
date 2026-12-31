@@ -6,7 +6,7 @@ As a subagent, you do not have the parent session's full conversation history. R
 
 | Field | Meaning | Default |
 |---|---|---|
-| `Issue ID` | Issue identifier | required; resolve canonically via the PM skill (uppercase/canonical casing for Linear and ClickUp) |
+| `Issue ID` | Issue identifier | required; resolve canonically via the PM skill (uppercase/canonical casing for Linear, ClickUp and Jira; the Jira skill extracts the key from a URL) |
 | `Mode` | `propose` or `apply` | `propose` |
 | `Approved proposal` | Proposal returned by `Mode: propose` and approved by the user, including any base branch the user corrected | none; in `apply` with no approved proposal, propose internally and then apply without pausing |
 

@@ -55,7 +55,7 @@ export function writeConfig(
   writeFileSync(".workbench/config.yaml", dump(config))
 }
 
-export const PM_BACKENDS = ["github-issues", "linear", "clickup"] as const
+export const PM_BACKENDS = ["github-issues", "linear", "clickup", "jira"] as const
 
 export type ProjectManagement = (typeof PM_BACKENDS)[number]
 

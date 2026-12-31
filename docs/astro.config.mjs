@@ -45,6 +45,7 @@ export default defineConfig({
             { label: "GitHub Issues", slug: "configuring-it/github-issues" },
             { label: "Linear", slug: "configuring-it/linear" },
             { label: "ClickUp", slug: "configuring-it/clickup" },
+            { label: "Jira", slug: "configuring-it/jira" },
           ],
         },
         {

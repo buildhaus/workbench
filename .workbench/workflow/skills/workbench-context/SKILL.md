@@ -36,8 +36,12 @@ After completing pathway detection, store the following named variables for down
 
 When the command involves project management operations, store these additional variables after PM configuration:
 
-- `pm_tool` — the resolved project management tool name (e.g., `"github-issues"`, `"linear"`)
-- `repo_owner_repo` — the resolved repository in `owner/repo` format for PM tool operations
+- `pm_tool` — the resolved project management tool name (e.g., `"github-issues"`, `"linear"`, `"clickup"`, `"jira"`)
+- `repo_owner_repo` — the resolved repository in `owner/repo` format for repository-based PM tool operations (Jira uses the PM skill's site and project resolution instead)
+
+### Canonical Issue ID
+
+Resolve the issue ID through the loaded PM skill and use its canonical form (the key for Jira) wherever an issue ID appears in prompts, document titles, local paths, branch names and commit trailers. Never use a full URL in those places.
 
 ## Project Management Configuration
 

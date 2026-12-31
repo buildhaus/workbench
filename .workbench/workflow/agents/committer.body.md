@@ -43,7 +43,7 @@ Delivers {issue_id}
 ## Issue ID Resolution
 
 Determine the associated issue ID in this order:
-1. Issue ID passed in the prompt.
+1. Issue ID passed in the prompt, resolved canonically via the PM skill (so a Jira URL becomes its key before the `Delivers` trailer is written).
 2. Branch name via `git branch --show-current`, extracting `{PREFIX}-{NUMBER}` and normalizing uppercase.
 3. Ask the user: "Is there an issue associated with these changes?"
 4. Omit the trailer if no issue is associated.
