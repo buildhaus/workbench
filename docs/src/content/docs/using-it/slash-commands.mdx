@@ -5,7 +5,7 @@ description: Every Workbench command in one place, with its arguments, what it p
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components"
 
-Slash commands are the entry points for the workflow. Each one runs a dedicated agent for one step or, in the case of `/implement`, drives the whole flow. Run them from the workbench root, in either OpenCode or Claude Code: the commands, arguments and behaviour are the same.
+Slash commands are the entry points for the workflow. Each one runs a dedicated agent for one step or, in the case of `/implement`, drives the whole flow. The pull request commands, `/pr-review` and `/pr-fix`, run the shared `pr-review-fix` skill inline in your session instead of a dedicated agent. Run them from the workbench root, in either OpenCode or Claude Code: the commands, arguments and behaviour are the same.
 
 ## Slash commands at a glance
 
@@ -26,6 +26,9 @@ Slash commands are the entry points for the workflow. Each one runs a dedicated 
 | **Supporting commands** | |
 | [`/revert <issue-id> [state] [owner/repo]`](#revert) | Rolls an issue back to an earlier or original workflow state |
 | [`/context <issue-id> [issue-id ...]`](#context) | Builds context from one or more issues, their relations and linked documents using the shared `issue-context` skill |
+| **Pull request commands** | |
+| [`/pr-review [number] [--auto] [--full]`](#pr-review) | Reviews a pull request and posts approved findings, or checks and resolves existing review threads on later runs |
+| [`/pr-fix [number]`](#pr-fix) | Fixes the open review comments on a pull request, one commit per comment, pushes and replies without resolving |
 
 ### Conventions
 
@@ -321,9 +324,74 @@ It is read-only: no status changes, no documents written, no code edits and no c
 /context PAP-1234
 ```
 
+## Pull request commands
+
+The pull request commands automate the review/fix loop for an open pull request. They run in separate sessions and keep their state on GitHub: open review threads and a hidden marker on each review that `/pr-review` posts. Both require GitHub Issues, because review threads are GitHub-only. Neither command merges the pull request, and both finish with a short summary of what was done and what is still open.
+
+### /pr-review
+
+Reviews a pull request and posts approved findings as inline review comments. On later runs it checks each open review thread against the latest code, resolves fixed threads, replies to unfinished ones, and reviews only the code pushed since the last review.
+
+```text
+/pr-review [number] [--auto] [--full]
+```
+
+**Arguments**
+
+- `number` (optional) — a pull request number or an issue number. Both commands resolve the pull request from the first source that gives an answer:
+  1. the number you typed, using the pull request linked to the issue when the number is an issue number;
+  2. the pull request already in the conversation;
+  3. the open pull request for the current branch;
+  4. the pull request linked to the issue in the conversation.
+  If none resolves, or several match, the command asks you. It names the chosen pull request before starting.
+- `--auto` — post every finding without asking for approval.
+- `--full` — review the whole pull request again instead of only the code pushed since the last review.
+
+Unknown flags or extra arguments fail with the usage message.
+
+**What to expect**
+
+- The review covers conflicts, flaws, unnecessary complexity, poor readability (for people and agents) and low quality. Each finding is posted as one inline comment on the most relevant line, in the same comment style used for review comments: a bold one-sentence problem, why it matters with evidence, and the specific change.
+- By default, findings are shown to you first and only the ones you approve are posted. With `--auto`, every finding is posted without asking.
+- Every posted review carries a hidden marker, including a review with no findings. A pull request with no marked review is a first run; otherwise the latest marked review's commit determines what has changed since.
+- A later run reviews only the code pushed since that commit. It reviews the whole pull request again when you pass `--full` or when the recorded commit is no longer in the branch history.
+- On later runs, each open thread is checked against the latest code: fixed threads are resolved, and unfinished ones get a reply saying what is still missing. These checks need no approval. A thread whose reply disagrees with the comment or asks for a decision stays open for you unless you have already decided.
+
+```text
+/pr-review 123
+/pr-review --auto
+/pr-review 123 --full
+```
+
+### /pr-fix
+
+Fixes the open review comments on a pull request, one commit per comment, runs the relevant checks, pushes the changes, and replies to each comment with a brief summary and the commit.
+
+```text
+/pr-fix [number]
+```
+
+**Arguments**
+
+- `number` (optional) — a pull request number or an issue number, resolved in the same order as `/pr-review`.
+
+Extra arguments or unknown flags fail with the usage message.
+
+**What to expect**
+
+- The working tree must be on the pull request's head branch and clean; otherwise the command stops and asks you to switch branch or clean up, with no changes made.
+- Each unresolved review thread, from any author, is fixed with one commit per comment, checked and pushed, and then answered with a reply. If the checks fail, it reports the failure instead of pushing broken changes.
+- Comments that `/pr-fix` disagrees with, or that need a design decision, get a reply with the reasons and stay open. They are listed for you at the end.
+- `/pr-fix` never resolves a thread — only `/pr-review` does that — and never merges the pull request.
+
+```text
+/pr-fix
+/pr-fix 123
+```
+
 ## Claude Code and OpenCode
 
-Workbench ships the same twelve workflow slash commands in OpenCode (`.opencode/command/`) and Claude Code (`.claude/commands/`), with the same names, arguments and behaviour. Both load the shared agent bodies from `.workbench/workflow/agents/*.body.md` and the shared skills, which live in `.workbench/workflow/skills/`. The `issue-context` shared skill is used by both `/context` and `/implement` to gather issue context. OpenCode finds the skills through the `skills` entry in `.opencode/opencode.json`, so start it from the workbench root.
+Workbench ships the same fourteen workflow slash commands in OpenCode (`.opencode/command/`) and Claude Code (`.claude/commands/`), with the same names, arguments and behaviour. Both load the shared agent bodies from `.workbench/workflow/agents/*.body.md` and the shared skills, which live in `.workbench/workflow/skills/`. The `issue-context` shared skill is used by both `/context` and `/implement` to gather issue context. The `pr-review-fix` shared skill is used by both `/pr-review` and `/pr-fix`. OpenCode finds the skills through the `skills` entry in `.opencode/opencode.json`, so start it from the workbench root.
 
 Any differences between the harnesses are internal mechanics, such as agent dispatch, session resume and moving the session to a worktree (`EnterWorktree` in Claude Code, `session.move` in OpenCode), and do not change how you invoke the commands or what they produce. Slash-menu descriptions can differ slightly in wording for some commands, without changing invocation or behaviour.
 
