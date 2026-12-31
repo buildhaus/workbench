@@ -326,7 +326,7 @@ It is read-only: no status changes, no documents written, no code edits and no c
 
 ## Pull request commands
 
-The pull request commands automate the review/fix loop for an open pull request. They run in separate sessions and keep their state on GitHub: open review threads and a hidden marker on each review that `/pr-review` posts. Both require GitHub Issues, because review threads are GitHub-only. In configured project mode they work on the changed project repositories, not the Workbench repository, and use that repository for every lookup, git command and review action. Neither command merges the pull request, and both finish with a short summary of what was done and what is still open.
+The pull request commands automate the review/fix loop for an open pull request on GitHub, with any configured issue tracker. They run in separate sessions and keep their state on GitHub: open review threads and a hidden marker on each review that `/pr-review` posts. The configured project management tool is used only to find the pull request linked to an issue; when it is Linear or ClickUp, the issue ID is matched from the branch name and the pull request's `Issue: {issue_id}` line. In configured project mode they work on the changed project repositories, not the Workbench repository, and use that repository for every lookup, git command and review action. Neither command merges the pull request, and both finish with a short summary of what was done and what is still open.
 
 ### /pr-review
 

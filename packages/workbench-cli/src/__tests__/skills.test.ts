@@ -73,9 +73,16 @@ describe("shared pr-review-fix skill wiring", () => {
     })
   }
 
-  test("github-issues skill references the PR review reference", () => {
-    const skill = readFileSync(join(REPO_ROOT, SKILLS_PATH, "github-issues", "SKILL.md"), "utf8")
+  test("pr-review-fix skill includes its PR review reference", () => {
+    const skill = readFileSync(join(REPO_ROOT, SKILLS_PATH, "pr-review-fix", "SKILL.md"), "utf8")
     expect(skill).toContain("references/pr-review.md")
-    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "github-issues", "references", "pr-review.md"))).toBe(true)
+    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "pr-review-fix", "references", "pr-review.md"))).toBe(true)
+    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "pr-review-fix", "references", "windows.md"))).toBe(true)
+  })
+
+  test("github-issues skill does not own the PR review reference", () => {
+    const skill = readFileSync(join(REPO_ROOT, SKILLS_PATH, "github-issues", "SKILL.md"), "utf8")
+    expect(skill).not.toContain("references/pr-review.md")
+    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "github-issues", "references", "pr-review.md"))).toBe(false)
   })
 })

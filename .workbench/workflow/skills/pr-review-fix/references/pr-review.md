@@ -2,7 +2,7 @@
 
 GitHub API mechanics for `/pr-review` and `/pr-fix`. The command flows live in the `pr-review-fix` skill (`.workbench/workflow/skills/pr-review-fix/SKILL.md`); this reference covers the `gh` calls those flows need.
 
-Review comments and threads are GitHub-only. On Windows PowerShell, use the forms in [windows.md](windows.md#pull-request-review-operations) for GraphQL, JSON body files and multi-line text.
+Review comments and threads are hosted on GitHub. On Windows PowerShell, use the forms in [windows.md](windows.md) for GraphQL, JSON body files and multi-line text.
 
 ## Pull request lookup
 

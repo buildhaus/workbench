@@ -10,19 +10,11 @@ Shared logic for `/pr-review` and `/pr-fix`. The harness command wrapper parses 
 ## Purpose and boundaries
 
 - This skill runs inline in the caller's session. Never run it in a subagent — both flows need to wait for the user's approval and answers in the main session.
-- Both commands require the `github-issues` PM skill. Load it first if it is not already loaded (the harness wrapper resolves the configured PM tool and loads it before this skill). Pull request lookup, review threads, review creation, replies, marker parsing and thread resolution follow `.workbench/workflow/skills/github-issues/references/pr-review.md`.
+- Pull request lookup, review threads, review creation, replies, marker parsing and thread resolution follow `.workbench/workflow/skills/pr-review-fix/references/pr-review.md`. The configured PM skill is used only to find the pull request linked to an issue.
 - Never merge the pull request. Never approve or request changes on it — reviews are posted with `event: "COMMENT"` only.
 - Never create PM documents, issue comments, local files or status changes. All state lives on GitHub: open review threads and the review marker.
 - No messages pass between sessions. `/pr-review` and `/pr-fix` may run in separate sessions and are re-runnable; GitHub holds everything they need.
 - The two commands are building blocks: `#121` (a single review/fix loop) can later drive them. Keep them independent.
-
-## Supported project management tool
-
-Review threads exist only on GitHub. If the configured PM tool (from `.workbench/settings.yml` `project_management`) is not `github-issues`, stop with:
-
-```
-/pr-review and /pr-fix require GitHub Issues. Review threads are GitHub-only; the configured project management tool is '{pm_tool}'.
-```
 
 ## Target repository
 
@@ -38,16 +30,19 @@ Use the chosen repository's `{owner}/{repo}` and local `<path>` for every later 
 
 Both commands accept an optional `number` argument. Resolve the pull request in the target repository using the first source below that gives an answer, in this order:
 
-1. **Typed number.** If the user typed a number (the `number` argument), look it up as a pull request in the target repository first. If it is an issue number, use the pull request linked to that issue (open linked pull requests only). If several linked pull requests are open, ask the user to choose.
+1. **Typed number.** If the user typed a number (the `number` argument), look it up as a pull request in the target repository first. If it is an issue number, use the configured PM skill to find the pull request linked to that issue:
+   - On GitHub Issues, use open linked pull requests from the linked-pull-request query in `.workbench/workflow/skills/pr-review-fix/references/pr-review.md`.
+   - On Linear or ClickUp, find open pull requests in the target repository whose head branch contains the issue ID (the branch format is `feature/{issue-id}-{slug}`) or whose body has an `Issue: {issue_id}` line.
+   If several linked pull requests are open, ask the user to choose.
 2. **Pull request already in the conversation.** The pull request number, URL or branch already discussed in this session, when it belongs to the target repository.
 3. **Open pull request for the current branch.** Use the branch of the target repository working tree (`git -C <path> branch --show-current`).
-4. **Pull request linked to the issue in the conversation.** If the conversation is about an issue, use the open pull request linked to that issue.
+4. **Pull request linked to the issue in the conversation.** If the conversation is about an issue, use the same PM-specific lookup as step 1.
 
 If none of these resolve a pull request, or several pull requests match, ask the user with the candidate list (number, title, URL) and wait for an answer. Do not guess.
 
 Once resolved, name the chosen pull request before starting the flow: number, title, URL, head branch and base branch.
 
-Use the lookup commands in `.workbench/workflow/skills/github-issues/references/pr-review.md` ("Pull request lookup"), with `--repo {owner}/{repo}` and `git -C <path>` for git commands.
+Use the lookup commands in `.workbench/workflow/skills/pr-review-fix/references/pr-review.md` ("Pull request lookup"), with `--repo {owner}/{repo}` and `git -C <path>` for git commands.
 
 ## Shared rules
 
@@ -55,7 +50,6 @@ Use the lookup commands in `.workbench/workflow/skills/github-issues/references/
 - **Review marker:** `<!-- workbench:pr-review -->` on its own line in every review body that `/pr-review` posts, including marker-only reviews with no findings.
 - **Summary:** finish every run with a short summary of what was done and what is still open.
 - **No merge:** never merge.
-- **GitHub only:** if the PM tool is not GitHub, stop as described above.
 
 ## `/pr-review` flow
 
@@ -197,4 +191,4 @@ When a finding is not going ahead, `/pr-review` leaves the decision in the threa
 
 ## Loading the GitHub operations reference
 
-All `gh` and GraphQL commands — pull request lookup, review threads, reviews and marker parsing, commit-range checks, creating reviews, replying and resolving — are in `.workbench/workflow/skills/github-issues/references/pr-review.md`. On Windows PowerShell, use the forms in `.workbench/workflow/skills/github-issues/references/windows.md#pull-request-review-operations`.
+All `gh` and GraphQL commands — pull request lookup, review threads, reviews and marker parsing, commit-range checks, creating reviews, replying and resolving — are in `.workbench/workflow/skills/pr-review-fix/references/pr-review.md`. On Windows PowerShell, use the forms in `.workbench/workflow/skills/pr-review-fix/references/windows.md`.

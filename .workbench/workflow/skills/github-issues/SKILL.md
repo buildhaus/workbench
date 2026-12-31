@@ -540,9 +540,3 @@ Example: `feature/42-github-skill`
 - Single pull request for the issue: `Closes #123`. When the issue is in a different repository from the pull request, use the full reference `Closes owner/repo#123`.
 - Several pull requests for the same issue (for example one per changed project): each pull request uses a plain reference `#123` (or `owner/repo#123` cross-repository), so merging the first does not close the issue.
 - Never use `Closes` in commit trailers; keep `Delivers` for commits.
-
-## Pull Request Review Operations
-
-`/pr-review` and `/pr-fix` use GitHub pull request review threads and reviews via the `gh` CLI. Follow [references/pr-review.md](references/pr-review.md) for pull request lookup (typed number, issue link, current branch), listing review threads, reading reviews and the `<!-- workbench:pr-review -->` marker, creating reviews with inline comments, replying to threads, resolving threads and checking whether a recorded commit is still in the branch history.
-
-The `pr-review-fix` skill (`.workbench/workflow/skills/pr-review-fix/SKILL.md`) holds the command flows; this skill holds the GitHub operations. On Windows PowerShell, use the PowerShell forms in [references/windows.md](references/windows.md#pull-request-review-operations).
