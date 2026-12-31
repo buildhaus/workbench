@@ -54,3 +54,28 @@ describe("shared issue-context skill wiring", () => {
     })
   }
 })
+
+describe("shared pr-review-fix skill wiring", () => {
+  const FILES_REFERENCING_PR_REVIEW_FIX = [
+    ".claude/commands/pr-review.md",
+    ".opencode/command/pr-review.md",
+    ".claude/commands/pr-fix.md",
+    ".opencode/command/pr-fix.md",
+  ]
+
+  test("pr-review-fix skill exists", () => {
+    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "pr-review-fix", "SKILL.md"))).toBe(true)
+  })
+
+  for (const file of FILES_REFERENCING_PR_REVIEW_FIX) {
+    test(`${file} references pr-review-fix`, () => {
+      expect(readFileSync(join(REPO_ROOT, file), "utf8")).toContain("pr-review-fix")
+    })
+  }
+
+  test("github-issues skill references the PR review reference", () => {
+    const skill = readFileSync(join(REPO_ROOT, SKILLS_PATH, "github-issues", "SKILL.md"), "utf8")
+    expect(skill).toContain("references/pr-review.md")
+    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "github-issues", "references", "pr-review.md"))).toBe(true)
+  })
+})
