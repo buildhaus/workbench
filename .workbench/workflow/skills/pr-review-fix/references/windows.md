@@ -80,7 +80,7 @@ Do not use quoted `--jq` on PowerShell 5.1. Parse with `ConvertFrom-Json` and wr
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $reviews = @(gh api "repos/$owner/$repo/pulls/$prNumber/reviews" --paginate | ConvertFrom-Json)
 $marked = @($reviews | Where-Object { $_.body -and $_.body.Contains('<!-- workbench:pr-review -->') -and $_.submitted_at })
-$latest = $marked | Sort-Object @{ Expression = { [datetime]$_.submitted_at }; Descending = $true }, @{ Expression = { [int]$_.id }; Descending = $true } | Select-Object -First 1
+$latest = $marked | Sort-Object @{ Expression = { [datetime]$_.submitted_at }; Descending = $true }, @{ Expression = { [long]$_.id }; Descending = $true } | Select-Object -First 1
 ```
 
 Ancestry check (`git merge-base --is-ancestor`) sets `$LASTEXITCODE`; check `$LASTEXITCODE -ne 0` rather than combining commands with `&&`.
