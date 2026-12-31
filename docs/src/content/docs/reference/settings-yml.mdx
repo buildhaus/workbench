@@ -24,7 +24,7 @@ There is a [complete example](#complete-example) further down.
 | [`project_management`](#project_management) | Yes | Where your issues live | Workbench stops. `workbench init` and `workbench setup` write `github-issues` |
 | [`workflow`](#workflow) | No | Steps, review loop and judge | The built-in default flow applies |
 | [`orchestrator`](#orchestrator) | No | How agent questions are answered or escalated | Schema defaults apply |
-| [`sync`](#sync) | No | Paths a source workbench shares | No local effect; sync reads `sync.paths` from the fetched source workbench |
+| [`sync`](#sync) | No | Paths the official Workbench release shares | No local effect; sync reads `sync.paths` from the fetched official Workbench release |
 | [`ticketer`](#ticketer) | No | Ticketer behaviour | No runtime effect (no shipped consumer) |
 
 `project_management` is a string (enum); the other four are objects. `additionalProperties: false` at the root means unknown top-level keys are not allowed by the schema.
@@ -167,11 +167,11 @@ The individual `strategy` and `escalation` settings have no schema description.
 
 ## sync
 
-Controls which files and directories are synced from the source workbench. It is an optional object; unknown keys are not allowed and the schema defines a default object. `paths` is the only key.
+Controls which files and directories are synced from the official Workbench release. It is an optional object; unknown keys are not allowed and the schema defines a default object. `paths` is the only key.
 
 ### paths
 
-Paths to sync from the source workbench. Each file is compared with its recorded hash: unchanged files are copied, and locally changed files are skipped and reported. Use `workbench sync --force` to overwrite them.
+Paths to sync from the official Workbench release. Each file is compared with its recorded hash: unchanged files are copied, and locally changed files are skipped and reported. Use `workbench sync --force` to overwrite them.
 
 | Path | Type | Required | Default |
 |---|---|---|---|
@@ -190,7 +190,7 @@ sync:
 ```
 
 :::note[Changing this locally has no effect on sync]
-`workbench sync` reads `sync.paths` from the **fetched source workbench's** `.workbench/settings.yml`, not this local file.
+`workbench sync` reads `sync.paths` from the **fetched official Workbench release** (`.workbench/settings.yml`), not this local file.
 :::
 
 If the source has no `sync.paths` (or it is empty), sync fails with:
@@ -349,7 +349,7 @@ The defaults on this page are `2` and the seven-step flow, not this repository's
 
 ### Settings schema
 
-The schema lives at `.workbench/schemas/settings.json` and is a managed file synced from the source workbench. It is JSON Schema draft-07, title `Workbench Settings`, description "Configuration for workbench project management and tooling".
+The schema lives at `.workbench/schemas/settings.json` and is a managed file synced from the official Workbench release. It is JSON Schema draft-07, title `Workbench Settings`, description "Configuration for workbench project management and tooling".
 
 :::note[A contract, not a runtime check]
 The schema describes a valid file and is checked against the shipped settings and default flow in Workbench's own test suite. Workbench does not load the schema at runtime, so there is no load-time schema rejection. Runtime enforcement comes from the checks described below.
@@ -475,7 +475,7 @@ For anything else, see [Troubleshooting](/reference/troubleshooting/).
 - **Credentials and secrets** — `TYPESAFE_API_KEY` (environment or stored credentials) and the stored `typesafe` credential; GitHub authentication via `gh`; Linear and ClickUp authentication via the harness MCP connection. No tokens or keys belong in `settings.yml`.
 - **Referenced files** — agent bodies (`.workbench/workflow/agents/{agent}.body.md`), rubrics (`.workbench/workflow/rubrics/{rubric}.yml`) and repository-specific instructions files (the path given by `instructions`).
 - **The schema file** — `.workbench/schemas/settings.json` is the separate JSON Schema contract and is a managed sync path.
-- **Control over sync** — local `sync.paths` does not control what `workbench sync` pulls; the source workbench's file does.
+- **Control over sync** — local `sync.paths` does not control what `workbench sync` pulls; the official Workbench release's file does.
 
 ## Related pages
 

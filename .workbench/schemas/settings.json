@@ -92,11 +92,11 @@
       }
     },
     "sync": {
-      "description": "Controls which files and directories are synced from the source workbench",
+      "description": "Controls which files and directories are synced from the official Workbench release",
       "type": "object",
       "properties": {
         "paths": {
-          "description": "Paths to sync from the source workbench (locally changed files are skipped and reported; use `workbench sync --force` to overwrite them)",
+          "description": "Paths to sync from the official Workbench release (locally changed files are skipped and reported; use `workbench sync --force` to overwrite them)",
           "type": "array",
           "items": {
             "type": "string",
