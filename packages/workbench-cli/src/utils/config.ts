@@ -3,9 +3,9 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "fs"
 import type { Repo } from "../screens/repoSelect.ts"
 
 export interface WorkbenchConfig {
-  source: {
+  source?: {
     repository: string   // e.g., "buildhaus/workbench"
-    branch: string       // e.g., "main"
+    branch: string       // e.g., "main" or a release tag
   }
   github: { org: string }
   codes: Array<Record<string, { url: string; branch: string }>>

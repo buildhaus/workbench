@@ -9,9 +9,14 @@ import {
   readConfig,
   readLocalProjectManagement,
   readSyncPaths,
-  type WorkbenchConfig,
 } from "../utils/config.ts"
-import { commitPaths } from "../utils/git.ts"
+import { checkRemoteTag, commitPaths } from "../utils/git.ts"
+import {
+  missingReleaseTagMessage,
+  OFFICIAL_CLONE_URL,
+  OFFICIAL_REPOSITORY,
+  releaseTag,
+} from "../utils/source.ts"
 import {
   collectManagedFiles,
   hashFile,
@@ -33,7 +38,7 @@ export function createSyncCommand() {
   return defineCommand(
     "sync",
     {
-      description: "Sync workbench files from the source repository",
+      description: "Sync workbench files from the official Workbench release",
     },
     (command) =>
       command
@@ -68,6 +73,7 @@ export interface SyncResult {
 
 export interface SyncOptions {
   force?: boolean
+  /** Internal test seam for the official source clone URL. */
   sourceUrl?: string
   confirm?: (prompt: string) => Promise<boolean>
 }
@@ -98,10 +104,10 @@ function printSkippedReport(skipped: SkippedFile[]): void {
   )
 }
 
-function printForcePrompt(overwriteList: string[], repository: string, branch: string): void {
-  console.log("WARNING: --force overwrites locally changed managed files with the latest")
-  console.log("version from the source workbench. Any local customisations to these files")
-  console.log("will be lost.")
+function printForcePrompt(overwriteList: string[], repository: string, tag: string): void {
+  console.log("WARNING: --force overwrites locally changed managed files with")
+  console.log(`${repository} ${tag}. Any local customisations to these files will`)
+  console.log("be lost.")
   console.log("")
   console.log("Files to overwrite:")
   if (overwriteList.length === 0) {
@@ -110,15 +116,15 @@ function printForcePrompt(overwriteList: string[], repository: string, branch: s
     for (const path of overwriteList) console.log(`  ${path}`)
   }
   console.log("")
-  console.log(`Source: ${repository} (${branch})`)
+  console.log(`Source: ${repository} (${tag})`)
   console.log("")
 }
 
-function printNormalPrompt(repository: string, branch: string): void {
-  console.log("Updating managed files from the source workbench.")
+function printNormalPrompt(repository: string, tag: string): void {
+  console.log("Updating managed files from the official Workbench release.")
   console.log("Locally changed files are skipped and reported; use --force to overwrite them.")
   console.log("")
-  console.log(`Source: ${repository} (${branch})`)
+  console.log(`Source: ${repository} (${tag})`)
   console.log("")
 }
 
@@ -136,9 +142,8 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
     }
   }
 
-  let config: WorkbenchConfig
   try {
-    config = readConfig()
+    readConfig()
   } catch (err) {
     return {
       success: false,
@@ -146,15 +151,9 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
     }
   }
 
-  if (!config.source?.repository) {
-    return {
-      success: false,
-      error: "Error: No source.repository found in .workbench/config.yaml. The workbench may have been initialised before this feature was available. Re-initialise to enable syncing."
-    }
-  }
-
-  const { repository, branch } = config.source
-  const sourceUrl = `https://github.com/${repository}.git`
+  const repository = OFFICIAL_REPOSITORY
+  const tag = releaseTag()
+  const sourceUrl = options.sourceUrl ?? OFFICIAL_CLONE_URL
   const cwd = process.cwd()
   const force = options.force === true
 
@@ -197,6 +196,11 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
   }
   const manifest = existingManifest.entries
 
+  // Missing release tag: stop before touching anything.
+  if ((await checkRemoteTag(sourceUrl, tag)) === "missing") {
+    return { success: false, error: `Error: ${missingReleaseTagMessage(tag)}` }
+  }
+
   // Step 4: Fetch source into temp directory
   let tempDir: string
   try {
@@ -209,10 +213,10 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
   }
 
   try {
-    console.log(`Fetching source from ${repository} (branch: ${branch})...`)
+    console.log(`Fetching source from ${repository} (${tag})...`)
     await runCommand("git", [
       "clone", "--depth", "1", "--single-branch",
-      "--branch", branch, options.sourceUrl ?? sourceUrl, tempDir
+      "--branch", tag, sourceUrl, tempDir
     ], () => {})
 
     // Step 5: Read remote sync paths
@@ -220,7 +224,7 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
     if (!syncPaths || syncPaths.length === 0) {
       return {
         success: false,
-        error: "Error: No sync.paths found in the source workbench's .workbench/settings.yml. The source workbench may not support syncing yet."
+        error: "Error: No sync.paths found in buildhaus/workbench's .workbench/settings.yml. The official Workbench release may not support syncing yet."
       }
     }
 
@@ -255,9 +259,9 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
 
     // Step 8: Confirm
     if (force) {
-      printForcePrompt(plan.overwriteList, repository, branch)
+      printForcePrompt(plan.overwriteList, repository, tag)
     } else {
-      printNormalPrompt(repository, branch)
+      printNormalPrompt(repository, tag)
     }
     const confirmed = await (options.confirm ?? confirm)("Do you want to continue? [y/N] ")
     if (!confirmed) {
@@ -302,14 +306,8 @@ export async function executeSync(options: SyncOptions = {}): Promise<SyncResult
       return { success: true, upToDate: true, skipped: plan.skipped }
     }
 
-    // Step 11: Get source commit SHA and auto-commit
-    const shaOutput: string[] = []
-    await runCommand("git", ["-C", tempDir, "rev-parse", "--short", "HEAD"], (line) => {
-      shaOutput.push(line)
-    })
-    const shortSha = shaOutput.join("").trim()
-
-    const commitMessage = `chore: sync workbench from ${repository}@${shortSha}`
+    // Step 11: Auto-commit
+    const commitMessage = `chore: sync workbench from ${repository}@${tag}`
     console.log(`\nChanges detected. Committing with message: "${commitMessage}"`)
 
     const commitResult = await commitPaths([...syncPaths, SYNC_MANIFEST_PATH], commitMessage)

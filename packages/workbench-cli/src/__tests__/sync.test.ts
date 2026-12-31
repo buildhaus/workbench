@@ -12,8 +12,10 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { executeSync, type SyncResult } from "../commands/sync.ts"
 import { hashFile, writeSyncManifest } from "../utils/syncManifest.ts"
+import { releaseTag } from "../utils/source.ts"
 
 const SOURCE_REPO = "buildhaus/workbench"
+const TAG = releaseTag()
 const SYNC_PATHS = [".opencode", "README.md", "AGENTS.md"]
 
 interface SyncWorld {
@@ -127,6 +129,7 @@ function makeSource(root: string, overrides: Record<string, string> = {}): strin
   const dir = join(root, "source")
   writeFiles(dir, baseSourceFiles(overrides))
   initRepo(dir, "initial")
+  git(dir, ["tag", TAG])
   return dir
 }
 
@@ -198,7 +201,7 @@ interface RunOutcome {
 
 async function runSync(
   world: SyncWorld,
-  options: { force?: boolean; accept?: boolean } = {}
+  options: { force?: boolean; accept?: boolean; sourceUrl?: string } = {}
 ): Promise<RunOutcome> {
   const before = Number(git(world.workbench, ["rev-list", "--count", "HEAD"]).trim())
   const previousCwd = process.cwd()
@@ -210,7 +213,7 @@ async function runSync(
   try {
     const result = await executeSync({
       force: options.force,
-      sourceUrl: `file://${world.source}`,
+      sourceUrl: options.sourceUrl ?? `file://${world.source}`,
       confirm: async (prompt) => {
         prompts.push(prompt)
         return options.accept ?? true
@@ -241,10 +244,11 @@ describe("executeSync", () => {
           '{\n  "mcp": {\n    "servers": {}\n  },\n  "skills": []\n}\n'
         )
         commitAll(world.source, "upgrade")
+        git(world.source, ["tag", "-f", TAG])
 
         const outcome = await runSync(world)
         expect(outcome.result.success).toBe(true)
-        expect(outcome.result.commitMessage).toMatch(/^chore: sync workbench from buildhaus\/workbench@/)
+        expect(outcome.result.commitMessage).toBe(`chore: sync workbench from buildhaus/workbench@${TAG}`)
         expect(readFileSync(join(world.workbench, "README.md"), "utf-8")).toBe("readme v2\n")
         const opencodeText = readFileSync(join(world.workbench, ".opencode/opencode.json"), "utf-8")
         const opencode = JSON.parse(opencodeText)
@@ -595,7 +599,7 @@ describe("executeSync", () => {
     await withSyncWorld({ manifestEntries: {} }, async (world) => {
       const outcome = await runSync(world)
       expect(outcome.result.success).toBe(true)
-      expect(outcome.result.commitMessage).toMatch(/^chore: sync workbench from buildhaus\/workbench@/)
+      expect(outcome.result.commitMessage).toBe(`chore: sync workbench from buildhaus/workbench@${TAG}`)
       expect(outcome.commitCount).toBe(1)
       expect(outcome.output).toContain("✅ Sync complete. Commit created:")
       const committed = git(world.workbench, ["show", "--name-only", "--pretty=format:", "HEAD"])
@@ -735,12 +739,93 @@ describe("executeSync", () => {
 
         writeFileSync(join(world.workbench, ".workbench/config.yaml"), "source: {}\n")
         commitAll(world.workbench, "break config")
-        await runSync(world)
+        const outcome = await runSync(world)
+        expect(outcome.result.success).toBe(true)
         expect(readdirSync(sentinel)).toEqual([])
       } finally {
         if (previous === undefined) delete process.env.TMPDIR
         else process.env.TMPDIR = previous
       }
     })
+  })
+
+  test("syncs a workbench created from a custom source from buildhaus/workbench and leaves its config untouched", async () => {
+    await withSyncWorld({ sourceOverrides: { "README.md": "readme v2\n" } }, async (world) => {
+      const customConfig =
+        "source:\n  repository: myorg/custom-wb\n  branch: trunk\ngithub:\n  org: probe\ncodes: []\nresources: []\n"
+      writeFileSync(join(world.workbench, ".workbench/config.yaml"), customConfig)
+      commitAll(world.workbench, "custom source config")
+
+      const outcome = await runSync(world)
+
+      expect(outcome.result.success).toBe(true)
+      expect(outcome.result.commitMessage).toBe(`chore: sync workbench from buildhaus/workbench@${TAG}`)
+      expect(readFileSync(join(world.workbench, "README.md"), "utf-8")).toBe("readme v2\n")
+      expect(readFileSync(join(world.workbench, ".workbench/config.yaml"), "utf-8")).toBe(customConfig)
+    })
+  })
+
+  test("syncs a workbench without a source block and leaves its config untouched", async () => {
+    await withSyncWorld({ sourceOverrides: { "README.md": "readme v2\n" } }, async (world) => {
+      const configWithoutSource = "github:\n  org: probe\ncodes: []\nresources: []\n"
+      writeFileSync(join(world.workbench, ".workbench/config.yaml"), configWithoutSource)
+      commitAll(world.workbench, "config without source")
+
+      const outcome = await runSync(world)
+
+      expect(outcome.result.success).toBe(true)
+      expect(readFileSync(join(world.workbench, "README.md"), "utf-8")).toBe("readme v2\n")
+      expect(readFileSync(join(world.workbench, ".workbench/config.yaml"), "utf-8")).toBe(
+        configWithoutSource
+      )
+    })
+  })
+
+  test("fails cleanly when the matching release tag is missing and does not fall back to main", async () => {
+    await withSyncWorld({ sourceOverrides: { "README.md": "readme v2\n" } }, async (world) => {
+      git(world.source, ["tag", "-d", TAG])
+      const configBefore = readFileSync(join(world.workbench, ".workbench/config.yaml"), "utf-8")
+
+      const outcome = await runSync(world)
+
+      expect(outcome.result.success).toBe(false)
+      expect(outcome.result.error).toBe(
+        `Error: Release tag ${TAG} not found in buildhaus/workbench. This CLI version has no matching release.`
+      )
+      expect(outcome.prompts).toEqual([])
+      expect(outcome.commitCount).toBe(0)
+      expect(readFileSync(join(world.workbench, "README.md"), "utf-8")).toBe("readme\n")
+      expect(readFileSync(join(world.workbench, ".workbench/config.yaml"), "utf-8")).toBe(configBefore)
+    })
+  })
+
+  test("reports an unreachable source as a sync failure, not a missing tag", async () => {
+    await withSyncWorld({}, async (world) => {
+      const outcome = await runSync(world, {
+        sourceUrl: "file:///nonexistent-workbench-source",
+      })
+
+      expect(outcome.result.success).toBe(false)
+      expect(outcome.result.error).toMatch(/^Error: Sync failed:/)
+      expect(outcome.result.error).not.toContain("Release tag")
+      expect(outcome.commitCount).toBe(0)
+    })
+  })
+
+  test("prompts show the official source and release tag, including the --force warning", async () => {
+    await withSyncWorld({ sourceOverrides: { "README.md": "readme v2\n" } }, async (world) => {
+      const normal = await runSync(world, { accept: false })
+      expect(normal.output).toContain(`Source: buildhaus/workbench (${TAG})`)
+    })
+
+    await withSyncWorld(
+      { overrides: { "README.md": "locally edited\n" } },
+      async (world) => {
+        const forced = await runSync(world, { force: true, accept: false })
+        expect(forced.output).toContain(`Source: buildhaus/workbench (${TAG})`)
+        expect(forced.output).toContain(`buildhaus/workbench ${TAG}`)
+        expect(forced.output).not.toContain("latest version from the source workbench")
+      }
+    )
   })
 })

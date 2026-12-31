@@ -183,11 +183,22 @@ These are the common `workbench` failures. Open the one that matches what you se
 <details>
 <summary>`Invalid .workbench/settings.yml: expected a YAML mapping`, or a YAML parser error</summary>
 
-**Shown as:** stderr, exit `1`; the cloned folder remains.
+**Shown as:** stderr, exit `1`; the target folder is removed.
 
 **Cause:** `workbench init` read or rewrote a corrupt or non-mapping source settings file during cleanup.
 
 **What to do:** Fix the source `.workbench/settings.yml` and retry; see [Settings and project management](#settings-and-project-management) below.
+
+</details>
+
+<details>
+<summary>`Release tag v0.4.6 not found in buildhaus/workbench. This CLI version has no matching release.`</summary>
+
+**Shown as:** stderr, exit `1`, no folder created.
+
+**Cause:** The installed CLI version has no matching release tag in `buildhaus/workbench`. Init does not fall back to `main`.
+
+**What to do:** Update the CLI to a released version, then try again. See [Installation](/start-here/installation/#upgrading-the-cli-and-your-workbench).
 
 </details>
 
@@ -380,10 +391,11 @@ Workbench does not load `.workbench/schemas/settings.json` at runtime. Runtime e
 
 Start with these checks, then see [Syncing updates](/using-it/syncing-updates/#common-problems) for every message:
 
-- Run from the workbench root so `.workbench/config.yaml` is found, readable, and has `source.repository` and `source.branch`.
+- Run from the workbench root so `.workbench/config.yaml` is found and readable. The `source` block is optional and sync ignores any saved `source.repository` and `source.branch` values.
+- Make sure the release tag matching the installed CLI version (for example `v0.4.6`) exists in `buildhaus/workbench`. If it is missing, sync prints `Error: Release tag v0.4.6 not found in buildhaus/workbench. This CLI version has no matching release.`, changes nothing and exits `1`; update the CLI to a released version and rerun.
 - Commit or stash changes so the git working tree is clean — untracked files count too.
 - Make normal sync able to read `.workbench/sync-manifest.json` and your local `.workbench/settings.yml`; `--force` ignores and rebuilds a corrupt manifest.
-- Make sure the source is reachable over HTTPS at `source.branch`, and that its `.workbench/settings.yml` declares `sync.paths`.
+- Make sure `https://github.com/buildhaus/workbench` is reachable over HTTPS at the matching release tag, and that its `.workbench/settings.yml` declares `sync.paths`.
 - Locally changed files are skipped and reported with a summary mentioning `--force`. Skipped files are warnings and exit `0`; use `workbench sync --force` to overwrite them (it lists what it will overwrite before confirming).
 - Confirm the prompt. Declining prints `Sync aborted.` on stdout and exits `1`; every other sync error is printed as an `Error:` message on stderr and exits `1`.
 

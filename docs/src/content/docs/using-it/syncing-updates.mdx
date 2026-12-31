@@ -1,11 +1,11 @@
 ---
 title: Syncing updates
-description: Keep your workbench in step with the source it came from, and know which of your changes are safe when you do.
+description: Keep your workbench in step with the official Workbench release for your installed CLI version, and know which of your changes are safe when you do.
 ---
 
 import { CardGrid, LinkCard, Steps } from "@astrojs/starlight/components"
 
-`workbench sync` fetches the source workbench your workbench was created from, copies the managed files that changed, and commits the result locally. Your workbench stays current and the update is recorded in your git history.
+`workbench sync` fetches `buildhaus/workbench` at the release tag matching the installed CLI version, whatever your workbench was created from, copies the managed files that changed, and commits the result locally. Upgrading a workbench means updating the CLI and then syncing. Your workbench stays current and the update is recorded in your git history.
 
 Run it from the workbench root:
 
@@ -27,22 +27,22 @@ You need:
 
 - An initialised workbench created with `workbench init`, with your terminal in the workbench root. See [Installation](/start-here/installation/).
 - A clean git working tree. Commit or stash first; untracked files count too.
-- Network and git access to the source repository over HTTPS.
+- Network and git access to `https://github.com/buildhaus/workbench` over HTTPS.
 
-Public sources clone without credentials. Private sources need git credentials, for example a credential helper, which `gh auth setup-git` can configure. Sync does not require `gh` authentication.
+Sync always pulls from the public `buildhaus/workbench` repository, so it does not require `gh` authentication. Private sources are not synced.
 
 ### What sync checks
 
 Sync checks these requirements before it changes any managed files:
 
 1. **You are in the workbench root.** Sync looks for `.workbench/config.yaml` in the current directory.
-2. **The config is readable** and parses as YAML.
-3. **The config records the source workbench** at `source.repository` (and `source.branch`). `source.repository` is `owner/repo`, for example `buildhaus/workbench`. It is recorded when the workbench is created, so a config that predates syncing is the common cause of a missing value.
-4. **The git working tree is clean**, using `git status --porcelain`.
-5. **The sync manifest is readable** at `.workbench/sync-manifest.json` for a normal sync. A corrupt manifest stops the sync before anything is written; `--force` ignores and rebuilds it.
+2. **The config is readable** and parses as YAML. The `source` block is optional, and sync ignores any saved `source.repository` and `source.branch` values.
+3. **The git working tree is clean**, using `git status --porcelain`.
+4. **The sync manifest is readable** at `.workbench/sync-manifest.json` for a normal sync. A corrupt manifest stops the sync before anything is written; `--force` ignores and rebuilds it.
+5. **The matching release tag exists** in `buildhaus/workbench`: the release tag for the installed CLI version, for example `v0.4.6`. If the tag is missing, sync stops with an error naming it and changes nothing.
 6. **The local settings are readable** at `.workbench/settings.yml`, so sync knows which tracker MCP server to re-apply to `.opencode/opencode.json`. A malformed settings file stops the sync before anything is written.
 7. **The fetched source declares `sync.paths`** in its `.workbench/settings.yml`.
-8. **The source is reachable** and clonable at `https://github.com/<source.repository>.git` on `source.branch`.
+8. **The source is reachable** and clonable at `https://github.com/buildhaus/workbench.git` at the matching release tag.
 
 Checks 1–5 happen before anything is fetched. Sync then fetches the source, reads the remote `sync.paths`, reads your local `.workbench/settings.yml` and builds a per-file plan before printing the confirmation prompt, so the `--force` overwrite list can include every locally changed, deleted or colliding file. Errors are printed to stderr with the `Error: ` prefix and the command exits non-zero. Skipped files are warnings, not errors: sync still exits `0`. Each message is explained under [Common problems](#common-problems).
 
@@ -53,10 +53,10 @@ When the checks pass, sync prints a summary, shows the configured source and ask
 A normal sync prints:
 
 ```text
-Updating managed files from the source workbench.
+Updating managed files from the official Workbench release.
 Locally changed files are skipped and reported; use --force to overwrite them.
 
-Source: buildhaus/workbench (main)
+Source: buildhaus/workbench (v0.4.6)
 
 Do you want to continue? [y/N] 
 ```
@@ -64,20 +64,20 @@ Do you want to continue? [y/N]
 `workbench sync --force` prints a warning and lists the files it will overwrite, or `(none)` when nothing differs locally:
 
 ```text
-WARNING: --force overwrites locally changed managed files with the latest
-version from the source workbench. Any local customisations to these files
-will be lost.
+WARNING: --force overwrites locally changed managed files with
+buildhaus/workbench v0.4.6. Any local customisations to these files will
+be lost.
 
 Files to overwrite:
   .opencode/opencode.json
   AGENTS.md
 
-Source: buildhaus/workbench (main)
+Source: buildhaus/workbench (v0.4.6)
 
 Do you want to continue? [y/N] 
 ```
 
-The source line shows your configured `source.repository` and `source.branch` as `Source: <repository> (<branch>)`. Only `y` or `yes` (case-insensitive) proceeds. Anything else prints `Sync aborted.`, makes no changes and exits non-zero.
+The source line shows the official repository and the release tag from the installed CLI version as `Source: buildhaus/workbench (v<CLI version>)`. Saved `source` values in `.workbench/config.yaml` are ignored. Only `y` or `yes` (case-insensitive) proceeds. Anything else prints `Sync aborted.`, makes no changes and exits non-zero.
 
 Before printing the confirmation prompt, sync runs in this order:
 
@@ -85,7 +85,7 @@ Before printing the confirmation prompt, sync runs in this order:
 
 1. **Fetch the source**
 
-   Sync makes a shallow, single-branch clone of `https://github.com/<repository>.git` at `source.branch` into a temporary directory, printing `Fetching source from <repository> (branch: <branch>)...`. It removes the temporary directory when the run finishes.
+   Sync makes a shallow, single-branch clone of `https://github.com/buildhaus/workbench.git` at the release tag matching the installed CLI version into a temporary directory, printing `Fetching source from buildhaus/workbench (v0.4.6)...`. It removes the temporary directory when the run finishes.
 
 2. **Read the managed paths**
 
@@ -115,14 +115,14 @@ After you confirm, sync:
 
 3. **Commits locally**
 
-   If there are changes, sync reads the fetched source's short commit SHA, prints `Changes detected. Committing with message: "chore: sync workbench from <repository>@<shortSha>"`, commits the managed paths and `.workbench/sync-manifest.json` with that message, then prints `✅ Sync complete. Commit created:` followed by the message and any skipped-file report. A manifest-only change is also committed.
+   If there are changes, sync prints `Changes detected. Committing with message: "chore: sync workbench from buildhaus/workbench@v0.4.6"`, commits the managed paths and `.workbench/sync-manifest.json` with that message, then prints `✅ Sync complete. Commit created:` followed by the message and any skipped-file report. A manifest-only change is also committed.
 
 </Steps>
 
 The commit message has the form:
 
 ```text
-chore: sync workbench from buildhaus/workbench@a1b2c3d
+chore: sync workbench from buildhaus/workbench@v0.4.6
 ```
 
 Because the working tree had to be clean before syncing, the commit contains exactly the changes sync made.
@@ -145,7 +145,7 @@ Skipping some files can leave the workbench on a mix of source versions. Skipped
 
 - It does not delete files, push, switch branches, run `git submodule update` or run tests.
 - It does not overwrite locally changed files in a normal sync; only `--force` does.
-- It does not modify `.workbench/settings.yml`, `.workbench/config.yaml`, `docs/` or `thoughts/`.
+- It does not modify `.workbench/settings.yml`, `.workbench/config.yaml`, `docs/` or `thoughts/`. That includes the `source` block in `.workbench/config.yaml`, which sync leaves untouched even when it names a custom source.
 - It has no dry-run, branch or backup option; `--force` is the only sync flag, and the interactive confirmation prompt is the gate. The command defines only `--force` plus the global `help` and `json` extensions.
 - It does not roll back a failed run. If a later step fails, partially copied files remain in the working tree and the failure is reported as `Error: Sync failed: ...`.
 
@@ -159,11 +159,24 @@ Skipping some files can leave the workbench on a mix of source versions. Skipped
 - It ignores and rebuilds a corrupt or missing `.workbench/sync-manifest.json`, recording new hashes so later syncs work normally.
 - It adds the chosen tracker's MCP server again, as a normal sync does.
 
+## Upgrading your workbench
+
+Workbench releases are tied to the installed CLI version. To upgrade:
+
+<Steps>
+
+1. **Update the CLI** — run `npm install -g @buildhaus/workbench`.
+2. **Sync** — run `workbench sync` in the workbench root.
+
+</Steps>
+
+The updated CLI syncs its own release tag, so the workbench receives that version's changes. Syncing with an older CLI pulls that older release tag instead; there is no downgrade warning. See [Installation](/start-here/installation/#upgrading-the-cli-and-your-workbench).
+
 ## What sync updates and what it overwrites
 
 ### Managed paths
 
-The source workbench declares the managed paths in `sync.paths` in its `.workbench/settings.yml`. The shipped Workbench list, which is also the schema default, is:
+The official Workbench release declares the managed paths in `sync.paths` in its `.workbench/settings.yml`. The shipped Workbench list, which is also the schema default, is:
 
 | Path | What it holds | Synced as |
 |---|---|---|
@@ -180,7 +193,7 @@ Each file is compared and copied, skipped or adopted on its own; locally changed
 ### What is not synced
 
 - **`.workbench/settings.yml`** — your workflow steps, review gates, project management backend and orchestrator settings. This is per-repository configuration and not a sync path.
-- **`.workbench/config.yaml`** — the source repository and branch, GitHub organisation, and code and resource repositories; written by `workbench init` and `workbench setup`.
+- **`.workbench/config.yaml`** — the source repository and ref, GitHub organisation, and code and resource repositories; written by `workbench init` and `workbench setup`. The `source` block is informational: sync ignores and preserves it.
 - **`.workbench/sync-manifest.json`** — the committed SHA-256 record of the managed files you last received. Sync manages it internally; it is not listed in `sync.paths`.
 - **`.mcp.json`** — MCP server configuration for Claude Code, managed by `workbench init` and `workbench setup` for the chosen tracker. It is not a sync path and sync never creates or writes it.
 - **`docs/`** — repository-specific documentation instructions (and, in the Workbench repository, the documentation site). It is excluded from `sync.paths` so per-repository instructions survive sync, and removed by `workbench init` in new workbenches.
@@ -208,8 +221,12 @@ Each file is compared and copied, skipped or adopted on its own; locally changed
 - **The tracker server is re-applied.** Whenever `.opencode/opencode.json` is managed and not skipped, sync re-adds the MCP server for the `project_management` value in your local `.workbench/settings.yml` (`linear` or `clickup`; none for `github-issues`) and records the hash of the resulting file. Other servers you added are preserved.
 - **`--force` replaces every source-managed file** regardless of the manifest, restores deleted managed files, prunes stale manifest entries, and leaves user-only files alone. It requires a clean working tree and lists every file it will overwrite before asking for confirmation.
 
+:::note[Every workbench syncs the official release]
+Sync targets the `buildhaus/workbench` release matching your installed CLI version for every workbench, including workbenches created from a custom source. The same manifest and drift rules apply, so files whose local hash matches the manifest may be overwritten by the official release, while locally changed files are skipped and reported.
+:::
+
 :::note[Changing what is synced]
-Changing `sync.paths` locally does not change what sync pulls, because the list comes from the fetched source. To change what is synced, change the source workbench's `settings.yml`.
+Changing `sync.paths` locally does not change what sync pulls, because the list comes from the fetched official Workbench release. To change what is synced, change `sync.paths` in `buildhaus/workbench`'s `settings.yml`.
 :::
 
 ## What is safe to customise
@@ -230,7 +247,7 @@ Changing `sync.paths` locally does not change what sync pulls, because the list 
 
 To change behaviour a shipped file controls, either:
 
-- change the source workbench (template) so sync delivers the change to every workbench, or
+- change `buildhaus/workbench` (the template) so sync delivers the change to every workbench, or
 - use a distinct-named file or a non-synced location, for example a `settings.yml` key, a custom agent name or a `docs/` instruction file.
 
 :::tip[Already lost a change?]
@@ -264,11 +281,11 @@ Find the message you saw and open it for the usual cause and what to do.
 </details>
 
 <details>
-<summary>`Error: No source.repository found in .workbench/config.yaml. The workbench may have been initialised before this feature was available. Re-initialise to enable syncing.`</summary>
+<summary>`Error: Release tag v0.4.6 not found in buildhaus/workbench. This CLI version has no matching release.`</summary>
 
-**Cause:** Config predates syncing.
+**Cause:** The installed CLI version has no matching release tag in `buildhaus/workbench`.
 
-**What to do:** Re-initialise, or restore `source.repository` and `source.branch`.
+**What to do:** Update the CLI to a released version, then rerun sync. Nothing was changed.
 
 </details>
 
@@ -309,11 +326,11 @@ Find the message you saw and open it for the usual cause and what to do.
 </details>
 
 <details>
-<summary>`Error: No sync.paths found in the source workbench's .workbench/settings.yml. The source workbench may not support syncing yet.`</summary>
+<summary>`Error: No sync.paths found in buildhaus/workbench's .workbench/settings.yml. The official Workbench release may not support syncing yet.`</summary>
 
-**Cause:** The source workbench has no `sync.paths`.
+**Cause:** The official Workbench release has no `sync.paths`.
 
-**What to do:** Update the source workbench's settings or use a source that supports sync.
+**What to do:** Update the CLI to a released version whose tag declares `sync.paths`, or declare it in `buildhaus/workbench`; see [Syncing updates](/using-it/syncing-updates/).
 
 </details>
 
@@ -331,7 +348,7 @@ Find the message you saw and open it for the usual cause and what to do.
 
 **Cause:** Clone or other failure.
 
-**What to do:** Check the source repository and branch in `.workbench/config.yaml`, your network and git access to the source; nothing is committed on failure.
+**What to do:** Check your network and git access to `https://github.com/buildhaus/workbench` and that the release tag exists (update the CLI if needed); nothing is committed on failure.
 
 </details>
 
@@ -358,9 +375,9 @@ Find the message you saw and open it for the usual cause and what to do.
 <details>
 <summary>`⚠  Source path "<path>" does not exist in the fetched source. Skipping.`</summary>
 
-**Cause:** A configured sync path is absent from the fetched source branch.
+**Cause:** A configured sync path is absent from the fetched source release.
 
-**What to do:** Check the path in the source's `settings.yml` and the source branch; the remaining paths are still applied.
+**What to do:** Check the path in the source's `settings.yml` and the release tag; the remaining paths are still applied.
 
 </details>
 
@@ -432,7 +449,7 @@ Find the message you saw and open it for the usual cause and what to do.
 
 **Cause:** `workbench sync --force` was run, or a custom file reused a shipped name and was overwritten.
 
-**What to do:** Recover the committed version from git history, then use a distinct-named file, a non-synced file or a source workbench change.
+**What to do:** Recover the committed version from git history, then use a distinct-named file, a non-synced file or a change to the official Workbench release.
 
 </details>
 
