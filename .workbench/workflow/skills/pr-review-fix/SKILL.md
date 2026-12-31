@@ -12,9 +12,13 @@ Shared logic for `/pr-review` and `/pr-fix`. The harness command wrapper parses 
 - This skill runs inline in the caller's session. Never run it in a subagent — both flows need to wait for the user's approval and answers in the main session.
 - Pull request lookup, review threads, review creation, replies, marker parsing and thread resolution follow `.workbench/workflow/skills/pr-review-fix/references/pr-review.md`. The configured PM skill is used only to find the pull request linked to an issue.
 - Never merge the pull request. Never approve or request changes on it — reviews are posted with `event: "COMMENT"` only.
-- Never create PM documents, issue comments, local files or status changes. All state lives on GitHub: open review threads and the review marker.
-- No messages pass between sessions. `/pr-review` and `/pr-fix` may run in separate sessions and are re-runnable; GitHub holds everything they need.
-- The two commands are building blocks: `#121` (a single review/fix loop) can later drive them. Keep them independent.
+- Never create PM documents, issue comments, local files or status changes. All state lives on GitHub: the open review threads show what is left, and hidden markers show what each command has done.
+  - `/pr-review` puts `<!-- workbench:pr-review -->` on its own line in every review body it posts, including marker-only reviews with no findings.
+  - Every `/pr-review` reply contains `<!-- workbench:pr-review-reply -->` on its own line, and every `/pr-fix` reply contains `<!-- workbench:pr-fix -->` on its own line. Both commands post as the user's own account, so the markers, not the author, identify their replies on reruns.
+- `/pr-fix` never resolves a review thread; only `/pr-review` resolves threads, so the agent that made a fix does not also approve it.
+- No messages pass between sessions. `/pr-review` and `/pr-fix` may run in separate sessions and are re-runnable; GitHub holds everything they need, including the review and reply markers.
+- The two commands are independent building blocks for a future single review/fix loop.
+- Finish every run with a short summary of what was done and what is still open.
 
 ## Target repository
 
@@ -44,14 +48,6 @@ Once resolved, name the chosen pull request before starting the flow: number, ti
 
 Use the lookup commands in `.workbench/workflow/skills/pr-review-fix/references/pr-review.md` ("Pull request lookup"), with `--repo {owner}/{repo}` and `git -C <path>` for git commands.
 
-## Shared rules
-
-- **State:** the open review threads show what is left; the hidden marker on posted reviews shows whether a review has run and what commit it reviewed.
-- **Review marker:** `<!-- workbench:pr-review -->` on its own line in every review body that `/pr-review` posts, including marker-only reviews with no findings.
-- **Reply markers:** every reply `/pr-review` posts carries `<!-- workbench:pr-review-reply -->` on its own line, and every reply `/pr-fix` posts carries `<!-- workbench:pr-fix -->` on its own line. Both commands post as the user's own account, so the markers, not the author, identify their replies on reruns.
-- **Summary:** finish every run with a short summary of what was done and what is still open.
-- **No merge:** never merge.
-
 ## `/pr-review` flow
 
 Inputs: optional `number`, boolean `auto` (`--auto`), boolean `full` (`--full`).
@@ -62,7 +58,7 @@ Resolve the target repository and pull request as described in "Target repositor
 
 ### Step 2 — Determine first run or later run
 
-Read the pull request's reviews and find the latest marked review (the newest submitted review whose body contains `<!-- workbench:pr-review -->`, excluding `PENDING` reviews and those with a null `submitted_at`; break ties on `submitted_at` by highest review `id`).
+Read the pull request's reviews and find the latest marked review (the newest submitted review whose body contains the `/pr-review` review marker, excluding `PENDING` reviews and those with a null `submitted_at`; break ties on `submitted_at` by highest review `id`).
 
 - **No marked review** → this is a first run: review the whole pull request.
 - **Marked review found** → this is a later run. Its `commit_id` is the recorded commit.
@@ -75,7 +71,7 @@ On a later run (a marked review exists), before looking at new code, check every
 
 - Read the thread's root comment and all replies, then the current code at the thread's path and line.
 - **Problem fixed** → resolve the thread (`resolveReviewThread`). This needs no user approval.
-- **Problem not fixed** → reply on the thread with what is still missing only when there has been an attempted fix since `/pr-review`'s last comment on that thread (use the root comment as the baseline when `/pr-review` has not posted there). An attempted fix is a reply after that comment that is not a `/pr-review` reply, for example a `/pr-fix` reply or a reply referencing a commit. Otherwise leave the thread as it is and list it as still open. When replying, be specific and actionable, reference the current code, end the reply with `<!-- workbench:pr-review-reply -->` on its own line, and leave the thread open. This needs no user approval.
+- **Problem not fixed** → reply on the thread with what is still missing only when there has been an attempted fix since `/pr-review`'s last comment on that thread (use the root comment as the baseline when `/pr-review` has not posted there). An attempted fix is a reply after that comment that is not a `/pr-review` reply, for example a `/pr-fix` reply or a reply referencing a commit. Otherwise leave the thread as it is and list it as still open. When replying, be specific and actionable, reference the current code, end the reply with the `/pr-review` reply marker from "Purpose and boundaries", and leave the thread open. This needs no user approval.
 - **A reply disagrees with the comment or asks for a decision** → leave the thread open for the user unless the user has already decided in the thread or in this session. Do not resolve it against the reply, and do not reply on the user's behalf to argue a decision. List it in the final summary as awaiting the user.
 - A thread with no reply that has not been addressed yet is "not fixed": leave it open and list it as still open rather than posting a reminder before any attempted fix. If `/pr-fix` has already fixed it and it is simply awaiting re-review, the code check will show it fixed and resolve it.
 
@@ -90,7 +86,7 @@ Produce a list of findings. Findings are problems that should change in this pul
 
 ### Step 5 — Format and approve findings
 
-Format each finding in the `#121` comment style (see "Comment style" below): one finding per comment, anchored to the most relevant changed line or range.
+Write each finding in the comment style described under "Comment style" below, anchored to the most relevant changed line or range.
 
 - **Default (no `--auto`):** show the user the numbered findings with their file, line and full text. Wait for the user's response. Post only the findings the user approves; respect any edits or rewording they make. Findings they drop are not posted.
 - **`--auto`:** post every finding without asking.
@@ -103,7 +99,7 @@ For each approved finding, choose the anchor:
 
 ### Step 6 — Post the review
 
-Post **one review** for the run containing all approved findings as inline comments, with `commit_id` set to the `headRefOid` saved in Step 1 (the commit that was reviewed) and the marker `<!-- workbench:pr-review -->` on its own line in the review `body`. Use `event: "COMMENT"`.
+Post **one review** for the run containing all approved findings as inline comments, with `commit_id` set to the `headRefOid` saved in Step 1 (the commit that was reviewed) and the `/pr-review` review marker on its own line in the review `body`.
 
 Marker-only reviews and skipped reviews — apply these rules exactly:
 
@@ -119,8 +115,6 @@ Finish with a short summary:
 - Findings posted (number and a one-line list) or that there were none.
 - Threads resolved, threads replied to with what is still missing, and threads left open as still open without a new reply.
 - Threads left open awaiting the user (disagreeing replies or decision requests), and anything awaiting the user.
-
-Never merge the pull request.
 
 ## `/pr-fix` flow
 
@@ -144,7 +138,7 @@ If the branch does not match, the tree is not clean, or local `HEAD` does not eq
 
 Fetch all unresolved review threads (`isResolved == false`) on the pull request, from every author — not only comments posted by Workbench. Read each thread's root comment, all replies and the latest code at the thread's path and line.
 
-Skip a thread when its latest comment is a `/pr-fix` reply (its body contains `<!-- workbench:pr-fix -->`), on its own line or not: record it as waiting for review or for the user's decision based on that reply, do not change code or post another reply.
+Skip a thread when its latest comment is a `/pr-fix` reply (its body contains the `/pr-fix` reply marker): record it as waiting for review or for the user's decision based on that reply, do not change code or post another reply.
 
 If there are no open threads, report that there is nothing to fix and finish (do not push or create commits).
 
@@ -152,19 +146,16 @@ If there are no open threads, report that there is nothing to fix and finish (do
 
 Process every open thread. For each one:
 
-- **Disagree with the comment, or the fix needs a design decision** (the fix is ambiguous, would require changing agreed behaviour, or the comment conflicts with other code or requirements): reply on the thread with the reasons clearly stated, end the reply with `<!-- workbench:pr-fix -->` on its own line, leave the thread open, record it for the final list, and continue with the rest. Do not implement a speculative fix.
+- **Disagree with the comment, or the fix needs a design decision** (the fix is ambiguous, would require changing agreed behaviour, or the comment conflicts with other code or requirements): reply on the thread with the reasons clearly stated, end the reply with the `/pr-fix` reply marker from "Purpose and boundaries", leave the thread open, record it for the final list, and continue with the rest. Do not implement a speculative fix.
 - **Agrees and the fix is clear:**
   1. Implement the fix for this comment only, keeping the change minimal and consistent with the repository.
   2. Run the relevant checks for the change (the repository's documented checks, for example `bun run check` or the affected package's test/typecheck/build commands).
   3. If the checks fail, do not push broken changes: report the failure, keep the thread open, record it and continue with the rest.
   4. If the checks pass, create **one commit per comment** in conventional commit style consistent with the repository (for example `fix(scope): ...` referencing the change), then push the branch (`git push`).
-  5. Reply on the thread with a brief summary of the fix and the commit (short SHA or commit link), ending with `<!-- workbench:pr-fix -->` on its own line.
+  5. Reply on the thread with a brief summary of the fix and the commit (short SHA or commit link), ending with the `/pr-fix` reply marker from "Purpose and boundaries".
 
 Rules for `/pr-fix`:
 
-- **One commit per comment.** Do not combine several comments into one commit.
-- **Never resolve a thread.** Only `/pr-review` resolves threads, so the agent that made a fix does not also approve it.
-- **Never merge** the pull request.
 - If pushing fails, report it and stop; leave remaining threads untouched and list them.
 
 ### Step 5 — Summarise
@@ -178,7 +169,7 @@ Finish with a short summary:
 
 ## Comment style
 
-Every posted finding follows the `#121` comment style, so another agent can fix it without further context:
+Every posted finding follows this comment style, so another agent can fix it without further context:
 
 1. **Problem in one bold sentence.** State what is wrong and the result it causes.
 2. **Why it matters** — a short paragraph with the evidence: the file, setting, requirement, behaviour or other code that shows the problem. Describe the result of the problem, not the author.
