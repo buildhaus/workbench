@@ -37,9 +37,9 @@ Sync checks these requirements before it changes any managed files:
 
 1. **You are in the workbench root.** Sync looks for `.workbench/config.yaml` in the current directory.
 2. **The config is readable** and parses as YAML. The `source` block is optional, and sync ignores any saved `source.repository` and `source.branch` values.
-3. **The matching release tag exists** in `buildhaus/workbench`: the release tag for the installed CLI version, for example `v0.4.6`. If the tag is missing, sync stops with an error naming it and changes nothing.
-4. **The git working tree is clean**, using `git status --porcelain`.
-5. **The sync manifest is readable** at `.workbench/sync-manifest.json` for a normal sync. A corrupt manifest stops the sync before anything is written; `--force` ignores and rebuilds it.
+3. **The git working tree is clean**, using `git status --porcelain`.
+4. **The sync manifest is readable** at `.workbench/sync-manifest.json` for a normal sync. A corrupt manifest stops the sync before anything is written; `--force` ignores and rebuilds it.
+5. **The matching release tag exists** in `buildhaus/workbench`: the release tag for the installed CLI version, for example `v0.4.6`. If the tag is missing, sync stops with an error naming it and changes nothing.
 6. **The local settings are readable** at `.workbench/settings.yml`, so sync knows which tracker MCP server to re-apply to `.opencode/opencode.json`. A malformed settings file stops the sync before anything is written.
 7. **The fetched source declares `sync.paths`** in its `.workbench/settings.yml`.
 8. **The source is reachable** and clonable at `https://github.com/buildhaus/workbench.git` at the matching release tag.
