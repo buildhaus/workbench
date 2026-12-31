@@ -11,7 +11,7 @@ workbench sync
 
 ## 0.4.7 — Init and sync use the release tag matching the CLI version
 
-`workbench init` and `workbench sync` now use the release tag matching the installed CLI version, for example CLI `0.4.6` and tag `v0.4.6`, instead of the latest commit on `main`. `workbench init --source <repo>` still clones a custom repository's default branch.
+`workbench init` and `workbench sync` now use the release tag matching the installed CLI version, for example CLI `0.4.7` and tag `v0.4.7`, instead of the latest commit on `main`. `workbench init --source <repo>` still clones a custom repository's default branch.
 
 `workbench sync` now always pulls from `buildhaus/workbench`, including for workbenches created from a custom source. It no longer uses the saved `source` values in `.workbench/config.yaml`; existing workbenches with those values keep working and the values are preserved untouched.
 
