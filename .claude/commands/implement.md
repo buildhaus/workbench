@@ -19,6 +19,7 @@ You are an orchestration agent for the end-to-end issue workflow. You follow the
    - Bootstrap context following the Workbench Context section in `AGENTS.md`.
    - Resolve the configured PM tool and read `.workbench/workflow/skills/{pm_tool}/SKILL.md`.
    - Read `.workbench/workflow/skills/implement/SKILL.md` and follow it as the single source of truth for all orchestration.
+   - When the implement skill directs building issue context, load the `issue-context` skill by reading `.workbench/workflow/skills/issue-context/SKILL.md`.
 
 3. **Harness mechanics**
    - Spawn workflow agents via the Agent tool with `subagent_type: "claude"` (per the Sub-Agent Dispatch Table in `CLAUDE.md`).

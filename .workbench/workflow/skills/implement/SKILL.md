@@ -16,7 +16,7 @@ The optional stop-step input is case-insensitive at input, normalized to lowerca
 
 ## Issue Load
 
-Before resolving the flow, retrieve the issue by the provided issue ID and read its description and labels.
+Before resolving the flow, retrieve the issue by the provided issue ID and read its description and labels. This is for flow resolution; the fuller context build is separate (see "Issue Context Build").
 
 ## Workflow Resolution
 
@@ -192,7 +192,7 @@ If the remote is unavailable, use the existing local or remote-tracking default 
 
 ## Prepare Branch Check
 
-`/implement` checks the current branch itself, without starting an agent, once at the start of every run, whatever the issue's status, before any agent or review gate runs, including when resuming at a later status or from `needs-revision` (for example on another computer):
+`/implement` runs the Prepare Branch Check itself, without starting an agent, once at the start of every run, whatever the issue's status, after the Issue Context Build when one is needed (see "Issue Context Build") and before any agent or review gate runs, including when resuming at a later status or from `needs-revision` (for example on another computer):
 
 1. Run `git branch --show-current` in the current session directory.
 2. If the current branch matches `feature/{issue-id}-*`, the session is already on this issue's branch. Do not run `prepare` early from this check and do not mark it as skipped; record that the branch check found the session already on the issue branch in the run report. When the flow reaches `prepare` in its usual position, run it even though the session is already on the issue's branch, so projects added by a later plan are still loaded.
@@ -229,11 +229,22 @@ With the default flow, `/implement N execute` stops after `implemented` (before 
 
 Stop-step validation, progression and the `review` alias are unchanged and ignore conditions (see "Step Conditions"). A skipped step remains a valid stop point, and when progression reaches a skipped stop step the run ends after the prior executed step.
 
+## Issue Context Build
+
+Perform the **Issue Context Build** on every `/implement` run, whatever the issue's status, including resumes from a later status and resumes from `needs-revision`, once dispatch has found a step or review gate to run (see "Dispatch" and "Run Contract Per Step"). Do not build when dispatch finds nothing to run — for example status `decomposed`, an issue that has finished the workflow, or no remaining enabled step with a satisfied condition. When a build is needed, run it after Flow Validation, `status-ticket` validation, stop-step validation and dispatch selection, and before the Prepare Branch Check and any agent or review gate.
+
+- Decide from the session conversation whether prior knowledge of the issue is sufficient. Build when the session has none (a fresh session), or what it has is partial or unclear. Skip when `/context` or an earlier `/implement` context build in the same session already covers the issue. There is no formal completeness check and no override flag.
+- When a build is needed, announce `Building issue context` to the user before gathering.
+- Load the `issue-context` skill using the loading mechanics in the `/implement` command definition and run it inline in the orchestrator's own session (not a spawned subagent) with the issue ID. Keep the synthesised context it returns as the session snapshot.
+- Continue straight into orchestration: do not print the `/context` summary or invite questions.
+- Keep the initial snapshot; do not rebuild it mid-run after agents create new documents. Newer documents and the user's own messages take precedence over the snapshot where they conflict, and before answering from it, re-read the relevant document from the PM tool when it has changed since the build.
+- If the main issue or its linked documents cannot be read during context gathering (for example a PM or issue error), stop the run per "Stop Conditions"; never continue without context. A parent or sub-issue that cannot be read is a warning only: continue gathering the remaining context. Having no parent or no sub-issues is not a failure.
+
 ## Run Contract Per Step
 
 Before points 1-9, apply the **condition gate** (forward dispatch only): when a step reached by forward dispatch is enabled and its non-empty condition is clearly false per "Step Conditions", announce the skip, record outcome `skipped`, do not run points 1-9 (no step-start announcement, no agent spawn, no status, no gates), and continue to the next candidate.
 
-At the start of every `/implement` run (including resumes), before point 1 of the first step or review gate to run, perform the **Prepare Branch Check** (see "Prepare Branch Check"): it checks the current branch itself without spawning an agent, runs `prepare` first when the step about to run comes after `prepare` in the flow and the session is not already on the issue's branch, and moves the session to the returned worktree path only when the session is not already there. When the flow reaches `prepare` in its usual position it runs even if the session is already on the issue's branch, so missing changed projects are loaded; when the step about to run comes at or before `prepare`, `prepare` runs in its usual flow position instead.
+At the start of every `/implement` run (including resumes), perform the **Issue Context Build** when dispatch has found a step or review gate to run (see "Issue Context Build"), then perform the **Prepare Branch Check** (see "Prepare Branch Check") before point 1 of that step or review gate.
 
 For each step that passes the condition gate, the orchestrator must:
 
@@ -351,6 +362,7 @@ When a workflow agent asks a question:
 - Read the agent's freeform output for question indicators.
 - First apply orchestrator strategy from `.workbench/settings.yml`.
 - Auto-answer only when confidence is high and the question is non-critical.
+- Use the issue context as the source for auto-answers, and fetch more from the PM tool if it isn't covered. Newer documents and the user's own messages take precedence over the snapshot; re-read the relevant document when it has changed since the build.
 - Keep auto-answers minimal, scoped and extensible.
 - Escalate to the user when the question is blocking, critical, or high-impact.
 - Ask one targeted escalation question at a time.
@@ -380,6 +392,7 @@ Stop immediately when any of the following occurs:
 - `status-ticket` is `decomposed` (terminal — issue has been split into sub-issues; list the sub-issues and run `/implement` on individual sub-issues instead)
 - `status-ticket` validation fails (multiple values or invalid value)
 - Stop-step validation fails (unknown step, or requested step is earlier than current progression)
+- The Issue Context Build fails (see "Issue Context Build")
 - A review verdict is `escalate`
 - A review requests revision after `max_review_rounds` revisions in this run
 - Moving the session to the prepared worktree fails (report the worktree path, the branch and the move failure, and stop)
@@ -390,6 +403,7 @@ Failure reporting detail:
 
 - On `failed`: stop immediately and show the failing step, concise reason and safe diagnostic summary.
 - On unresolved `blocked`: stop immediately and report the pending decision.
+- On Issue Context Build failure: stop immediately and report the concise reason and safe diagnostic summary (see "Issue Context Build").
 - Review escalation stops as for `blocked`.
 - Never run subsequent agents after a stop condition.
 
@@ -434,3 +448,4 @@ To change workflow behavior:
 1. For one project, change the `workflow` section in `.workbench/settings.yml`.
 2. For the shipped default, change the Default Flow block in this file, then update `DEFAULT_WORKFLOW` in `packages/workbench-cli/src/utils/config.ts` to match; the drift tests in `packages/workbench-cli/src/__tests__/workflow.test.ts` enforce parity. Update `.workbench/settings.yml` too, keeping only this repository's `document` step and documentation-only `execute` condition on top of the default. Keep its statuses aligned with the PM status lifecycle. Every enabled step must state its status explicitly (`status` string or `null`, or `review.status`); statusless steps (`prepare`, `commit`, `submit` in the default flow) state `status: null`. Disabled steps may omit `status`.
 3. Keep `/implement` command wrappers generic: no step names, no status lists, no sequence outside this skill.
+4. Context-gathering logic lives only in the `issue-context` skill and orchestration logic only in this skill.

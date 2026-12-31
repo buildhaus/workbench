@@ -14,31 +14,11 @@ You gather and synthesize information from one or more PM issues, their sub-issu
 
 ## Instructions
 
-### Step 1 — Parse inputs
+### Step 1 — Build context
 
-Extract one or more issue IDs from `$ARGUMENTS` (space-separated). Normalize to uppercase (e.g., `pap-123` → `PAP-123`).
+Load the shared `issue-context` skill with `skill({ id: 'issue-context' })` and follow it inline for the issue IDs in `$ARGUMENTS`.
 
-### Step 2 — Fetch all data
-
-For **each** issue ID, in parallel:
-
-1. Retrieve the issue with relations using the PM skill's retrieve an issue with relations operation.
-2. From the response, read:
-   - `title`, `description`
-   - `parent` (if present, fetch the parent issue's `title` and `description` via the PM skill)
-   - `children` (sub-issues — for each, fetch `title`, `description`, and `state`)
-   - `documents` array (for each, fetch full content via the PM skill's retrieve a document operation)
-3. If any sub-issue has its own sub-issues, go one level deep only (do not recurse indefinitely).
-
-### Step 3 — Synthesize
-
-For each ticket, distill the gathered information into a concise understanding covering:
-- What the ticket is about (problem/feature)
-- Key scope boundaries from the description
-- Notable context from linked documents and parent issues
-- Sub-issue breakdown (if any)
-
-### Step 4 — Present summary
+### Step 2 — Present summary
 
 Output:
 
@@ -60,7 +40,7 @@ Then invite:
 I'm ready to answer any questions you have about these tickets.
 ```
 
-### Step 5 — Answer questions
+### Step 3 — Answer questions
 
 Answer user questions drawing from the built context. If a question touches on something not covered by the fetched data, fetch additional details from the PM tool as needed rather than guessing.
 

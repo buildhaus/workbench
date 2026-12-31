@@ -8,7 +8,7 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components"
 Each workflow step runs a dedicated sub-agent. The agents' shared instructions live in `.workbench/workflow/agents/*.body.md`, so the same agents and behaviour are available in OpenCode and Claude Code.
 
 :::note[`/implement` is not an agent]
-It is the orchestrator command and implement skill that resolves and validates the flow, dispatches each step's `agent` (and its review gate's `review.agent`), owns status changes, runs gates and writes the `Implementation Report:`. See [The workflow](/using-it/workflow/).
+It is the orchestrator command and implement skill that resolves and validates the flow, builds issue context at the start of a fresh run using the shared `issue-context` skill, dispatches each step's `agent` (and its review gate's `review.agent`), owns status changes, runs gates and writes the `Implementation Report:`. See [The workflow](/using-it/workflow/).
 :::
 
 ## Agents at a glance
@@ -34,7 +34,7 @@ A few things hold for every agent, so the sections below do not repeat them in f
 
 ### Questions and escalation
 
-Agents may ask questions during a step. `/implement` auto-answers non-critical, high-confidence questions within the configured limit, and escalates blocking or critical decisions to you one at a time with options and a recommended default. Stage commands relay agent questions.
+Agents may ask questions during a step. `/implement` answers from the built issue context first and may fetch additional project management details on demand when a question is not covered, auto-answering non-critical, high-confidence questions within the configured limit. Newer documents and your own messages take precedence over the snapshot, and a document that has changed since the build is re-read before it is used to answer. It escalates blocking or critical decisions to you one at a time with options and a recommended default, with escalation rules unchanged. Stage commands relay agent questions.
 
 ### Documents and local copies
 

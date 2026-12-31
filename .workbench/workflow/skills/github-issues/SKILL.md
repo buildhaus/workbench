@@ -19,11 +19,11 @@ All project management operations use the `gh` CLI exclusively. This skill maps 
 | Generic Operation | GitHub Implementation |
 |---|---|
 | Retrieve an issue | `gh issue view {number} --repo {owner}/{repo} --json number,title,body,labels,state,url` |
-| Retrieve an issue with relations | `gh api graphql -f query='query { repository(owner:"{o}", name:"{r}") { issue(number:{n}) { subIssues(first: 50) { nodes { number title } } parent { number title } } } }'`. |
+| Retrieve an issue with relations | `gh api graphql -f query='query { repository(owner:"{o}", name:"{r}") { issue(number:{n}) { subIssues(first: 50) { nodes { number title repository { nameWithOwner } } } parent { number title repository { nameWithOwner } } } } }'`. |
 | Update an issue | `gh issue edit {number} --repo {owner}/{repo} [--title "..."] [--body "..."] [--add-label "..."] [--remove-label "..."]` |
 | Overwrite issue description | `gh issue edit {number} --repo {owner}/{repo} --body-file <temp-file>` (write body to a temp file first) |
 | Update issue labels | Compute removals and additions, then: `gh issue edit {number} --repo {owner}/{repo} --remove-label "status:{old}" --add-label "status:{new}"` |
-| List documents for an issue | `gh api repos/{owner}/{repo}/issues/{number}/comments` — filter by `<!-- workbench:document:{Type} -->` marker in body |
+| List documents for an issue | `gh api repos/{owner}/{repo}/issues/{number}/comments --paginate` — read full bodies and filter by `<!-- workbench:document:{Type} -->` marker in body |
 | Retrieve a document | `gh api repos/{owner}/{repo}/issues/comments/{comment_id}` — read `.body` field |
 | Create a document | `gh issue comment {number} --repo {owner}/{repo} --body "..."` — body MUST include `<!-- workbench:document:{Type} -->` marker on its own line |
 | Delete a document | `gh api -X DELETE repos/{owner}/{repo}/issues/comments/{comment_id}` — one call per document comment; split documents require one call per part |
@@ -214,7 +214,11 @@ All parts share the same `{Type}` but increment `part=N/M`.
 
 ### Fetching Documents
 
-1. List all comments: `gh api repos/{owner}/{repo}/issues/{number}/comments --jq '.[] | {id: .id, body: .body[:200]}'`
+1. List all comments with full bodies and pagination:
+   ```bash
+   gh api repos/{owner}/{repo}/issues/{number}/comments --paginate --jq '.[] | {id: .id, body: .body}'
+   ```
+   A truncated listing (`body[:200]`) cuts off the marker at the end of the body — always read the full body and paginate.
 2. Filter for markers matching `<!-- workbench:document:{Type} -->` (for specific type) or `<!-- workbench:document:` (for all)
 3. Retrieve full content: `gh api repos/{owner}/{repo}/issues/comments/{comment_id} --jq '.body'`
 4. For split documents, collect all parts sharing the same `{Type}` and assemble in `part` order
