@@ -167,8 +167,13 @@ describe("executeInitialise", () => {
       writeFileSync(join(origin, "README.md"), "newer main\n")
       git(origin, ["add", "-A"])
       git(origin, ["commit", "-m", "newer"])
+      const lines: string[] = []
+      const progress: InitProgress = {
+        ...noopProgress,
+        onLine: (line) => lines.push(line),
+      }
 
-      const result = await executeInitialise(state(), noopProgress, {
+      const result = await executeInitialise(state(), progress, {
         officialCloneUrl: `file://${origin}`,
       })
 
@@ -177,6 +182,7 @@ describe("executeInitialise", () => {
       const config = readConfigFile(probe)
       expect(config.source).toEqual({ repository: "buildhaus/workbench", branch: TAG })
       expect(process.cwd()).toBe(probe)
+      expect(lines.join("\n")).not.toContain("detached HEAD")
     })
   })
 

@@ -67,7 +67,7 @@ export async function executeClone(
   try {
     onLine(`--- Cloning into ./${name}/ ---`, true, false)
     startThrottle()
-    const args = ["clone", "--depth", "1", "--single-branch"]
+    const args = ["-c", "advice.detachedHead=false", "clone", "--depth", "1", "--single-branch"]
     if (ref) args.push("--branch", ref)
     args.push(cloneUrl, name)
     try {
