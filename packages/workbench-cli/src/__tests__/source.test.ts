@@ -63,6 +63,15 @@ describe("cloneUrlForSource", () => {
     expect(cloneUrlForSource("file:///path")).toBe("file:///path")
     expect(cloneUrlForSource("https://host/path")).toBe("https://host/path")
   })
+
+  test("leaves SSH git@host:owner/repo addresses unchanged", () => {
+    expect(cloneUrlForSource("git@github.com:myorg/wb.git")).toBe("git@github.com:myorg/wb.git")
+  })
+
+  test("strips trailing slashes and .git from owner/repo", () => {
+    expect(cloneUrlForSource("myorg/wb/")).toBe("https://github.com/myorg/wb.git")
+    expect(cloneUrlForSource("myorg/wb.git")).toBe("https://github.com/myorg/wb.git")
+  })
 })
 
 describe("isOfficialSource", () => {

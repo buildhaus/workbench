@@ -12,7 +12,10 @@ export function missingReleaseTagMessage(tag: string): string {
 }
 
 export function cloneUrlForSource(source: string): string {
-  return source.includes("://") ? source : `https://github.com/${source}.git`
+  const trimmed = source.trim()
+  if (trimmed.includes("://") || /^[^@\s]+@[^:\s]+:.+/.test(trimmed)) return trimmed
+  const repository = trimmed.replace(/\/+$/, "").replace(/\.git$/i, "")
+  return `https://github.com/${repository}.git`
 }
 
 export function isOfficialSource(source: string): boolean {
