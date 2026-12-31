@@ -13,7 +13,7 @@ import { attachFilterableList } from "./filterableList.ts"
 
 const SCREEN_ID = "org-select-screen"
 const KEY_HINT_TEXT = "Type to filter | Up/Down to navigate | Enter to select"
-const EMPTY_STATE_TEXT = "No organisations match"
+const EMPTY_STATE_TEXT = "No organizations match"
 
 export async function showOrgSelect(
   renderer: CliRenderer,

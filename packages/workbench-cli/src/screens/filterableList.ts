@@ -10,11 +10,10 @@ export interface FilterableListItem {
 }
 
 export interface FilterableListController {
-  getFilteredIndices: () => number[]
   refreshOptions: () => void
 }
 
-export function filterItemIndices(
+function filterItemIndices(
   items: readonly FilterableListItem[],
   value: string
 ): number[] {
@@ -48,7 +47,6 @@ export function attachFilterableList<TItem extends FilterableListItem>(params: {
   filterInput.on(InputRenderableEvents.INPUT, applyFilter)
 
   return {
-    getFilteredIndices: () => filteredIndices,
     refreshOptions: () => {
       const currentIdx = selectList.getSelectedIndex()
       selectList.options = buildOptions(filteredIndices)

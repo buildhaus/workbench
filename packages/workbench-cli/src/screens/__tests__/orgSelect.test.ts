@@ -136,7 +136,7 @@ describe("org select screen", () => {
         await test.mockInput.typeText("zzz")
         await test.renderOnce()
         const frame = test.captureCharFrame()
-        expect(frame).toContain("No organisations match")
+        expect(frame).toContain("No organizations match")
         expect(frame).not.toContain("aboo")
         expect(frame).not.toContain("acme")
         expect(frame).not.toContain("buildhaus")
@@ -161,7 +161,7 @@ describe("org select screen", () => {
         await test.renderOnce()
         const filter = getFilter(test, "org-select-screen", "org-filter")
         expect(filter.value).toBe("ac ")
-        expect(test.captureCharFrame()).toContain("No organisations match")
+        expect(test.captureCharFrame()).toContain("No organizations match")
 
         test.mockInput.pressBackspace()
         await test.renderOnce()
@@ -223,7 +223,7 @@ describe("org select screen", () => {
         test.mockInput.pressBackspace()
         await test.mockInput.typeText("zzz")
         await test.renderOnce()
-        expect(test.captureCharFrame()).toContain("No organisations match")
+        expect(test.captureCharFrame()).toContain("No organizations match")
 
         test.mockInput.pressEnter()
         await test.renderOnce()
