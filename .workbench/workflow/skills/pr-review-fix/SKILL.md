@@ -48,6 +48,7 @@ Use the lookup commands in `.workbench/workflow/skills/pr-review-fix/references/
 
 - **State:** the open review threads show what is left; the hidden marker on posted reviews shows whether a review has run and what commit it reviewed.
 - **Review marker:** `<!-- workbench:pr-review -->` on its own line in every review body that `/pr-review` posts, including marker-only reviews with no findings.
+- **Reply markers:** every reply `/pr-review` posts carries `<!-- workbench:pr-review-reply -->` on its own line, and every reply `/pr-fix` posts carries `<!-- workbench:pr-fix -->` on its own line. Both commands post as the user's own account, so the markers, not the author, identify their replies on reruns.
 - **Summary:** finish every run with a short summary of what was done and what is still open.
 - **No merge:** never merge.
 
@@ -74,9 +75,9 @@ On a later run (a marked review exists), before looking at new code, check every
 
 - Read the thread's root comment and all replies, then the current code at the thread's path and line.
 - **Problem fixed** → resolve the thread (`resolveReviewThread`). This needs no user approval.
-- **Problem not fixed** → reply on the thread with what is still missing (specific, actionable, referencing the current code). Leave it open. This needs no user approval.
+- **Problem not fixed** → reply on the thread with what is still missing only when there has been an attempted fix since `/pr-review`'s last comment on that thread (use the root comment as the baseline when `/pr-review` has not posted there). An attempted fix is a reply after that comment that is not a `/pr-review` reply, for example a `/pr-fix` reply or a reply referencing a commit. Otherwise leave the thread as it is and list it as still open. When replying, be specific and actionable, reference the current code, end the reply with `<!-- workbench:pr-review-reply -->` on its own line, and leave the thread open. This needs no user approval.
 - **A reply disagrees with the comment or asks for a decision** → leave the thread open for the user unless the user has already decided in the thread or in this session. Do not resolve it against the reply, and do not reply on the user's behalf to argue a decision. List it in the final summary as awaiting the user.
-- A thread with no reply that simply has not been addressed yet is "not fixed": reply with what is still missing (or if `/pr-fix` has already fixed it and it is simply awaiting re-review, the code check will show it fixed and resolve it).
+- A thread with no reply that has not been addressed yet is "not fixed": leave it open and list it as still open rather than posting a reminder before any attempted fix. If `/pr-fix` has already fixed it and it is simply awaiting re-review, the code check will show it fixed and resolve it.
 
 Thread checks, resolutions and replies do not need approval. On a first run, skip this step.
 
@@ -116,7 +117,7 @@ Finish with a short summary:
 
 - The pull request that was reviewed, and whether this was a first, incremental or full review.
 - Findings posted (number and a one-line list) or that there were none.
-- Threads resolved, threads replied to with what is still missing.
+- Threads resolved, threads replied to with what is still missing, and threads left open as still open without a new reply.
 - Threads left open awaiting the user (disagreeing replies or decision requests), and anything awaiting the user.
 
 Never merge the pull request.
@@ -142,19 +143,21 @@ If the branch does not match or the tree is not clean, stop, make no changes, an
 
 Fetch all unresolved review threads (`isResolved == false`) on the pull request, from every author — not only comments posted by Workbench. Read each thread's root comment, all replies and the latest code at the thread's path and line.
 
+Skip a thread when its latest comment is a `/pr-fix` reply (its body contains `<!-- workbench:pr-fix -->`), on its own line or not: record it as waiting for review or for the user's decision based on that reply, do not change code or post another reply.
+
 If there are no open threads, report that there is nothing to fix and finish (do not push or create commits).
 
 ### Step 4 — Handle each thread in turn
 
 Process every open thread. For each one:
 
-- **Disagree with the comment, or the fix needs a design decision** (the fix is ambiguous, would require changing agreed behaviour, or the comment conflicts with other code or requirements): reply on the thread with the reasons clearly stated, leave the thread open, record it for the final list, and continue with the rest. Do not implement a speculative fix.
+- **Disagree with the comment, or the fix needs a design decision** (the fix is ambiguous, would require changing agreed behaviour, or the comment conflicts with other code or requirements): reply on the thread with the reasons clearly stated, end the reply with `<!-- workbench:pr-fix -->` on its own line, leave the thread open, record it for the final list, and continue with the rest. Do not implement a speculative fix.
 - **Agrees and the fix is clear:**
   1. Implement the fix for this comment only, keeping the change minimal and consistent with the repository.
   2. Run the relevant checks for the change (the repository's documented checks, for example `bun run check` or the affected package's test/typecheck/build commands).
   3. If the checks fail, do not push broken changes: report the failure, keep the thread open, record it and continue with the rest.
   4. If the checks pass, create **one commit per comment** in conventional commit style consistent with the repository (for example `fix(scope): ...` referencing the change), then push the branch (`git push`).
-  5. Reply on the thread with a brief summary of the fix and the commit (short SHA or commit link).
+  5. Reply on the thread with a brief summary of the fix and the commit (short SHA or commit link), ending with `<!-- workbench:pr-fix -->` on its own line.
 
 Rules for `/pr-fix`:
 
@@ -168,7 +171,7 @@ Rules for `/pr-fix`:
 Finish with a short summary:
 
 - Fixed comments and their commits (with pushed status).
-- Comments left open with reasons (disagreements and design decisions), and the remaining open threads.
+- Comments left open with reasons (disagreements and design decisions), threads skipped because they already have a `/pr-fix` reply (awaiting review or a decision), and the remaining open threads.
 - Whether the branch was pushed.
 - Confirmation that no thread was resolved and the pull request was not merged.
 

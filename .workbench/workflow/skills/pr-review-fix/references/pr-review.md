@@ -146,6 +146,8 @@ gh api -X POST "repos/{o}/{r}/pulls/{n}/comments/{comment_id}/replies" --input r
 
 where `reply.json` is `{"body": "Reply text..."}` and `comment_id` is the root comment's integer `fullDatabaseId` from the review-threads query — not the `PRRC_...` node id. Replies keep the thread open.
 
+Every reply includes a hidden marker on its own line in `body`: `/pr-review` replies contain `<!-- workbench:pr-review-reply -->` and `/pr-fix` replies contain `<!-- workbench:pr-fix -->`. Both commands post as the user's own account, so reruns read the latest comment's `body` (already returned by the review-threads query) to tell which comments each command has already posted.
+
 ## Resolve a thread
 
 Resolve the thread with the GraphQL `resolveReviewThread` mutation. The `threadId` is the thread's node ID (`PRRT_...`):

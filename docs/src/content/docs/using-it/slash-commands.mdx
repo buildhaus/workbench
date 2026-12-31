@@ -355,7 +355,7 @@ Unknown flags or extra arguments fail with the usage message.
 - By default, findings are shown to you first and only the ones you approve are posted. With `--auto`, every finding is posted without asking.
 - Every posted review carries a hidden marker, including a review with no findings. A pull request with no marked review is a first run; otherwise the latest marked review's commit determines what has changed since.
 - A later run reviews only the code pushed since that commit. It reviews the whole pull request again when you pass `--full` or when the recorded commit is no longer in the branch history.
-- On later runs, each open thread is checked against the latest code: fixed threads are resolved, and unfinished ones get a reply saying what is still missing. These checks need no approval. A thread whose reply disagrees with the comment or asks for a decision stays open for you unless you have already decided.
+- On later runs, each open thread is checked against the latest code: fixed threads are resolved, and unfinished ones get a reply saying what is still missing when an attempted fix has been pushed since the last review reply; threads with no new attempt stay open without a duplicate reply. These checks need no approval. A thread whose reply disagrees with the comment or asks for a decision stays open for you unless you have already decided.
 
 ```text
 /pr-review 123
@@ -381,6 +381,7 @@ Extra arguments or unknown flags fail with the usage message.
 
 - The working tree must be on the pull request's head branch and clean; otherwise the command stops and asks you to switch branch or clean up, with no changes made.
 - Each unresolved review thread, from any author, is fixed with one commit per comment, checked and pushed, and then answered with a reply. If the checks fail, it reports the failure instead of pushing broken changes.
+- Replies carry hidden markers so reruns can recognise them: a thread whose latest comment is already a `/pr-fix` reply is skipped and listed as awaiting review or a decision instead of receiving a duplicate reply.
 - Comments that `/pr-fix` disagrees with, or that need a design decision, get a reply with the reasons and stay open. They are listed for you at the end.
 - `/pr-fix` never resolves a thread — only `/pr-review` does that — and never merges the pull request.
 

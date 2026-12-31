@@ -304,16 +304,16 @@ See [Reverting an issue](/using-it/reverting-an-issue/) for the procedure.
 Reviews a pull request and posts approved findings as inline review comments, and checks existing review threads on later runs.
 
 - **Reads** — the pull request's diff, the latest code on the head branch, existing reviews and the hidden review marker, and the open review threads with their replies.
-- **Changes** — GitHub review comments and replies on the pull request, resolves fixed threads, and posts a review carrying the hidden marker on every run that reviews code, including a review with no findings. It changes no code, commits nothing and writes no project management documents.
-- **What to expect** — findings are shown to you first and only approved ones are posted, unless you pass `--auto`; later runs resolve fixed threads and reply to unfinished ones without asking, while disagreeing or decision-requesting threads stay open for you; it reviews only code pushed since the last marked review, or the whole pull request on the first run, with `--full`, or when the recorded commit is no longer in the branch history.
+- **Changes** — GitHub review comments and replies on the pull request, resolves fixed threads, and posts a review carrying the hidden marker on every run that reviews code, including a review with no findings. Replies also carry a hidden marker. It changes no code, commits nothing and writes no project management documents.
+- **What to expect** — findings are shown to you first and only approved ones are posted, unless you pass `--auto`; later runs resolve fixed threads and reply to unfinished ones without asking when an attempted fix has been pushed since the last review reply, while disagreeing or decision-requesting threads stay open for you; it reviews only code pushed since the last marked review, or the whole pull request on the first run, with `--full`, or when the recorded commit is no longer in the branch history.
 
 ### `/pr-fix`
 
 Fixes the open review comments on a pull request, one commit per comment, pushes, and replies to each thread.
 
 - **Reads** — the open review threads from any author, the latest code, and the working tree state.
-- **Changes** — code in the pull request's head branch, one commit per comment, a push, and a reply on each thread. It never resolves a thread and never merges.
-- **What to expect** — it stops without changes if the current branch is not the head branch or the tree is not clean; comments it disagrees with, or that need a design decision, get a reply with reasons and stay open and listed at the end; a fix whose checks fail is reported rather than pushed.
+- **Changes** — code in the pull request's head branch, one commit per comment, a push, and a reply on each thread. Replies carry a hidden marker. It never resolves a thread and never merges.
+- **What to expect** — it stops without changes if the current branch is not the head branch or the tree is not clean; threads whose latest comment is already a `/pr-fix` reply are skipped and listed as awaiting review or a decision; comments it disagrees with, or that need a design decision, get a reply with reasons and stay open and listed at the end; a fix whose checks fail is reported rather than pushed.
 
 ## Helper agents
 

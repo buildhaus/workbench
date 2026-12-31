@@ -66,7 +66,7 @@ gh api -X POST "repos/$owner/$repo/pulls/$prNumber/reviews" --input $bodyPath
 ```powershell
 $replyPath = Join-Path $env:TEMP 'reply.json'
 $reply = @'
-{ "body": "Reply text..." }
+{ "body": "Reply text...\n\n<!-- workbench:pr-fix -->" }
 '@
 [System.IO.File]::WriteAllText($replyPath, $reply, [System.Text.UTF8Encoding]::new($false))
 gh api -X POST "repos/$owner/$repo/pulls/$prNumber/comments/$commentId/replies" --input $replyPath
