@@ -266,7 +266,7 @@ Stage commands do not change the issue's status label, do not evaluate step cond
 
 ## Reviewing and fixing a pull request
 
-After `/submit` opens a pull request, two commands automate the review/fix loop outside the issue workflow. They are not `/implement` steps and change no issue status. Run them in separate sessions as often as the pull request needs another round. Both take an optional `[number]` (a pull request number or an issue number) and resolve the pull request from the number, the conversation, the current branch, or an issue in the conversation, asking you when none or several match. Neither merges the pull request.
+After `/submit` opens a pull request, two commands automate the review/fix loop outside the issue workflow. They are not `/implement` steps and change no issue status. Run them in separate sessions as often as the pull request needs another round. Both take an optional `[number]` (a pull request number or an issue number) and resolve the pull request from the number, the conversation, the current branch, or an issue in the conversation, asking you when none or several match. In configured project mode they target the changed project repositories rather than the Workbench repository, and ask when several project repositories could match. Neither merges the pull request.
 
 | Command | What it does |
 |---|---|

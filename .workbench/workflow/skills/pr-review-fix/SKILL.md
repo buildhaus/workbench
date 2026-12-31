@@ -24,20 +24,30 @@ Review threads exist only on GitHub. If the configured PM tool (from `.workbench
 /pr-review and /pr-fix require GitHub Issues. Review threads are GitHub-only; the configured project management tool is '{pm_tool}'.
 ```
 
+## Target repository
+
+Both commands work on the repository that holds the pull request. Work out that repository before looking for the pull request, following "Target Repositories" in `.workbench/workflow/agents/submitter.body.md`:
+
+- **Development mode (`.workbench/config.yaml` absent):** the Workbench repository is the only target. Its local path is the repository root and its `{owner}/{repo}` comes from `gh repo view --json nameWithOwner --jq .nameWithOwner` run there.
+- **Configured project mode (`.workbench/config.yaml` present):** target only the changed project repositories under `projects/<name>/` or `resources/<name>/` (for names in `codes`/`resources` of `.workbench/config.yaml`), using the latest `Plan:` document paths and the `prepare`/worktree state. Never look for or open a Workbench pull request in project mode. Get each candidate's `{owner}/{repo}` with `gh repo view --json nameWithOwner --jq .nameWithOwner` run in that repository.
+- If no target repository can be determined, or several project repositories could match, ask the user to choose before looking up the pull request. Do not guess.
+
+Use the chosen repository's `{owner}/{repo}` and local `<path>` for every later step: pass `--repo {owner}/{repo}` to every `gh` command (including `gh pr list`), and run `git` commands with `git -C <path>`.
+
 ## Pull request resolution
 
-Both commands accept an optional `number` argument. Resolve the pull request using the first source below that gives an answer, in this order:
+Both commands accept an optional `number` argument. Resolve the pull request in the target repository using the first source below that gives an answer, in this order:
 
-1. **Typed number.** If the user typed a number (the `number` argument), look it up as a pull request first. If it is an issue number, use the pull request linked to that issue (open linked pull requests only). If several linked pull requests are open, ask the user to choose.
-2. **Pull request already in the conversation.** The pull request number, URL or branch already discussed in this session.
-3. **Open pull request for the current branch.** Use the branch of the working tree (`git branch --show-current`).
+1. **Typed number.** If the user typed a number (the `number` argument), look it up as a pull request in the target repository first. If it is an issue number, use the pull request linked to that issue (open linked pull requests only). If several linked pull requests are open, ask the user to choose.
+2. **Pull request already in the conversation.** The pull request number, URL or branch already discussed in this session, when it belongs to the target repository.
+3. **Open pull request for the current branch.** Use the branch of the target repository working tree (`git -C <path> branch --show-current`).
 4. **Pull request linked to the issue in the conversation.** If the conversation is about an issue, use the open pull request linked to that issue.
 
 If none of these resolve a pull request, or several pull requests match, ask the user with the candidate list (number, title, URL) and wait for an answer. Do not guess.
 
 Once resolved, name the chosen pull request before starting the flow: number, title, URL, head branch and base branch.
 
-Use the lookup commands in `.workbench/workflow/skills/github-issues/references/pr-review.md` ("Pull request lookup").
+Use the lookup commands in `.workbench/workflow/skills/github-issues/references/pr-review.md` ("Pull request lookup"), with `--repo {owner}/{repo}` and `git -C <path>` for git commands.
 
 ## Shared rules
 
@@ -53,7 +63,7 @@ Inputs: optional `number`, boolean `auto` (`--auto`), boolean `full` (`--full`).
 
 ### Step 1 — Resolve and name the pull request
 
-Resolve the pull request as described in "Pull request resolution" and name it. Remember its `headRefOid` (the current head commit) and `headRefName` (head branch).
+Resolve the target repository and pull request as described in "Target repository" and "Pull request resolution", and name the pull request. Remember the repository's `{owner}/{repo}` and local `<path>`, and the pull request's `headRefOid` (the current head commit) and `headRefName` (head branch).
 
 ### Step 2 — Determine first run or later run
 
@@ -62,7 +72,7 @@ Read the pull request's reviews and find the latest marked review (the newest su
 - **No marked review** → this is a first run: review the whole pull request.
 - **Marked review found** → this is a later run. Its `commit_id` is the recorded commit.
   - If `--full` is passed, or the recorded commit is `null`, or the recorded commit is not in the head branch's history (force-pushed or rewritten history), review the whole pull request.
-  - Otherwise review only the code pushed since the recorded commit: the diff from the recorded commit to the current head (`git diff <recorded>..<head>` after `git fetch origin <headRefName>`), plus any context in the affected files that the change depends on. Fixes can introduce new problems, so review the new code as carefully as the whole pull request.
+  - Otherwise review only the code pushed since the recorded commit: the diff from the recorded commit to the current head (`git -C <path> diff <recorded>..<head>` after `git -C <path> fetch origin <headRefName>`), plus any context in the affected files that the change depends on. Fixes can introduce new problems, so review the new code as carefully as the whole pull request.
 
 ### Step 3 — Check every open review thread (later runs)
 
@@ -123,14 +133,14 @@ Input: optional `number`.
 
 ### Step 1 — Resolve and name the pull request
 
-Resolve the pull request as described in "Pull request resolution" and name it.
+Resolve the target repository and pull request as described in "Target repository" and "Pull request resolution", and name the pull request. Remember the repository's `{owner}/{repo}` and local `<path>`.
 
 ### Step 2 — Check the working tree
 
 Before changing anything:
 
-- The current branch (`git branch --show-current`) must be the pull request's `headRefName`.
-- The working tree must be clean (`git status --porcelain` is empty).
+- The current branch in the target repository (`git -C <path> branch --show-current`) must be the pull request's `headRefName`.
+- The working tree must be clean (`git -C <path> status --porcelain` is empty).
 
 If the branch does not match or the tree is not clean, stop, make no changes, and ask the user to switch to the head branch or clean the tree, then re-run. Do not commit, stash or switch branches on your own.
 

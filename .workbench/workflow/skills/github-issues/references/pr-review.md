@@ -6,7 +6,7 @@ Review comments and threads are GitHub-only. On Windows PowerShell, use the form
 
 ## Pull request lookup
 
-All lookups take `{owner}/{repo}`. Replace `{o}`/`{r}` with the resolved owner and repo.
+All lookups take `{owner}/{repo}`. Replace `{o}`/`{r}` with the resolved target repository's owner and repo, and `<path>` with its local path. Resolve the target repository first, as described under "Target repository" in `.workbench/workflow/skills/pr-review-fix/SKILL.md`.
 
 ### Typed number: pull request or issue
 
@@ -30,10 +30,10 @@ Use the same linked-pull-request query for the issue number from the conversatio
 
 ### Open pull request for the current branch
 
-Read the current branch with `git branch --show-current`, then:
+Read the current branch in the target repository with `git -C <path> branch --show-current`, then:
 
 ```bash
-gh pr list --head "{branch}" --state open --json number,title,url,headRefName,headRefOid,baseRefName
+gh pr list --repo {o}/{r} --head "{branch}" --state open --json number,title,url,headRefName,headRefOid,baseRefName
 ```
 
 ### Pull request details for naming
@@ -83,9 +83,11 @@ No marked review means this is a first run.
 
 Check whether the recorded commit is still in the head branch history:
 
+Run these in the target repository's local path `<path>`:
+
 ```bash
-git fetch origin {headRefName}
-git merge-base --is-ancestor "{recorded_commit}" "{head_sha}"
+git -C <path> fetch origin {headRefName}
+git -C <path> merge-base --is-ancestor "{recorded_commit}" "{head_sha}"
 ```
 
 `git merge-base --is-ancestor` exits 0 when the commit is an ancestor of the head commit, and non-zero when it is not (force-pushed or rewritten history) or the commit is unknown. A non-zero exit means the recorded commit is gone — do a full review. `git rev-parse --verify "{recorded_commit}^{commit}"` alone only checks that the object exists locally; the ancestry check is what matters.
