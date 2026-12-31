@@ -42,4 +42,4 @@ For each issue, distill the gathered information into a concise understanding co
 
 ## Output
 
-Output the synthesised context inline in the caller's conversation for the supplied issue IDs, including each issue ID and title so the caller can present or use it.
+Keep the synthesised context for the caller without printing it, including each issue ID and title so the caller can present or use it. Let each command decide what to show.

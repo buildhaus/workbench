@@ -16,7 +16,7 @@ The optional stop-step input is case-insensitive at input, normalized to lowerca
 
 ## Issue Load
 
-Before resolving the flow, retrieve the issue by the provided issue ID and read its description and labels. This is for flow resolution; the fuller context build happens later, after validation (see "Issue Context Build").
+Before resolving the flow, retrieve the issue by the provided issue ID and read its description and labels. This is for flow resolution; the fuller context build is separate (see "Issue Context Build").
 
 ## Workflow Resolution
 
@@ -192,7 +192,7 @@ If the remote is unavailable, use the existing local or remote-tracking default 
 
 ## Prepare Branch Check
 
-`/implement` runs the Prepare Branch Check itself, without starting an agent, once at the start of every run, whatever the issue's status, after the Issue Context Build and before any agent or review gate runs, including when resuming at a later status or from `needs-revision` (for example on another computer):
+`/implement` runs the Prepare Branch Check itself, without starting an agent, once at the start of every run, whatever the issue's status, after the Issue Context Build when one is needed (see "Issue Context Build") and before any agent or review gate runs, including when resuming at a later status or from `needs-revision` (for example on another computer):
 
 1. Run `git branch --show-current` in the current session directory.
 2. If the current branch matches `feature/{issue-id}-*`, the session is already on this issue's branch. Do not run `prepare` early from this check and do not mark it as skipped; record that the branch check found the session already on the issue branch in the run report. When the flow reaches `prepare` in its usual position, run it even though the session is already on the issue's branch, so projects added by a later plan are still loaded.
@@ -231,7 +231,7 @@ Stop-step validation, progression and the `review` alias are unchanged and ignor
 
 ## Issue Context Build
 
-At the start of every `/implement` run, whatever the issue's status, after Flow Validation, `status-ticket` validation and stop-step validation, and before the Prepare Branch Check and any agent or review gate, perform the **Issue Context Build**. It applies to every fresh-session run, including resumes from a later status and resumes from `needs-revision`.
+Perform the **Issue Context Build** on every `/implement` run, whatever the issue's status, including resumes from a later status and resumes from `needs-revision`, once dispatch has found a step or review gate to run (see "Dispatch" and "Run Contract Per Step"). Do not build when dispatch finds nothing to run — for example status `decomposed`, an issue that has finished the workflow, or no remaining enabled step with a satisfied condition. When a build is needed, run it after Flow Validation, `status-ticket` validation, stop-step validation and dispatch selection, and before the Prepare Branch Check and any agent or review gate.
 
 - Decide from the session conversation whether prior knowledge of the issue is sufficient. Build when the session has none (a fresh session), or what it has is partial or unclear. Skip when `/context` or an earlier `/implement` context build in the same session already covers the issue. There is no formal completeness check and no override flag.
 - When a build is needed, announce `Building issue context` to the user before gathering.
@@ -244,7 +244,7 @@ At the start of every `/implement` run, whatever the issue's status, after Flow 
 
 Before points 1-9, apply the **condition gate** (forward dispatch only): when a step reached by forward dispatch is enabled and its non-empty condition is clearly false per "Step Conditions", announce the skip, record outcome `skipped`, do not run points 1-9 (no step-start announcement, no agent spawn, no status, no gates), and continue to the next candidate.
 
-At the start of every `/implement` run (including resumes), after flow, `status-ticket` and stop-step validation, perform the **Issue Context Build** (see "Issue Context Build"), then before point 1 of the first step or review gate to run perform the **Prepare Branch Check** (see "Prepare Branch Check"): it checks the current branch itself without spawning an agent, runs `prepare` first when the step about to run comes after `prepare` in the flow and the session is not already on the issue's branch, and moves the session to the returned worktree path only when the session is not already there. When the flow reaches `prepare` in its usual position it runs even if the session is already on the issue's branch, so missing changed projects are loaded; when the step about to run comes at or before `prepare`, `prepare` runs in its usual flow position instead.
+At the start of every `/implement` run (including resumes), perform the **Issue Context Build** when dispatch has found a step or review gate to run (see "Issue Context Build"), then perform the **Prepare Branch Check** (see "Prepare Branch Check") before point 1 of that step or review gate.
 
 For each step that passes the condition gate, the orchestrator must:
 
@@ -360,9 +360,9 @@ For a step whose agent supports a propose/apply split (a `submit` step, or any s
 When a workflow agent asks a question:
 
 - Read the agent's freeform output for question indicators.
-- Answer from the built issue context first, and fetch additional details from the PM tool on demand when a question is not covered by it. Newer documents and the user's own messages take precedence over the snapshot; re-read the relevant document when it has changed since the build.
 - First apply orchestrator strategy from `.workbench/settings.yml`.
 - Auto-answer only when confidence is high and the question is non-critical.
+- Use the issue context as the source for auto-answers, and fetch more from the PM tool if it isn't covered. Newer documents and the user's own messages take precedence over the snapshot; re-read the relevant document when it has changed since the build.
 - Keep auto-answers minimal, scoped and extensible.
 - Escalate to the user when the question is blocking, critical, or high-impact.
 - Ask one targeted escalation question at a time.
@@ -392,7 +392,7 @@ Stop immediately when any of the following occurs:
 - `status-ticket` is `decomposed` (terminal — issue has been split into sub-issues; list the sub-issues and run `/implement` on individual sub-issues instead)
 - `status-ticket` validation fails (multiple values or invalid value)
 - Stop-step validation fails (unknown step, or requested step is earlier than current progression)
-- The main issue or its linked documents cannot be read during the Issue Context Build (for example a PM or issue error) — never continue without context. A parent or sub-issue that cannot be read is only a warning; continue gathering.
+- The Issue Context Build fails (see "Issue Context Build")
 - A review verdict is `escalate`
 - A review requests revision after `max_review_rounds` revisions in this run
 - Moving the session to the prepared worktree fails (report the worktree path, the branch and the move failure, and stop)
@@ -403,7 +403,7 @@ Failure reporting detail:
 
 - On `failed`: stop immediately and show the failing step, concise reason and safe diagnostic summary.
 - On unresolved `blocked`: stop immediately and report the pending decision.
-- On Issue Context Build failure (main issue or its linked documents unreadable): stop immediately and report the concise reason and safe diagnostic summary; never continue without context. A parent or sub-issue read failure is reported as a warning and the run continues.
+- On Issue Context Build failure: stop immediately and report the concise reason and safe diagnostic summary (see "Issue Context Build").
 - Review escalation stops as for `blocked`.
 - Never run subsequent agents after a stop condition.
 
