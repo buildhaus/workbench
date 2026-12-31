@@ -1,8 +1,6 @@
 import {
   SelectRenderable,
-  SelectRenderableEvents,
   InputRenderable,
-  InputRenderableEvents,
   TextRenderable,
   BoxRenderable,
   type CliRenderer,
@@ -11,6 +9,7 @@ import {
 import { getRepos, type GhRepo } from "../utils/gh.ts"
 import { createSpinner } from "../utils/spinner.ts"
 import { theme } from "../theme"
+import { attachFilterableList } from "./filterableList.ts"
 
 const SCREEN_ID = "repo-select-screen"
 const KEY_HINT_TEXT = "Type to filter | Up/Down to navigate | Space to toggle | Enter to confirm"
@@ -110,10 +109,7 @@ export async function showRepoSelect(
     selectionHint.fg = selectionWarning ? theme.tokens.error.fg : theme.tokens.subtitle.fg
   }
 
-  // Current filtered repo indices
-  let filteredIndices: number[] = repos.map((_, i) => i)
-
-  function buildOptions(): { name: string; description: string; value: number }[] {
+  function buildOptions(filteredIndices: number[]): { name: string; description: string; value: number }[] {
     return filteredIndices.map((repoIdx) => ({
       name: `${selected.has(repoIdx) ? "[x]" : "[ ]"} ${repos[repoIdx].name}`,
       description: repos[repoIdx].url,
@@ -126,32 +122,25 @@ export async function showRepoSelect(
     content: repos.length === 0 && requireSelection ? NO_REPOS_REQUIRED_TEXT : EMPTY_STATE_TEXT,
     fg: theme.tokens.subtitle.fg,
   })
-  emptyState.visible = filteredIndices.length === 0
+  emptyState.visible = repos.length === 0
 
   const selectList = new SelectRenderable(renderer, {
     id: "repo-select-list",
     width: 60,
     height: 15,
-    options: buildOptions(),
+    options: buildOptions(repos.map((_, i) => i)),
     selectedIndex: 0,
   })
 
-  function applyFilter(value: string): void {
-    const currentIdx = selectList.getSelectedIndex()
-    const previousRepoIdx = filteredIndices[currentIdx]
-
-    filteredIndices = repos.reduce<number[]>((acc, r, i) => {
-      if (r.name.toLowerCase().includes(value.toLowerCase())) acc.push(i)
-      return acc
-    }, [])
-
-    selectList.options = buildOptions()
-    emptyState.visible = filteredIndices.length === 0
-
-    selectList.selectedIndex = Math.max(0, filteredIndices.indexOf(previousRepoIdx))
-  }
-
-  filterInput.on(InputRenderableEvents.INPUT, applyFilter)
+  const listController = attachFilterableList({
+    filterInput,
+    selectList,
+    items: repos,
+    buildOptions,
+    onFilterChange: (filteredIndices) => {
+      emptyState.visible = filteredIndices.length === 0
+    },
+  })
 
   function confirm(): void {
     renderer.keyInput.off("keypress", keypressHandler)
@@ -178,8 +167,7 @@ export async function showRepoSelect(
         } else {
           selected.add(repoIdx)
         }
-        selectList.options = buildOptions()
-        selectList.selectedIndex = currentIdx
+        listController.refreshOptions()
         if (selected.size > 0) {
           selectionWarning = false
         }

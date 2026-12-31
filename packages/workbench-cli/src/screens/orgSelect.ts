@@ -1,8 +1,6 @@
 import {
   SelectRenderable,
-  SelectRenderableEvents,
   InputRenderable,
-  InputRenderableEvents,
   TextRenderable,
   BoxRenderable,
   type CliRenderer,
@@ -11,8 +9,11 @@ import {
 import { getOrgs, type GhOrg } from "../utils/gh.ts"
 import { createSpinner } from "../utils/spinner.ts"
 import { theme } from "../theme"
+import { attachFilterableList } from "./filterableList.ts"
 
 const SCREEN_ID = "org-select-screen"
+const KEY_HINT_TEXT = "Type to filter | Up/Down to navigate | Enter to select"
+const EMPTY_STATE_TEXT = "No organisations match"
 
 export async function showOrgSelect(
   renderer: CliRenderer,
@@ -60,7 +61,7 @@ export async function showOrgSelect(
 
   const hint = new TextRenderable(renderer, {
     id: "org-hint",
-    content: "Type to filter | Tab to switch focus | Enter to select",
+    content: KEY_HINT_TEXT,
     fg: theme.tokens.subtitle.fg,
   })
   container.add(hint)
@@ -75,53 +76,58 @@ export async function showOrgSelect(
     focusedBackgroundColor: theme.tokens.input.focusedBackground,
   })
 
-  const allOptions = orgs.map((o) => ({
+  const orgOptions = orgs.map((o) => ({
     name: o.login,
     description: o.description || "",
     value: o.login,
   }))
 
+  const emptyState = new TextRenderable(renderer, {
+    id: "org-empty",
+    content: EMPTY_STATE_TEXT,
+    fg: theme.tokens.subtitle.fg,
+  })
+  emptyState.visible = orgOptions.length === 0
+
   const selectList = new SelectRenderable(renderer, {
     id: "org-select-list",
     width: 50,
     height: 15,
-    options: allOptions,
+    options: orgOptions,
     selectedIndex: 0,
   })
 
-  filterInput.on(InputRenderableEvents.CHANGE, (value: string) => {
-    const filtered = allOptions.filter((o) =>
-      o.name.toLowerCase().includes(value.toLowerCase())
-    )
-    selectList.options = filtered.length > 0 ? filtered : allOptions
+  attachFilterableList({
+    filterInput,
+    selectList,
+    items: orgOptions,
+    buildOptions: (filteredIndices) => filteredIndices.map((i) => orgOptions[i]),
+    onFilterChange: (filteredIndices) => {
+      emptyState.visible = filteredIndices.length === 0
+    },
   })
 
-  let listFocused = false
-
   const keypressHandler = (key: KeyEvent) => {
-    if (key.name === "tab") {
-      if (!listFocused) {
-        filterInput.blur()
-        selectList.focus()
-        listFocused = true
-      } else {
-        selectList.blur()
-        filterInput.focus()
-        listFocused = false
-      }
+    if (key.name === "up") {
+      key.preventDefault()
+      selectList.moveUp()
+    } else if (key.name === "down") {
+      key.preventDefault()
+      selectList.moveDown()
+    } else if (key.name === "return" || key.name === "enter") {
+      key.preventDefault()
+      const currentIdx = selectList.getSelectedIndex()
+      const currentOpts = selectList.options
+      if (currentIdx < 0 || currentIdx >= currentOpts.length) return
+      const option = currentOpts[currentIdx]
+      renderer.keyInput.off("keypress", keypressHandler)
+      container.visible = false
+      onSelect(option.value as string)
     }
   }
 
-  selectList.on(
-    SelectRenderableEvents.ITEM_SELECTED,
-    (_index: number, option: { value: string }) => {
-      renderer.keyInput.off("keypress", keypressHandler)
-      container.visible = false
-      onSelect(option.value)
-    }
-  )
-
   container.add(filterInput)
+  container.add(emptyState)
   container.add(selectList)
 
   renderer.keyInput.on("keypress", keypressHandler)
