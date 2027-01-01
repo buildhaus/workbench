@@ -197,14 +197,16 @@ Translate the generic document titles to dashed attachment filenames (a colon is
 
 ### Creating Documents
 
-1. Create a unique per-invocation temporary directory in the OS temp directory and write the Markdown content to a file named with the attachment file name.
-   - POSIX: `TMPDIR=$(mktemp -d)` and remove it with a `trap` on exit.
-   - Windows PowerShell: create a unique folder under `$env:TEMP` and delete it in a `finally` block.
+1. Create a unique per-invocation temporary directory in the OS temp directory in its own shell call and write the Markdown content to a file named with the attachment file name.
+   - Keep the directory's literal path and pass it explicitly to later calls. Each shell call can start a new shell, so do not rely on a `trap` or `finally` set in the creating call and do not assign to `TMPDIR` or another system environment variable.
+   - POSIX: `mktemp -d`.
+   - Windows PowerShell: create a unique folder under `$env:TEMP`.
+   - Delete the directory in an explicit final step on both success and failure (see [Temporary Files](#temporary-files)).
 2. Call the deferred `uploadAttachmentToJiraIssue` through `executeWrite` (confirm the exact name and arguments via `discover`) with `{ issueIdOrKey, filePath }`. The response returns an `uploadCommand` (a short-lived `curl` command targeting `https://api.media.atlassian.com`), plus `collection` and `fileName`.
 3. Run the returned command. Use `curl` on POSIX and `curl.exe` on Windows PowerShell (because `curl` may be an alias for a different command). The response JSON contains the media `fileId` (often `data.id` or `id`).
 4. Call `uploadAttachmentToJiraIssue` again with `{ issueIdOrKey, fileId }` to attach the uploaded file to the ticket.
 5. **Expiry and retry (D7)**: upload links work once and expire after about two minutes. On any non-2xx response from the media host, a missing file ID, or a phase-2 unknown-fileId failure, request a fresh upload link by repeating from step 2 and retry **once**. If the retry fails, stop and report the error actionably.
-6. Never send file bytes through the model. Clean up the temporary directory after use on both success and failure (see [Temporary Files](#temporary-files)).
+6. Never send file bytes through the model. In an explicit final step, delete the temporary directory after use on both success and failure (see [Temporary Files](#temporary-files)). If an earlier step fails, still run the explicit deletion step before reporting the failure.
 
 ### Fetching Documents
 
@@ -216,11 +218,12 @@ Translate the generic document titles to dashed attachment filenames (a colon is
 4. Download each needed attachment with the deferred `downloadJiraIssueAttachment({ cloudId, attachmentId })` through `executeRead` (confirm exact runner/arguments via `discover`). It returns a short-lived signed URL on `api.media.atlassian.com` and a local save command.
    - Fetch without an `Authorization` header (the URL is signed).
    - Pin the request host to `api.media.atlassian.com`; reject any other host.
-5. Save the downloaded file into the per-invocation temporary directory, read the file, then delete it. Clean up the temporary directory after use.
+5. Save the downloaded file into the per-invocation temporary directory, read the file, then delete the directory in an explicit final step on both success and failure (see [Temporary Files](#temporary-files)).
 
 ### Temporary Files
 
-- Create a unique temporary directory per invocation in the OS temp directory (`mktemp -d` with a `trap` cleanup on POSIX; `$env:TEMP` plus a unique folder with `try/finally` cleanup in PowerShell). Delete it on both success and failure.
+- Create a unique temporary directory per invocation in one shell call in the OS temp directory (`mktemp -d` on POSIX; a unique folder under `$env:TEMP` in PowerShell). Keep its literal path and pass it to later calls.
+- Delete the directory in an explicit final step on both success and failure. Each shell call can start a new shell, so a `trap` or `finally` block from the creating call does not survive to the later upload or download calls. Do not set or override `TMPDIR` or another system environment variable.
 - Never write temporary files into the repository or worktree, and never leave files behind after a failure.
 
 ### Deleting Documents
@@ -315,5 +318,5 @@ Jira issues are referenced in pull requests as `Issue: {key}` (plus the issue UR
 - **Missing tools are blockers**: if a required Jira MCP operation — especially the attachment upload/download/deletion operations or issue/project metadata — is missing in a harness, report a blocker naming the missing operation and stop. Do not invent alternative paths.
 - **Errors**: surface Jira MCP error messages actionably; never fail silently.
 - **Platform commands**:
-  - Windows PowerShell uses `curl.exe` for the upload command because `curl` may be an alias for a different command. Check `$LASTEXITCODE` after native commands, use `$env:TEMP` for temporary files, and put cleanup in a `finally` block (PowerShell 5.1 does not support `&&`).
-  - macOS and Linux use `curl` and `mktemp -d` with a `trap` cleanup. Temporary files are always deleted on success and failure.
+  - Windows PowerShell uses `curl.exe` for the upload command because `curl` may be an alias for a different command. Check `$LASTEXITCODE` after native commands, create temporary folders under `$env:TEMP`, and delete them in an explicit final step on success and failure (PowerShell 5.1 does not support `&&`; do not rely on a `finally` block in the creating call).
+  - macOS and Linux use `curl` and `mktemp -d`, keeping the literal directory path and deleting it in an explicit final step on success and failure rather than a `trap` in the creating call. Temporary files are always deleted on success and failure.
