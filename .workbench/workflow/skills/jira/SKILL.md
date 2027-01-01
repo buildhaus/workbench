@@ -25,7 +25,8 @@ Atlassian's MCP server exposes some tools directly (primary tools such as `getJi
 
 | Generic Operation | Jira MCP Operation |
 |---|---|
-| Retrieve an issue | `getJiraIssue` with `cloudId` and the issue key; request `summary`, `description`, `labels`, `issuetype`, `parent`, `project`, `status` (read-only) and `attachment` fields — `getJiraIssue({ cloudId, issueIdOrKey, fields })` |
+| Retrieve an issue | `getJiraIssue` with `cloudId` and the issue key; request `summary`, `description`, `labels`, `issuetype`, `parent`, `project`, `status` (read-only) and `attachment` fields — `getJiraIssue({ cloudId, issueIdOrKey, fields })` — plus `listJiraIssueComments({ cloudId, issueIdOrKey })` (paged) |
+| List issue comments | `listJiraIssueComments({ cloudId, issueIdOrKey })` — read every page until `isLast` is true |
 | Retrieve an issue with relations | `getJiraIssue` with `cloudId` including `parent` and `issuetype`; select parent/children using JQL with `searchJiraIssuesUsingJql` and `cloudId` (for example `searchJiraIssuesUsingJql({ cloudId, jql: "parent = {key}" })`) |
 | Update an issue | `editJiraIssue` with `cloudId` |
 | Overwrite issue description | `editJiraIssue` with `cloudId` and the full new description |
@@ -69,7 +70,7 @@ Resolve the Jira site and its `cloudId` once at the start of the command or `/im
 2. **Explicit site in the prompt**: use the supplied site and `cloudId` directly; ignore the cache.
 3. **Key only, single-site account**: use the account's only site and resolve its `cloudId`.
 4. **Key only, several sites**: ask once which site to use and reuse the answer for the current command or `/implement` run. Cache the chosen site and its `cloudId` in a short-lived per-worktree cache under the worktree's git directory (for example `<git-dir>/workbench-jira-site.json`, 30-minute TTL, storing `site` and `cloudId`). Use `git rev-parse --git-dir` (not `--git-common-dir`) so concurrent worktrees do not share one cache file. When the cache is missing or expired, ask again. A later run may ask again. No setting is added. Once resolved, pass the site and `cloudId` in every spawned agent prompt so a long `/implement` run does not depend on the cache staying alive.
-5. Resolve `cloudId` from the selected site (accessible resources) before the first Jira call when it was not supplied. Pass `cloudId` to every site-specific operation — `getJiraIssue`, `editJiraIssue`, `createJiraIssue`, `searchJiraIssuesUsingJql`, project issue-type metadata and every attachment operation (upload, download, delete). The accessible-resources lookup that resolves `cloudId` is the only exception. Never call a site-specific Jira operation without `cloudId`.
+5. Resolve `cloudId` from the selected site (accessible resources) before the first Jira call when it was not supplied. Pass `cloudId` to every site-specific operation — `getJiraIssue`, `listJiraIssueComments`, `editJiraIssue`, `createJiraIssue`, `searchJiraIssuesUsingJql`, project issue-type metadata and every attachment operation (upload, download, delete). The accessible-resources lookup that resolves `cloudId` is the only exception. Never call a site-specific Jira operation without `cloudId`.
 
 ### Repo Resolution
 
@@ -77,9 +78,10 @@ Jira has no `owner/repo`. Repository resolution is **not applicable**; the equiv
 
 ## Retrieving Issue Content
 
-A "retrieve issue" operation returns the issue's summary, description, labels, issue type, parent, project, Jira status and attachments.
+A "retrieve issue" operation returns the issue's summary, description, comments, labels, issue type, parent, project, Jira status and attachments.
 
 - **Issue fields used**: `summary` (title), `description`, `labels`, `issuetype` (issue type, including `Epic`), `parent` (for child issues), `project` (project key and ID), `status` (read-only if present) and `attachment`.
+- **Comments**: read them with `listJiraIssueComments({ cloudId, issueIdOrKey })`, reading every page until `isLast` is true. Comments are an input alongside the description and attachments; requirements may live only in comments.
 - **Jira's own status is ignored** for workflow state — Workbench tracks status with `status:` labels. Never read Jira's status field to decide workflow state and never change it.
 - **Attachments**: list them with `getJiraIssue({ cloudId, issueIdOrKey, fields: ["attachment"] })`. Attachments are the Workbench documents. Select the latest of each type as described in [Fetching Documents](#fetching-documents). Do not dump every attachment into context.
 - Original requirement context may live in the issue description, its comments or its attachments.
