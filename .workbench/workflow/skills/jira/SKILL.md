@@ -25,18 +25,18 @@ Atlassian's MCP server exposes some tools directly (primary tools such as `getJi
 
 | Generic Operation | Jira MCP Operation |
 |---|---|
-| Retrieve an issue | `getJiraIssue` with the issue key; request `summary`, `description`, `labels`, `issuetype`, `parent`, `project`, `status` (read-only) and `attachment` fields — `getJiraIssue({ issueIdOrKey, fields })` |
-| Retrieve an issue with relations | `getJiraIssue` including `parent` and `issuetype`; select parent/children using JQL with `searchJiraIssuesUsingJql` (for example `parent = {key}`) |
-| Update an issue | `editJiraIssue` |
-| Overwrite issue description | `editJiraIssue` with the full new description |
-| Update issue labels | `editJiraIssue` with the **complete** new labels list — Jira replaces the whole list, so include every preserved label |
-| List documents for an issue | `getJiraIssue({ issueIdOrKey, fields: ["attachment"] })` — the response lists the issue's attachments |
+| Retrieve an issue | `getJiraIssue` with `cloudId` and the issue key; request `summary`, `description`, `labels`, `issuetype`, `parent`, `project`, `status` (read-only) and `attachment` fields — `getJiraIssue({ cloudId, issueIdOrKey, fields })` |
+| Retrieve an issue with relations | `getJiraIssue` with `cloudId` including `parent` and `issuetype`; select parent/children using JQL with `searchJiraIssuesUsingJql` and `cloudId` (for example `searchJiraIssuesUsingJql({ cloudId, jql: "parent = {key}" })`) |
+| Update an issue | `editJiraIssue` with `cloudId` |
+| Overwrite issue description | `editJiraIssue` with `cloudId` and the full new description |
+| Update issue labels | `editJiraIssue` with `cloudId` and the **complete** new labels list — Jira replaces the whole list, so include every preserved label |
+| List documents for an issue | `getJiraIssue({ cloudId, issueIdOrKey, fields: ["attachment"] })` — the response lists the issue's attachments |
 | Retrieve a document | Download the attachment with `downloadJiraIssueAttachment({ cloudId, attachmentId })` (deferred; confirm via `discover`), then read the downloaded Markdown file (see [Fetching Documents](#fetching-documents)) |
-| Create a document | Upload the Markdown file with the two-call `uploadAttachmentToJiraIssue` flow (deferred; confirm via `discover`, see [Creating Documents](#creating-documents)) |
-| Delete a document (`/revert`) | Deferred `deleteJiraIssueAttachment` (runner likely `executeDestructive`; confirm via `discover`) — see [Deleting Documents](#deleting-documents) |
-| Create a sub-issue/child | `createJiraIssue` with fields including the child issue type and the parent link to the epic key (confirm the exact parent field via `discover` when it is not exposed directly) |
-| List sub-issues | `searchJiraIssuesUsingJql` with `parent = {key}` (or the relationship returned by `getJiraIssue`) |
-| List project issue types | Deferred project metadata operation `listJiraProjectIssueTypesMetadata` (confirm exact name via `discover`) |
+| Create a document | Upload the Markdown file with the two-call `uploadAttachmentToJiraIssue` flow using `cloudId` (deferred; confirm via `discover`, see [Creating Documents](#creating-documents)) |
+| Delete a document (`/revert`) | Deferred `deleteJiraIssueAttachment({ cloudId, attachmentId })` (runner likely `executeDestructive`; confirm via `discover`) — see [Deleting Documents](#deleting-documents) |
+| Create a sub-issue/child | `createJiraIssue` with `cloudId` and fields including the child issue type and the parent link to the epic key (confirm the exact parent field via `discover` when it is not exposed directly) |
+| List sub-issues | `searchJiraIssuesUsingJql` with `cloudId` and `parent = {key}` (or the relationship returned by `getJiraIssue`) |
+| List project issue types | Deferred project metadata operation `listJiraProjectIssueTypesMetadata` with `cloudId` (confirm exact name via `discover`) |
 | Resolve site/cloudId | `getAccessibleAtlassianResources` to map the site to its `cloudId` |
 | Create a label | Not required — Jira creates labels implicitly when added to an issue (see [Ensure-Label-Exists](#ensure-label-exists)) |
 
@@ -60,7 +60,7 @@ Resolve the Jira site and its `cloudId` once at the start of the command or `/im
 2. **Explicit site in the prompt**: use the supplied site and `cloudId` directly; ignore the cache.
 3. **Key only, single-site account**: use the account's only site and resolve its `cloudId`.
 4. **Key only, several sites**: ask once which site to use and reuse the answer for the current command or `/implement` run. Cache the chosen site and its `cloudId` in a short-lived per-worktree cache under the worktree's git directory (for example `<git-dir>/workbench-jira-site.json`, 30-minute TTL, storing `site` and `cloudId`). Use `git rev-parse --git-dir` (not `--git-common-dir`) so concurrent worktrees do not share one cache file. When the cache is missing or expired, ask again. A later run may ask again. No setting is added. Once resolved, pass the site and `cloudId` in every spawned agent prompt so a long `/implement` run does not depend on the cache staying alive.
-5. Resolve `cloudId` from the selected site (accessible resources) when it was not supplied, because Jira calls and attachment downloads require it.
+5. Resolve `cloudId` from the selected site (accessible resources) before the first Jira call when it was not supplied. Pass `cloudId` to every site-specific operation — `getJiraIssue`, `editJiraIssue`, `createJiraIssue`, `searchJiraIssuesUsingJql`, project issue-type metadata and every attachment operation (upload, download, delete). The accessible-resources lookup that resolves `cloudId` is the only exception. Never call a site-specific Jira operation without `cloudId`.
 
 ### Repo Resolution
 
@@ -72,7 +72,7 @@ A "retrieve issue" operation returns the issue's summary, description, labels, i
 
 - **Issue fields used**: `summary` (title), `description`, `labels`, `issuetype` (issue type, including `Epic`), `parent` (for child issues), `project` (project key and ID), `status` (read-only if present) and `attachment`.
 - **Jira's own status is ignored** for workflow state — Workbench tracks status with `status:` labels. Never read Jira's status field to decide workflow state and never change it.
-- **Attachments**: list them with `getJiraIssue({ issueIdOrKey, fields: ["attachment"] })`. Attachments are the Workbench documents. Select the latest of each type as described in [Fetching Documents](#fetching-documents). Do not dump every attachment into context.
+- **Attachments**: list them with `getJiraIssue({ cloudId, issueIdOrKey, fields: ["attachment"] })`. Attachments are the Workbench documents. Select the latest of each type as described in [Fetching Documents](#fetching-documents). Do not dump every attachment into context.
 - Original requirement context may live in the issue description, its comments or its attachments.
 
 ## Status Management
@@ -129,7 +129,7 @@ Editing labels in Jira replaces the whole list. Always read the current labels f
 
 When updating the issue status:
 
-1. Resolve the issue and fetch its current labels with `getJiraIssue`.
+1. Resolve the issue and fetch its current labels with `getJiraIssue`, passing `cloudId`.
 2. Validate current `status:` state using the same Status Guard model:
    - `none` is valid
    - one allowed value is valid
@@ -146,13 +146,13 @@ Status-ticket validation failed
 
 4. Confirm the new status is allowed by the resolved workflow.
 5. Compute `preserved` = every current label whose name does not match `/^status:/i`.
-6. Write the whole list in one `editJiraIssue` call: `[...preserved, "status:{new_status}"]`. Never send a partial label list and never drop a non-status label.
+6. Write the whole list in one `editJiraIssue({ cloudId, ... })` call: `[...preserved, "status:{new_status}"]`. Never send a partial label list and never drop a non-status label.
 7. Treat the label-list update as atomic: it swaps the old status label(s) for the new one without an intermediate zero-status state. There is no separate ensure/create step because Jira creates labels implicitly (see [Ensure-Label-Exists](#ensure-label-exists)).
 
 **Example**: Issue has labels `["status:researched", "Improvement"]`. Setting status to `"planned"`:
 - Validate `status:researched` is allowed
 - Keep `"Improvement"` (non-status label)
-- Write the whole list `["Improvement", "status:planned"]` in one `editJiraIssue` call
+- Write the whole list `["Improvement", "status:planned"]` in one `editJiraIssue({ cloudId, ... })` call
 - Never send `["status:planned"]` alone — that would drop `"Improvement"`
 
 ### Ensure-Label-Exists
@@ -165,7 +165,7 @@ To remove the status entirely (returning the issue to the original state before 
 
 1. Retrieve the issue and validate the current `status:` state with the same Status Guard model (malformed pre-state stops with the status-validation error and modifies nothing).
 2. Compute `preserved` = every current label whose name does not match `/^status:/i`.
-3. Write `preserved` only (no `status:` label added) in one `editJiraIssue` call. Preserve every non-status label.
+3. Write `preserved` only (no `status:` label added) in one `editJiraIssue({ cloudId, ... })` call. Preserve every non-status label.
 
 ### Epic And Decomposed Status
 
@@ -196,7 +196,7 @@ Translate the generic document titles to dashed attachment filenames (a colon is
 - Translate generic agent titles from `Prefix: {key} - ...` to `Prefix - {key} - ....md`. Titles without a topic translate to `Prefix - {key}.md` instead; Execution Notes are `Execution Notes - {key}.md` or `Execution Notes - {key} (part N).md`.
 - Remove characters that are invalid in Windows file names from topics: `< > : " / \ | ? *`, control characters, and trailing dots or spaces. Replace them with a space or dash as appropriate and collapse repeated spaces.
 - Names must be unique on the ticket because Jira accepts two attachments with the same name. Include `(part N)` for follow-up/split-output parts when the source title has one, and round numbers for `Review` files. For `Implementation Report` use the timestamp in the name.
-- Before uploading, check the issue's existing attachments (`getJiraIssue` with `fields: ["attachment"]`) for the filename. If a collision remains, add a distinguishing suffix such as ` (2)` and recheck.
+- Before uploading, check the issue's existing attachments (`getJiraIssue({ cloudId, issueIdOrKey, fields: ["attachment"] })`) for the filename. If a collision remains, add a distinguishing suffix such as ` (2)` and recheck.
 - Never overwrite or replace an existing attachment.
 
 ### Creating Documents
@@ -206,15 +206,15 @@ Translate the generic document titles to dashed attachment filenames (a colon is
    - POSIX: `mktemp -d`.
    - Windows PowerShell: create a unique folder under `$env:TEMP`.
    - Delete the directory in an explicit final step on both success and failure (see [Temporary Files](#temporary-files)).
-2. Call the deferred `uploadAttachmentToJiraIssue` through `executeWrite` (confirm the exact name and arguments via `discover`) with `{ issueIdOrKey, filePath }`. The response returns an `uploadCommand` (a short-lived `curl` command targeting `https://api.media.atlassian.com`), plus `collection` and `fileName`.
+2. Call the deferred `uploadAttachmentToJiraIssue` through `executeWrite` (confirm the exact name and arguments via `discover`) with `{ cloudId, issueIdOrKey, filePath }`. The response returns an `uploadCommand` (a short-lived `curl` command targeting `https://api.media.atlassian.com`), plus `collection` and `fileName`.
 3. Run the returned command. Use `curl` on POSIX and `curl.exe` on Windows PowerShell (because `curl` may be an alias for a different command). The response JSON contains the media `fileId` (often `data.id` or `id`).
-4. Call `uploadAttachmentToJiraIssue` again with `{ issueIdOrKey, fileId }` to attach the uploaded file to the ticket.
+4. Call `uploadAttachmentToJiraIssue` again with `{ cloudId, issueIdOrKey, fileId }` to attach the uploaded file to the ticket.
 5. **Expiry and retry (D7)**: upload links work once and expire after about two minutes. On any non-2xx response from the media host, a missing file ID, or a phase-2 unknown-fileId failure, request a fresh upload link by repeating from step 2 and retry **once**. If the retry fails, stop and report the error actionably.
 6. Never send file bytes through the model. In an explicit final step, delete the temporary directory after use on both success and failure (see [Temporary Files](#temporary-files)). If an earlier step fails, still run the explicit deletion step before reporting the failure.
 
 ### Fetching Documents
 
-1. List the issue's attachments with `getJiraIssue({ issueIdOrKey, fields: ["attachment"] })`. Each attachment includes its name, id and created date. Do not dump every attachment into context.
+1. List the issue's attachments with `getJiraIssue({ cloudId, issueIdOrKey, fields: ["attachment"] })`. Each attachment includes its name, id and created date. Do not dump every attachment into context.
 2. Filter attachments by the dashed prefix for the document type. Match the canonical uppercase key at a prefix boundary: `{Prefix} - {key}` followed by ` - `, ` (` or `.md`. For example `Plan - PROJ-123 - topic.md`, `Execution Notes - PROJ-123.md` and `Execution Notes - PROJ-123 (part 2).md` match, while `PROJ-12` does not match `PROJ-123`.
 3. Select the latest attachment of each needed type:
    - Prefer the highest `(part N)` for multi-part follow-ups; a name without a part number is part 1.
@@ -234,7 +234,7 @@ Translate the generic document titles to dashed attachment filenames (a colon is
 
 Deletion is the explicit `/revert` exception to the append-only rule. It is **conditionally supported** and depends on both an MCP capability and a Jira project permission.
 
-1. List the issue's attachments with `getJiraIssue({ issueIdOrKey, fields: ["attachment"] })`.
+1. List the issue's attachments with `getJiraIssue({ cloudId, issueIdOrKey, fields: ["attachment"] })`.
 2. Select only Workbench-created attachments whose names match the reverted dashed prefixes (including `(part N)` and round variants), using the same `{Prefix} - {key}` boundary rule as [Fetching Documents](#fetching-documents) (` - `, ` (` or `.md`). Never delete:
    - `Original PRD - {key}.md` files;
    - attachments Workbench did not create (any filename that is not a Workbench document name for this issue);
@@ -242,7 +242,7 @@ Deletion is the explicit `/revert` exception to the append-only rule. It is **co
 3. **Permission (R2, R3)**: deletion requires two layers:
    - **MCP capability**: `deleteJiraIssueAttachment` belongs to the `delete_jira` permission group, which is disabled by default. An organisation admin must enable it, and the user must then reconnect their OAuth session. If `discover` shows the deletion tool is unavailable (group disabled), **stop before any change** and tell the user that deletion isn't available, that an organisation admin needs to enable it, and that they then need to reconnect. Make no document, label, branch, commit or local file changes.
    - **Jira project permission**: the underlying deletion needs the project permission "Delete own attachments" or "Delete all attachments" and returns a permission/403-style error otherwise. This cannot be confirmed up front, so **the first attachment deletion is the permission check**. Attempt it before any other change (including labels, branches, commits and local files). If it fails with a permission/403-style error, stop immediately with nothing else changed and tell the user which permission is missing.
-4. If deletion is available, delete each selected attachment with the deferred `deleteJiraIssueAttachment` through `executeDestructive` (confirm the runner and arguments via `discover`), passing the attachment and the resolved `cloudId`.
+4. If deletion is available, delete each selected attachment with the deferred `deleteJiraIssueAttachment({ cloudId, attachmentId })` through `executeDestructive` (confirm the runner and arguments via `discover`), passing the attachment and the resolved `cloudId`.
 5. **Later failure (R4)**: if a deletion fails after the first succeeded, stop, report which attachments were and were not deleted, and leave the status label unchanged.
 6. **No documents to delete (R5)**: if there are no attachments to delete, no permission is needed — do not attempt a deletion or probe permission.
 7. Treat an attachment that is already absent as already deleted and continue.
@@ -252,10 +252,10 @@ Deletion is the explicit `/revert` exception to the append-only rule. It is **co
 When the ticketer decomposes an epic into sub-issues:
 
 1. **Use Jira's Epic issue type (E1)**. Never add an `Epic` label, including as a fallback.
-2. **Convert an existing non-Epic ticket first (E2)**. Before any other decomposition change, check the issue type. If it is not `Epic`, try changing its issue type to `Epic` via `editJiraIssue` (confirm the editable field and value via `discover`). If Jira refuses, stop with nothing else changed and ask the user to convert the ticket to Epic in Jira. Do not overwrite the description or apply labels on a refused conversion.
+2. **Convert an existing non-Epic ticket first (E2)**. Before any other decomposition change, check the issue type. If it is not `Epic`, try changing its issue type to `Epic` via `editJiraIssue` with `cloudId` (confirm the editable field and value via `discover`). If Jira refuses, stop with nothing else changed and ask the user to convert the ticket to Epic in Jira. Do not overwrite the description or apply labels on a refused conversion.
 3. **Preserve the original description**. Before overwriting the description, fetch the full description and attach it as `Original PRD - {key}.md` using the two-call upload flow in [Creating Documents](#creating-documents). Never delete this file.
-4. **Look up child ticket types (E3)**. List the project's available issue types with the project issue-type metadata operation (for example `listJiraProjectIssueTypesMetadata`, confirmed via `discover` when deferred). Determine which issue types can be children of an Epic in this project instead of assuming `Sub-task`. If more than one candidate child type exists, ask the user which one to use.
-5. **Overwrite the description** with the epic template using `editJiraIssue`.
+4. **Look up child ticket types (E3)**. List the project's available issue types with the project issue-type metadata operation (for example `listJiraProjectIssueTypesMetadata` with `cloudId`, confirmed via `discover` when deferred). Determine which issue types can be children of an Epic in this project instead of assuming `Sub-task`. If more than one candidate child type exists, ask the user which one to use.
+5. **Overwrite the description** with the epic template using `editJiraIssue` with `cloudId`.
 
    ```markdown
    ## Purpose
@@ -280,8 +280,8 @@ When the ticketer decomposes an epic into sub-issues:
    ```
 
 6. **Set `status:decomposed`** through the [Label Preservation Protocol](#label-preservation-protocol). `status:decomposed` is terminal — no further workflow steps apply.
-7. **Create child tickets (E4)**. For each child, create a Jira issue with `createJiraIssue` using the looked-up child issue type and linking it to the epic parent (`parent` field; confirm the exact field via `discover`). Child tickets must start with **no** `status:` label — the user begins the workflow on each individually. Do not add an `Epic` label or copy the parent's status label to children.
-8. **List the children** (`searchJiraIssuesUsingJql` with `parent = {key}` or the created issue keys), report them, and terminate.
+7. **Create child tickets (E4)**. For each child, create a Jira issue with `createJiraIssue` with `cloudId` using the looked-up child issue type and linking it to the epic parent (`parent` field; confirm the exact field via `discover`). Child tickets must start with **no** `status:` label — the user begins the workflow on each individually. Do not add an `Epic` label or copy the parent's status label to children.
+8. **List the children** (`searchJiraIssuesUsingJql` with `cloudId` and `parent = {key}` or the created issue keys), report them, and terminate.
 
 ## Dependencies — Not Supported
 
