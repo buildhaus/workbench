@@ -18,7 +18,7 @@ The optional stop-step input is case-insensitive at input, normalized to lowerca
 
 Before resolving the flow, retrieve the issue by the provided issue ID and read its description and labels. This is for flow resolution; the fuller context build is separate (see "Issue Context Build").
 
-Throughout this skill and in agent prompts, `{issue_id}` means the canonical issue ID returned by the PM skill. Resolve it once at issue load (a Jira URL becomes its key) and use it for branch names, worktree and local paths, document titles and commit trailers. When the PM tool is `jira`, also resolve the Jira site and `cloudId` once at issue load following the Jira skill's Site Selection, and include `Jira site: {site}` and `Jira cloudId: {cloudId}` in every spawned or resumed agent prompt alongside the canonical issue ID. An explicit site takes priority over the cache.
+Throughout this skill and in agent prompts, `{issue_id}` means the canonical issue ID returned by the PM skill. Resolve it once at issue load and use it for branch names, worktree and local paths, document titles and commit trailers. When the PM skill defines optional PM context values, resolve them once at issue load and include them in every spawned or resumed agent prompt alongside the canonical issue ID. An explicit PM context value supplied by the user or a prompt takes priority over any cache.
 
 ## Workflow Resolution
 
@@ -251,7 +251,7 @@ At the start of every `/implement` run (including resumes), perform the **Issue 
 For each step that passes the condition gate, the orchestrator must:
 
 1. Announce step start to the user, including the step name, position in the workflow, selected agent, and current `status-ticket` label state.
-2. Spawn the step's `agent` (or the review agent for a review gate), with a prompt containing the issue ID (and, for Jira, the resolved site and `cloudId`). When the step declares `instructions`, include `Instructions: {path}` in the prompt. Dispatch mechanics (tool, parameters, and how the spawned agent is identified) are harness-specific and live in each harness's command definition.
+2. Spawn the step's `agent` (or the review agent for a review gate), with a prompt containing the issue ID (and the resolved PM context values when the PM skill defines them). When the step declares `instructions`, include `Instructions: {path}` in the prompt. Dispatch mechanics (tool, parameters, and how the spawned agent is identified) are harness-specific and live in each harness's command definition.
 3. Read the agent's freeform text output.
 4. If questions are present in the output, handle them per the question handling policy, then resume the same agent session. Repeat question handling until the agent signals completion or an unresolved blocker/failure.
 5. Infer outcome as one of:
@@ -274,7 +274,7 @@ Provide continuous status updates: before each agent, state what is about to run
 When a step declares `review`, run its review gate after the step's agent succeeds. The producing agent is the step's `agent`. Review gates are only valid on status-bearing steps; Flow Validation rejects `review` on a `status: null` step.
 
 1. Round `N` starts at 1, or at the latest agent review round + 1 when resuming from `needs-revision`. Agent review round numbering counts only agent review `Review:` documents/rounds; manual gate documents never advance it.
-2. Spawn `review.agent` with a prompt containing the issue ID (and, for Jira, the resolved site and `cloudId`) and:
+2. Spawn `review.agent` with a prompt containing the issue ID (and the resolved PM context values when the PM skill defines them) and:
    - `Step: {step.name}`
    - `Rubric: {review.rubric}` (always required, so the reviewer never falls back to its `code` default)
    - `Round: {N}`

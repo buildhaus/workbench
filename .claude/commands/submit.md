@@ -11,14 +11,14 @@ Thin wrapper that bootstraps context, spawns the submitter agent in propose mode
 1. **Parse arguments**
    Extract the issue ID from `$ARGUMENTS`. Resolve the canonical issue ID through the PM skill and use it in the prompt.
 
-2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`. When `pm_tool` is `jira`, also resolve the Jira site and `cloudId` once following the Jira skill's Site Selection (an explicit site takes priority over the cache).
+2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`, including resolving any PM context values defined by the PM skill once.
 
 3. **Spawn the submitter agent in propose mode** via the Agent tool:
    - `subagent_type`: `"claude"`
    - Include in the prompt:
      - The resolved pathway context block (see the Context Passing Format in AGENTS.md)
      - `PM tool: {pm_tool}`
-     - When `pm_tool` is `jira`: `Jira site: {site}` and `Jira cloudId: {cloudId}`
+     - The resolved PM context values, when the PM skill defines any
      - `Issue ID: {issue_id}`
      - `Mode: propose`
      - `Read .workbench/workflow/agents/submitter.body.md and follow those instructions for issue {issue_id}.`
@@ -31,7 +31,7 @@ Thin wrapper that bootstraps context, spawns the submitter agent in propose mode
 
 7. **On approval**, spawn the submitter agent in apply mode with the approved proposal (including any corrected base branch):
    - `subagent_type`: `"claude"`
-   - Include the same context (including the Jira site and `cloudId` when `pm_tool` is `jira`) and `Issue ID`, `Mode: apply`, the approved proposal, and the body file instruction.
+   - Include the same context and `Issue ID`, `Mode: apply`, the approved proposal, and the body file instruction.
 
 8. **Report** the resulting pull request URLs and outcome to the user.
 

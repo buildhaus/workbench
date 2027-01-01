@@ -52,9 +52,18 @@ Accept either a ticket key (`PROJ-123`) or a full ticket URL (`https://{site}.at
 - The **canonical issue ID** is the uppercase ticket key (`PROJ-123`).
 - Use the canonical key everywhere an issue ID appears: attachment file names, local paths, branch names, commit trailers and pull request references. Never use a full URL in those places.
 
+### PM Context
+
+The Jira skill defines these optional PM context values:
+
+- `Jira site: {site}` — the selected Jira Cloud site.
+- `Jira cloudId: {cloudId}` — the cloud ID of that site.
+
+Resolve both once per command or `/implement` run in [Site Selection](#site-selection) and include them in every spawned agent prompt alongside the canonical issue key. An explicit site or `cloudId` supplied by the user or a parent prompt takes priority over the cache. Committer-lite mode skips PM context resolution because the commit trailer needs only the key.
+
 ### Site Selection
 
-Resolve the Jira site and its `cloudId` once at the start of the command or `/implement` run and pass both explicitly in every spawned agent's prompt alongside the canonical issue key (`Jira site: {site}`, `Jira cloudId: {cloudId}`). An explicit site takes priority over the cache. An agent that receives `Jira site: {site}` and `Jira cloudId: {cloudId}` in its prompt uses them directly and does not read the cache.
+Resolve the Jira site and its `cloudId` once at the start of the command or `/implement` run; these are the Jira skill's PM context values. Pass both explicitly in every spawned agent's prompt alongside the canonical issue key (`Jira site: {site}`, `Jira cloudId: {cloudId}`). An explicit site takes priority over the cache. An agent that receives `Jira site: {site}` and `Jira cloudId: {cloudId}` in its prompt uses them directly and does not read the cache.
 
 1. **Full URL given**: use the site from the URL and resolve its `cloudId`. No site selection or cache is needed beyond that.
 2. **Explicit site in the prompt**: use the supplied site and `cloudId` directly; ignore the cache.
