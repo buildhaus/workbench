@@ -86,7 +86,19 @@ There is no Jira API key, token or environment variable to put in `.workbench/se
 
 **Network access** — file uploads and downloads go to `api.media.atlassian.com`, in addition to tool calls to `mcp.atlassian.com`. Your network or proxy must allow both hosts.
 
-**Upload command approval** — uploading an attachment runs a short-lived `curl` command produced by Atlassian's MCP server. The command posts to `https://mcp.atlassian.com/v2/upload/...` and redirects to `api.media.atlassian.com`; keep the `-L` flag so the redirect is followed. Upload links work once and expire after about two minutes. Pre-approve or allowlist that command pattern in your harness (for example `curl -L https://mcp.atlassian.com/v2/upload/...`, or `curl.exe -L ...` on Windows PowerShell) so approval prompts do not consume the link's lifetime; if a link expires, Workbench requests a fresh one and retries once.
+**Upload command approval** — uploading an attachment runs a short-lived `curl` command produced by Atlassian's MCP server. The command posts to `https://mcp.atlassian.com/v2/upload/...` and redirects to `api.media.atlassian.com`; keep the `-L` flag so the redirect is followed. Upload links work once and expire after about two minutes. Pre-approve or allowlist the command pattern in your harness so approval prompts do not consume the link's lifetime; approval rules compare the command text, including the options before the address. The command has this form:
+
+```bash
+curl --data-binary '@<file>' -L -X POST 'https://mcp.atlassian.com/v2/upload/...'
+```
+
+On Windows PowerShell, use `curl.exe` in place of `curl`:
+
+```powershell
+curl.exe --data-binary '@<file>' -L -X POST 'https://mcp.atlassian.com/v2/upload/...'
+```
+
+If a link expires, Workbench requests a fresh one and retries once.
 
 **Ticket history and notifications** — attaching documents and changing labels appear in the Jira issue history. They may also email watchers or trigger Jira automations, depending on the project's configuration.
 
