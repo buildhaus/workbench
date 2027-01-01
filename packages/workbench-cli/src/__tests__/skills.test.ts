@@ -54,3 +54,72 @@ describe("shared issue-context skill wiring", () => {
     })
   }
 })
+
+describe("pull request skill wiring", () => {
+  const COMMAND_FILES = [
+    {
+      file: ".claude/commands/pr-review.md",
+      skill: "pr-review",
+      other: "pr-fix",
+    },
+    {
+      file: ".opencode/command/pr-review.md",
+      skill: "pr-review",
+      other: "pr-fix",
+    },
+    {
+      file: ".claude/commands/pr-fix.md",
+      skill: "pr-fix",
+      other: "pr-review",
+    },
+    {
+      file: ".opencode/command/pr-fix.md",
+      skill: "pr-fix",
+      other: "pr-review",
+    },
+  ]
+
+  for (const name of ["pr-review", "pr-fix", "github-pull-requests"]) {
+    test(`${name} skill exists`, () => {
+      expect(existsSync(join(REPO_ROOT, SKILLS_PATH, name, "SKILL.md"))).toBe(true)
+    })
+  }
+
+  test("pr-review-fix skill is split into separate skills", () => {
+    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "pr-review-fix"))).toBe(false)
+  })
+
+  for (const { file, skill, other } of COMMAND_FILES) {
+    test(`${file} loads ${skill} and github-pull-requests only`, () => {
+      const content = readFileSync(join(REPO_ROOT, file), "utf8")
+      expect(content).toContain(skill)
+      expect(content).toContain("github-pull-requests")
+      expect(content).not.toContain("pr-review-fix")
+      expect(content).not.toContain(other)
+    })
+  }
+
+  test("github-pull-requests skill includes its references", () => {
+    const skill = readFileSync(join(REPO_ROOT, SKILLS_PATH, "github-pull-requests", "SKILL.md"), "utf8")
+    expect(skill).toContain("references/operations.md")
+    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "github-pull-requests", "references", "operations.md"))).toBe(true)
+    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "github-pull-requests", "references", "windows.md"))).toBe(true)
+  })
+
+  test("command skills do not describe each other", () => {
+    const review = readFileSync(join(REPO_ROOT, SKILLS_PATH, "pr-review", "SKILL.md"), "utf8")
+    const fix = readFileSync(join(REPO_ROOT, SKILLS_PATH, "pr-fix", "SKILL.md"), "utf8")
+    const pullRequests = readFileSync(join(REPO_ROOT, SKILLS_PATH, "github-pull-requests", "SKILL.md"), "utf8")
+    expect(review).not.toContain("pr-fix")
+    expect(fix).not.toContain("pr-review")
+    expect(pullRequests).not.toContain("pr-review")
+    expect(pullRequests).not.toContain("pr-fix")
+  })
+
+  test("github-issues skill does not own the pull request references", () => {
+    const skill = readFileSync(join(REPO_ROOT, SKILLS_PATH, "github-issues", "SKILL.md"), "utf8")
+    expect(skill).not.toContain("references/pr-review.md")
+    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "github-issues", "references", "pr-review.md"))).toBe(false)
+    expect(existsSync(join(REPO_ROOT, SKILLS_PATH, "github-issues", "references", "operations.md"))).toBe(false)
+  })
+})

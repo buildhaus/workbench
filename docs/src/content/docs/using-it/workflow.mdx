@@ -89,6 +89,8 @@ Each step that produces a document also saves a copy under `thoughts/`: `tickets
 
 `submit` pushes the branch and opens a ready-for-review pull request (never a draft). It follows the repository's pull request template when one exists, summarises the changes rather than listing commits, and returns an existing open pull request instead of creating a duplicate. In project mode, pull requests are opened for each changed project and not for Workbench.
 
+Reviewing and fixing the open pull request is a separate manual step: see [Reviewing and fixing a pull request](#reviewing-and-fixing-a-pull-request).
+
 ## Statuses and resuming
 
 Status labels record how far an issue has progressed, and `/implement` reads them to decide where to start.
@@ -261,6 +263,25 @@ Each takes an issue ID and is best run in a fresh session. See [Slash commands](
 :::caution[Stage commands do not move the status label]
 Stage commands do not change the issue's status label, do not evaluate step conditions and ignore `manual_review`; only `/implement` drives statuses and resume. A later `/implement` therefore starts from the issue's current status label rather than from the steps you ran manually.
 :::
+
+## Reviewing and fixing a pull request
+
+After `/submit` opens a pull request, two commands automate the review/fix loop outside the issue workflow. They are not `/implement` steps and change no issue status. Run them in separate sessions as often as the pull request needs another round. Both take an optional `[number]` (a pull request number or an issue number) and resolve the pull request from the number, the conversation, the current branch, or an issue in the conversation, asking you when none or several match. In configured project mode they target the changed project repositories rather than the Workbench repository, and ask when several project repositories could match. Neither merges the pull request.
+
+| Command | What it does |
+|---|---|
+| `/pr-review [number] [--auto] [--full]` | Reviews the pull request, posts approved findings as inline comments, and checks existing review threads on later runs |
+| `/pr-fix [number]` | Fixes the open review comments, one commit per comment, pushes and replies to each thread without resolving it |
+
+GitHub holds all the state between the two commands: the open review threads show what is left, and a hidden marker in every review that `/pr-review` posts, including reviews with no findings, records that a review ran and which commit it reviewed. No local state files or messages between sessions are needed. Both commands work with any configured issue tracker; the tracker is used only to find the pull request linked to an issue, and for Linear and ClickUp the issue ID comes from the branch name and the pull request's `Issue: {issue_id}` line.
+
+- **`/pr-review` first and later runs** — with no marked review on the pull request, it reviews the whole pull request for conflicts, flaws, unnecessary complexity, poor readability (for people and agents) and low quality. On later runs it first checks every open thread against the latest code: fixed threads are resolved, unfinished ones get a reply with what is still missing when an attempted fix has been pushed since the last review reply (otherwise they stay open without a duplicate reply), and threads with a disagreeing reply or a decision request stay open for you. It then reviews only the code pushed since the recorded commit, because a fix can introduce a new problem.
+- **Approval and `--auto`** — findings are shown to you first and only approved ones are posted. With `--auto`, every finding is posted without asking. Thread checks, resolutions and replies need no approval.
+- **`--full` and rewritten history** — `--full` reviews the whole pull request again, and so does a recorded commit that is no longer in the branch history (for example after a force-push).
+- **`/pr-fix`** — fixes each open review thread from any author with one commit per comment, runs the relevant checks, pushes and replies with a brief summary and the commit. Replies carry a hidden marker, and a thread whose latest comment is already a `/pr-fix` reply is skipped and listed as awaiting review or a decision. It never resolves a thread, so the agent that made a fix does not also approve it. Comments it disagrees with, or fixes that need a design decision, get a reply with the reasons, stay open and are listed for you at the end. It stops without changes when the current branch is not the pull request's head branch, the working tree is not clean, or local `HEAD` does not match the pull request's head commit (saying whether the branch is behind, ahead or both).
+- **Summary** — both commands finish with a short summary of what was done and what is still open.
+
+See [Slash commands](/using-it/slash-commands/#pull-request-commands) for arguments, flags and examples.
 
 ## Making the workflow your own
 

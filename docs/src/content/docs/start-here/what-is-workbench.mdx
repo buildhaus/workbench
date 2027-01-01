@@ -65,12 +65,17 @@ See [CLI commands](/reference/cli-commands/) for every command and flag.
 
 ### Agents and slash commands
 
-Dedicated sub-agents power the slash commands: `/ticket`, `/research`, `/plan`, `/prepare`, `/execute`, `/document`, `/review`, `/commit`, `/submit`, `/implement` and `/revert`. The same workflow is available in OpenCode and Claude Code.
+Dedicated sub-agents power the slash commands: `/ticket`, `/research`, `/plan`, `/prepare`, `/execute`, `/document`, `/review`, `/commit`, `/submit`, `/implement` and `/revert`. The pull request commands `/pr-review` and `/pr-fix` run a shared skill inline in your session instead. The same workflow is available in OpenCode and Claude Code.
 
 Two commands work across steps:
 
 - **`/implement`** orchestrates the remaining steps automatically from an issue's current status.
 - **`/revert`** rolls an issue back to an earlier state.
+
+Two commands work on an open pull request after `/submit`:
+
+- **`/pr-review`** reviews the pull request and posts approved findings, and on later runs checks and resolves existing review threads.
+- **`/pr-fix`** fixes the open review comments, one commit per comment, pushes and replies to each thread without resolving it.
 
 Read more in [The workflow](/using-it/workflow/), [Slash commands](/using-it/slash-commands/) and [Agents](/using-it/agents/).
 
