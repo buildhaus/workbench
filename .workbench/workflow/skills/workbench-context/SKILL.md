@@ -38,10 +38,11 @@ When the command involves project management operations, store these additional 
 
 - `pm_tool` — the resolved project management tool name (e.g., `"github-issues"`, `"linear"`, `"clickup"`, `"jira"`)
 - `repo_owner_repo` — the resolved repository in `owner/repo` format for repository-based PM tool operations (Jira uses the PM skill's site and project resolution instead)
+- `jira_site` and `jira_cloud_id` — when `pm_tool` is `"jira"`, the site and `cloudId` resolved once per command or `/implement` run following the Jira skill's Site Selection; an explicit site takes priority over the cache
 
 ### Canonical Issue ID
 
-Resolve the issue ID through the loaded PM skill and use its canonical form (the key for Jira) wherever an issue ID appears in prompts, document titles, local paths, branch names and commit trailers. Never use a full URL in those places.
+Resolve the issue ID through the loaded PM skill and use its canonical form (the key for Jira) wherever an issue ID appears in prompts, document titles, local paths, branch names and commit trailers. Never use a full URL in those places. When `pm_tool` is `"jira"`, resolve the Jira site and `cloudId` once and pass them in every spawned agent prompt alongside the canonical issue ID.
 
 ## Project Management Configuration
 
@@ -93,4 +94,17 @@ Pathway context: The workbench is in configured project mode (Pathway 2).
 Pathway context: The workbench is in development mode (Pathway 1).
 - Primary code scope: packages/ (workbench source code)
 - Documentation scope: thoughts/ (research, plans, architecture docs)
+```
+
+Also include the PM tool in every spawned agent's prompt:
+
+```
+PM tool: {pm_tool}
+```
+
+When the PM tool is `jira`, also include the resolved site and `cloudId` alongside the canonical issue ID:
+
+```
+Jira site: {jira_site}
+Jira cloudId: {jira_cloud_id}
 ```

@@ -82,7 +82,7 @@ Atlassian's MCP server exposes some operations as deferred catalog tools: Workbe
 There is no Jira API key, token or environment variable to put in `.workbench/settings.yml`: authentication stays with the MCP connection in your harness, and `workbench auth` has no Jira service.
 :::
 
-**Jira site** — a full ticket URL such as `https://your-site.atlassian.net/browse/PROJ-123` supplies the site. When you pass only a key such as `PROJ-123` and your account has access to several sites, Workbench asks once which site to use and reuses the answer for the current command or `/implement` run. A later run may ask again. No site setting is stored.
+**Jira site** — a full ticket URL such as `https://your-site.atlassian.net/browse/PROJ-123` supplies the site. When you pass only a key such as `PROJ-123` and your account has access to several sites, Workbench asks once which site to use and reuses the answer for the current command or `/implement` run. The resolved site and `cloudId` are passed to every workflow step, and an explicit site from a URL takes priority over the short-lived per-worktree cache. A later run may ask again. No site setting is stored.
 
 **Network access** — file uploads and downloads go to `api.media.atlassian.com`, in addition to tool calls to `mcp.atlassian.com`. Your network or proxy must allow both hosts.
 
@@ -346,7 +346,7 @@ The trailer is included on the first commit only when an issue ID is associated 
 <details>
 <summary>Asking which Jira site to use every time</summary>
 
-**Cause:** Key-only invocations on an account with several sites ask once per command or `/implement` run; the answer is cached only briefly.
+**Cause:** Key-only invocations on an account with several sites ask once per command or `/implement` run; the answer is cached only briefly in a per-worktree cache, and each step receives the resolved site directly.
 
 **What to do:** Pass the full ticket URL to supply the site directly, or answer the prompt once; no site setting is stored.
 

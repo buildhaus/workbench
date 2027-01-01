@@ -53,10 +53,13 @@ Accept either a ticket key (`PROJ-123`) or a full ticket URL (`https://{site}.at
 
 ### Site Selection
 
-1. **Full URL given**: use the site from the URL. No site selection or cache is needed.
-2. **Key only, single-site account**: use the account's only site.
-3. **Key only, several sites**: ask once which site to use and reuse the answer for the current command or `/implement` run. Cache the chosen site and its `cloudId` in a short-lived cache under the git common directory (for example `<git-common-dir>/workbench-jira-site.json`, 30-minute TTL, storing `site` and `cloudId`). Use `git rev-parse --git-common-dir` so worktrees share the cache. When the cache is missing or expired, ask again. A later run may ask again. No setting is added.
-4. Resolve `cloudId` from the selected site (accessible resources) because attachment downloads require it.
+Resolve the Jira site and its `cloudId` once at the start of the command or `/implement` run and pass both explicitly in every spawned agent's prompt alongside the canonical issue key (`Jira site: {site}`, `Jira cloudId: {cloudId}`). An explicit site takes priority over the cache. An agent that receives `Jira site: {site}` and `Jira cloudId: {cloudId}` in its prompt uses them directly and does not read the cache.
+
+1. **Full URL given**: use the site from the URL and resolve its `cloudId`. No site selection or cache is needed beyond that.
+2. **Explicit site in the prompt**: use the supplied site and `cloudId` directly; ignore the cache.
+3. **Key only, single-site account**: use the account's only site and resolve its `cloudId`.
+4. **Key only, several sites**: ask once which site to use and reuse the answer for the current command or `/implement` run. Cache the chosen site and its `cloudId` in a short-lived per-worktree cache under the worktree's git directory (for example `<git-dir>/workbench-jira-site.json`, 30-minute TTL, storing `site` and `cloudId`). Use `git rev-parse --git-dir` (not `--git-common-dir`) so concurrent worktrees do not share one cache file. When the cache is missing or expired, ask again. A later run may ask again. No setting is added. Once resolved, pass the site and `cloudId` in every spawned agent prompt so a long `/implement` run does not depend on the cache staying alive.
+5. Resolve `cloudId` from the selected site (accessible resources) when it was not supplied, because Jira calls and attachment downloads require it.
 
 ### Repo Resolution
 
@@ -314,7 +317,7 @@ Jira issues are referenced in pull requests as `Issue: {key}` (plus the issue UR
 ## Startup and Errors
 
 - **Startup**: no command checks; operations rely on the Atlassian MCP connection being authenticated through the harness. Sign-in is handled by the harness MCP setup (`opencode mcp auth jira` / `/mcp` for Claude Code). No Jira token is stored in `.workbench/settings.yml`.
-- **Site selection**: a full ticket URL supplies the site; a key-only lookup on an account with several sites asks once per command or `/implement` run and reuses the answer through the short-lived cache under the git common directory.
+- **Site selection**: resolve the site and `cloudId` once per command or `/implement` run and pass them in every spawned agent prompt alongside the canonical key (`Jira site: {site}`, `Jira cloudId: {cloudId}`). An explicit site from a URL, user answer or prompt takes priority over the cache. A key-only lookup on an account with several sites asks once per command or `/implement` run; the short-lived per-worktree cache under the git directory supports reuse without sharing across worktrees.
 - **Missing tools are blockers**: if a required Jira MCP operation — especially the attachment upload/download/deletion operations or issue/project metadata — is missing in a harness, report a blocker naming the missing operation and stop. Do not invent alternative paths.
 - **Errors**: surface Jira MCP error messages actionably; never fail silently.
 - **Platform commands**:
