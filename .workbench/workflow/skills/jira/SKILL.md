@@ -16,30 +16,31 @@ All project management operations use Atlassian's MCP server at `https://mcp.atl
 
 ## Tool Mapping
 
-Atlassian's MCP server exposes attachment and issue operations as **deferred catalog tools**. For any deferred operation:
+Atlassian's MCP server exposes some tools directly (primary tools such as `getJiraIssue`, `editJiraIssue`, `createJiraIssue`, `searchJiraIssuesUsingJql` and `getAccessibleAtlassianResources`) and the rest as **deferred catalog tools**. For any operation:
 
-1. Use `discover` to find the operation in the deferred tool catalog and confirm its exact name, arguments and runner.
-2. Run it through the matching runner: `executeRead` for reads and downloads, `executeWrite` for edits and uploads, `executeDestructive` for deletions.
-3. The exact catalog names and runner assignment may vary by harness and server version; always confirm through `discover` rather than assuming. Missing required tools are blockers.
+1. If the harness exposes the tool directly, call it directly with the exact tool name and arguments.
+2. If it is not exposed directly, use `discover` to find the operation in the deferred tool catalog and confirm its exact name, arguments and runner.
+3. Run a deferred operation through the matching runner: `executeRead` for reads and downloads, `executeWrite` for edits and uploads, `executeDestructive` for deletions.
+4. The exact catalog names and runner assignment may vary by harness and server version; always confirm deferred operations through `discover` rather than assuming. Report a blocker only when both a direct call and `discover` fail.
 
 | Generic Operation | Jira MCP Operation |
 |---|---|
-| Retrieve an issue | Deferred `getJiraIssue` (confirm via `discover`) with the issue key; request `summary`, `description`, `labels`, `issuetype`, `parent`, `project`, `status` (read-only) and `attachment` fields — `getJiraIssue({ issueIdOrKey, fields })` |
+| Retrieve an issue | `getJiraIssue` with the issue key; request `summary`, `description`, `labels`, `issuetype`, `parent`, `project`, `status` (read-only) and `attachment` fields — `getJiraIssue({ issueIdOrKey, fields })` |
 | Retrieve an issue with relations | `getJiraIssue` including `parent` and `issuetype`; select parent/children using JQL with `searchJiraIssuesUsingJql` (for example `parent = {key}`) |
-| Update an issue | Deferred `editJiraIssue` (confirm via `discover`) |
+| Update an issue | `editJiraIssue` |
 | Overwrite issue description | `editJiraIssue` with the full new description |
 | Update issue labels | `editJiraIssue` with the **complete** new labels list — Jira replaces the whole list, so include every preserved label |
 | List documents for an issue | `getJiraIssue({ issueIdOrKey, fields: ["attachment"] })` — the response lists the issue's attachments |
-| Retrieve a document | Download the attachment with `downloadJiraIssueAttachment({ cloudId, attachmentId })`, then read the downloaded Markdown file (see [Fetching Documents](#fetching-documents)) |
-| Create a document | Upload the Markdown file with the two-call `uploadAttachmentToJiraIssue` flow (see [Creating Documents](#creating-documents)) |
+| Retrieve a document | Download the attachment with `downloadJiraIssueAttachment({ cloudId, attachmentId })` (deferred; confirm via `discover`), then read the downloaded Markdown file (see [Fetching Documents](#fetching-documents)) |
+| Create a document | Upload the Markdown file with the two-call `uploadAttachmentToJiraIssue` flow (deferred; confirm via `discover`, see [Creating Documents](#creating-documents)) |
 | Delete a document (`/revert`) | Deferred `deleteJiraIssueAttachment` (runner likely `executeDestructive`; confirm via `discover`) — see [Deleting Documents](#deleting-documents) |
-| Create a sub-issue/child | Deferred `createJiraIssue` with fields including the child issue type and the parent link to the epic key (confirm exact parent field via `discover`) |
+| Create a sub-issue/child | `createJiraIssue` with fields including the child issue type and the parent link to the epic key (confirm the exact parent field via `discover` when it is not exposed directly) |
 | List sub-issues | `searchJiraIssuesUsingJql` with `parent = {key}` (or the relationship returned by `getJiraIssue`) |
-| List project issue types | Deferred project metadata operation such as `getJiraProjectIssueTypesMetadata` (confirm exact name via `discover`) |
-| Resolve site/cloudId | Deferred accessible-resources lookup to map the site to its `cloudId` (confirm exact tool via `discover`) |
+| List project issue types | Deferred project metadata operation `listJiraProjectIssueTypesMetadata` (confirm exact name via `discover`) |
+| Resolve site/cloudId | `getAccessibleAtlassianResources` to map the site to its `cloudId` |
 | Create a label | Not required — Jira creates labels implicitly when added to an issue (see [Ensure-Label-Exists](#ensure-label-exists)) |
 
-**Deferred invocation shape**: first call `discover` with the operation or intent, read the returned schema, then invoke the returned tool through `executeRead`, `executeWrite` or `executeDestructive` with the confirmed arguments. Never guess a tool name or runner — confirm it through `discover`. If a required operation is absent from the catalog, stop and report a blocker naming the missing operation.
+**Tool invocation shape**: call a tool directly when it is exposed. For a deferred operation, first call `discover` with the operation or intent, read the returned schema, then invoke the returned tool through `executeRead`, `executeWrite` or `executeDestructive` with the confirmed arguments. Never guess a deferred tool name or runner — confirm it through `discover`. Report a blocker only when both the direct call and `discover` fail; name the missing operation.
 
 ## Issue ID and Site Resolution
 
@@ -253,7 +254,7 @@ When the ticketer decomposes an epic into sub-issues:
 1. **Use Jira's Epic issue type (E1)**. Never add an `Epic` label, including as a fallback.
 2. **Convert an existing non-Epic ticket first (E2)**. Before any other decomposition change, check the issue type. If it is not `Epic`, try changing its issue type to `Epic` via `editJiraIssue` (confirm the editable field and value via `discover`). If Jira refuses, stop with nothing else changed and ask the user to convert the ticket to Epic in Jira. Do not overwrite the description or apply labels on a refused conversion.
 3. **Preserve the original description**. Before overwriting the description, fetch the full description and attach it as `Original PRD - {key}.md` using the two-call upload flow in [Creating Documents](#creating-documents). Never delete this file.
-4. **Look up child ticket types (E3)**. List the project's available issue types with the project issue-type metadata operation (for example `getJiraProjectIssueTypesMetadata`, confirmed via `discover`). Determine which issue types can be children of an Epic in this project instead of assuming `Sub-task`. If more than one candidate child type exists, ask the user which one to use.
+4. **Look up child ticket types (E3)**. List the project's available issue types with the project issue-type metadata operation (for example `listJiraProjectIssueTypesMetadata`, confirmed via `discover` when deferred). Determine which issue types can be children of an Epic in this project instead of assuming `Sub-task`. If more than one candidate child type exists, ask the user which one to use.
 5. **Overwrite the description** with the epic template using `editJiraIssue`.
 
    ```markdown
@@ -318,7 +319,7 @@ Jira issues are referenced in pull requests as `Issue: {key}` (plus the issue UR
 
 - **Startup**: no command checks; operations rely on the Atlassian MCP connection being authenticated through the harness. Sign-in is handled by the harness MCP setup (`opencode mcp auth jira` / `/mcp` for Claude Code). No Jira token is stored in `.workbench/settings.yml`.
 - **Site selection**: resolve the site and `cloudId` once per command or `/implement` run and pass them in every spawned agent prompt alongside the canonical key (`Jira site: {site}`, `Jira cloudId: {cloudId}`). An explicit site from a URL, user answer or prompt takes priority over the cache. A key-only lookup on an account with several sites asks once per command or `/implement` run; the short-lived per-worktree cache under the git directory supports reuse without sharing across worktrees.
-- **Missing tools are blockers**: if a required Jira MCP operation — especially the attachment upload/download/deletion operations or issue/project metadata — is missing in a harness, report a blocker naming the missing operation and stop. Do not invent alternative paths.
+- **Missing tools are blockers**: if a required Jira MCP operation — especially the attachment upload/download/deletion operations or issue/project metadata — is not exposed directly and cannot be found with `discover`, report a blocker naming the missing operation and stop. Do not invent alternative paths.
 - **Errors**: surface Jira MCP error messages actionably; never fail silently.
 - **Platform commands**:
   - Windows PowerShell uses `curl.exe` for the upload command because `curl` may be an alias for a different command. Check `$LASTEXITCODE` after native commands, create temporary folders under `$env:TEMP`, and delete them in an explicit final step on success and failure (PowerShell 5.1 does not support `&&`; do not rely on a `finally` block in the creating call).

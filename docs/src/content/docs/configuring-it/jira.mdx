@@ -76,7 +76,7 @@ The server is configured under `mcpServers.jira` in `.mcp.json` at the workbench
 </TabItem>
 </Tabs>
 
-Atlassian's MCP server exposes some operations as deferred catalog tools: Workbench discovers the operation, then runs it through the matching read, write or destructive runner. Missing required tools are reported as a blocker rather than falling back to another path.
+Atlassian's MCP server exposes some tools directly and some as deferred catalog tools. Workbench calls a direct tool directly, and otherwise discovers the deferred operation and runs it through the matching read, write or destructive runner. A missing tool is reported as a blocker only when both the direct call and discovery fail, rather than falling back to another path.
 
 :::caution[Never paste a Jira token into settings]
 There is no Jira API key, token or environment variable to put in `.workbench/settings.yml`: authentication stays with the MCP connection in your harness, and `workbench auth` has no Jira service.
