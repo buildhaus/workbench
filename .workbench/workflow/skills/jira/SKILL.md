@@ -184,12 +184,12 @@ Translate the generic document titles to dashed attachment filenames (a colon is
 | Ticket | `Ticket - {key} - {subject}.md` |
 | Research | `Research - {key} - {topic}.md` |
 | Plan | `Plan - {key} - {topic}.md` |
-| Execution Notes | `Execution Notes - {key} - {topic}.md` |
+| Execution Notes | `Execution Notes - {key}.md` and `Execution Notes - {key} (part N).md` |
 | Implementation Report | `Implementation Report - {key} - YYYY-MM-DDTHH-MM-SSZ.md` |
 | Review | `Review - {key} - {step} (round N).md` or `Review - {key} - {step} (manual round N).md` |
 | Original PRD | `Original PRD - {key}.md` |
 
-- Translate generic agent titles from `Prefix: {key} - ...` to `Prefix - {key} - ....md`.
+- Translate generic agent titles from `Prefix: {key} - ...` to `Prefix - {key} - ....md`. Titles without a topic translate to `Prefix - {key}.md` instead; Execution Notes are `Execution Notes - {key}.md` or `Execution Notes - {key} (part N).md`.
 - Remove characters that are invalid in Windows file names from topics: `< > : " / \ | ? *`, control characters, and trailing dots or spaces. Replace them with a space or dash as appropriate and collapse repeated spaces.
 - Names must be unique on the ticket because Jira accepts two attachments with the same name. Include `(part N)` for follow-up/split-output parts when the source title has one, and round numbers for `Review` files. For `Implementation Report` use the timestamp in the name.
 - Before uploading, check the issue's existing attachments (`getJiraIssue` with `fields: ["attachment"]`) for the filename. If a collision remains, add a distinguishing suffix such as ` (2)` and recheck.
@@ -211,7 +211,7 @@ Translate the generic document titles to dashed attachment filenames (a colon is
 ### Fetching Documents
 
 1. List the issue's attachments with `getJiraIssue({ issueIdOrKey, fields: ["attachment"] })`. Each attachment includes its name, id and created date. Do not dump every attachment into context.
-2. Filter attachments by the dashed prefix for the document type — for example an attachment name starting with `Plan - {key} - ` for `Plan`. Match the canonical uppercase key.
+2. Filter attachments by the dashed prefix for the document type. Match the canonical uppercase key at a prefix boundary: `{Prefix} - {key}` followed by ` - `, ` (` or `.md`. For example `Plan - PROJ-123 - topic.md`, `Execution Notes - PROJ-123.md` and `Execution Notes - PROJ-123 (part 2).md` match, while `PROJ-12` does not match `PROJ-123`.
 3. Select the latest attachment of each needed type:
    - Prefer the highest `(part N)` for multi-part follow-ups; a name without a part number is part 1.
    - For `Review` and `Implementation Report`, select the newest created date because agent and manual review round numbering are separate.
@@ -231,7 +231,7 @@ Translate the generic document titles to dashed attachment filenames (a colon is
 Deletion is the explicit `/revert` exception to the append-only rule. It is **conditionally supported** and depends on both an MCP capability and a Jira project permission.
 
 1. List the issue's attachments with `getJiraIssue({ issueIdOrKey, fields: ["attachment"] })`.
-2. Select only Workbench-created attachments whose names match the reverted dashed prefixes (including `(part N)` and round variants). Never delete:
+2. Select only Workbench-created attachments whose names match the reverted dashed prefixes (including `(part N)` and round variants), using the same `{Prefix} - {key}` boundary rule as [Fetching Documents](#fetching-documents) (` - `, ` (` or `.md`). Never delete:
    - `Original PRD - {key}.md` files;
    - attachments Workbench did not create (any filename that is not a Workbench document name for this issue);
    - human content or unrelated files.

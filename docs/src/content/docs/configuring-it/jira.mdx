@@ -132,14 +132,14 @@ File names use the existing prefixes with a dash instead of a colon, because Win
 | `Ticket` | `Ticket - PROJ-123 - subject.md` | ticket |
 | `Research` | `Research - PROJ-123 - topic.md` | research |
 | `Plan` | `Plan - PROJ-123 - topic.md` | plan |
-| `Execution Notes` | `Execution Notes - PROJ-123 - topic.md` | execute |
+| `Execution Notes` | `Execution Notes - PROJ-123.md` (or `Execution Notes - PROJ-123 (part N).md`) | execute |
 | `Review` | `Review - PROJ-123 - step (round N).md` or `(manual round N)` | the review gate |
 | `Implementation Report` | `Implementation Report - PROJ-123 - YYYY-MM-DDTHH-MM-SSZ.md` | every `/implement` run |
 | `Original PRD` | `Original PRD - PROJ-123.md` | decomposition of an epic |
 
 - **Unique names** — Jira accepts two attachments with the same name, so names include part and round numbers. Before uploading, Workbench checks the ticket's existing attachments and adds a distinguishing suffix if a collision remains.
 - **Never replaced** — an existing attachment is never replaced or updated; revisions add a new file.
-- **Finding documents** — agents list the ticket's attachments with `getJiraIssue` (`fields: ["attachment"]`), filter by the file-name prefix, and take the latest of each type (highest part number, or newest created date for `Review` and `Implementation Report` files).
+- **Finding documents** — agents list the ticket's attachments with `getJiraIssue` (`fields: ["attachment"]`), filter by the file-name prefix at a boundary (` - `, ` (` or `.md`, so `PROJ-12` does not match `PROJ-123`), and take the latest of each type (highest part number, or newest created date for `Review` and `Implementation Report` files).
 - **Uploading and downloading** — upload uses a two-stage flow with a short-lived upload link to `api.media.atlassian.com`; download uses a signed `api.media.atlassian.com` link. On Windows PowerShell, Workbench uses `curl.exe` because `curl` may be an alias for a different command.
 - **Temporary files** — downloaded and uploaded files live in a per-invocation temporary directory outside the repository and are deleted after use, on both success and failure.
 - **Expired upload links** — upload links work once and expire after about two minutes. If one has expired, Workbench requests a fresh link and retries once.
