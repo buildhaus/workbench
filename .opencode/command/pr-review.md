@@ -4,7 +4,7 @@ description: Review a pull request and post approved findings, or check and reso
 
 # Pull Request Review
 
-Thin wrapper that parses arguments, bootstraps context and loads the shared `pr-review-fix` skill inline.
+Thin wrapper that parses arguments, bootstraps context and loads the `pr-review` and `github-pull-requests` skills inline.
 
 ## Instructions
 
@@ -18,9 +18,9 @@ Thin wrapper that parses arguments, bootstraps context and loads the shared `pr-
 
 2. **Bootstrap context** with the `workbench-context` skill (`skill({ id: 'workbench-context' })`) and resolve the configured PM tool.
 
-3. **Load the shared skill**
+3. **Load the skills**
    - Load the corresponding PM skill: `skill({ id: '<value>' })`.
-   - Load the shared skill with `skill({ id: 'pr-review-fix' })` and follow its `/pr-review` flow inline in this session with the parsed arguments: `number` when given, and `--auto` / `--full` set when given. Do not spawn a subagent.
+   - Load the shared skills with `skill({ id: 'github-pull-requests' })` and `skill({ id: 'pr-review' })`, and follow the `pr-review` skill inline in this session with the parsed arguments: `number` when given, and `--auto` / `--full` set when given. Do not spawn a subagent.
 
 **number [--auto] [--full]**
 

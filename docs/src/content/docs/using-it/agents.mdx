@@ -12,7 +12,7 @@ It is the orchestrator command and implement skill that resolves and validates t
 :::
 
 :::note[`/pr-review` and `/pr-fix` have no dedicated agent]
-Both are skill-powered commands that run the shared `pr-review-fix` skill inline in your session. They do not appear in the agent table because they do not dispatch a sub-agent. See [Skill-powered commands](#skill-powered-commands).
+Both are skill-powered commands that run their own skill (`pr-review` or `pr-fix`) with the shared `github-pull-requests` skill inline in your session. They do not appear in the agent table because they do not dispatch a sub-agent. See [Skill-powered commands](#skill-powered-commands).
 :::
 
 ## Agents at a glance
@@ -297,7 +297,7 @@ See [Reverting an issue](/using-it/reverting-an-issue/) for the procedure.
 
 ## Skill-powered commands
 
-`/pr-review` and `/pr-fix` work on an open GitHub pull request after `/submit`, with any configured issue tracker. Neither has a dedicated agent: each runs the shared `pr-review-fix` skill inline in your own session, so it can wait for your approval and answers directly. Neither merges the pull request. In configured project mode they target the changed project repositories rather than the Workbench repository. See [Slash commands](/using-it/slash-commands/#pull-request-commands) for arguments and examples.
+`/pr-review` and `/pr-fix` work on an open GitHub pull request after `/submit`, with any configured issue tracker. Neither has a dedicated agent: each runs its own skill (`pr-review` or `pr-fix`) with the shared `github-pull-requests` skill inline in your own session, so it can wait for your approval and answers directly. Neither merges the pull request. In configured project mode they target the changed project repositories rather than the Workbench repository. See [Slash commands](/using-it/slash-commands/#pull-request-commands) for arguments and examples.
 
 ### `/pr-review`
 

@@ -4,7 +4,7 @@ description: Fix the open review comments on a pull request, one commit per comm
 
 # Pull Request Fix
 
-Thin wrapper that parses arguments, bootstraps context and loads the shared `pr-review-fix` skill inline.
+Thin wrapper that parses arguments, bootstraps context and loads the `pr-fix` and `github-pull-requests` skills inline.
 
 ## Instructions
 
@@ -16,9 +16,9 @@ Thin wrapper that parses arguments, bootstraps context and loads the shared `pr-
 
 2. **Bootstrap context** with the `workbench-context` skill (`skill({ id: 'workbench-context' })`) and resolve the configured PM tool.
 
-3. **Load the shared skill**
+3. **Load the skills**
    - Load the corresponding PM skill: `skill({ id: '<value>' })`.
-   - Load the shared skill with `skill({ id: 'pr-review-fix' })` and follow its `/pr-fix` flow inline in this session with the parsed arguments: `number` when given. Do not spawn a subagent.
+   - Load the shared skills with `skill({ id: 'github-pull-requests' })` and `skill({ id: 'pr-fix' })`, and follow the `pr-fix` skill inline in this session with the parsed arguments: `number` when given. Do not spawn a subagent.
 
 **number**
 

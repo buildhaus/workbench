@@ -1,6 +1,6 @@
-# Pull Request Review on Windows PowerShell
+# Pull Request Operations on Windows PowerShell
 
-These are the PowerShell 5.1 forms of the GitHub pull request operations in [pr-review.md](pr-review.md). Write GraphQL queries and JSON request bodies to temp files with UTF-8 encoding (no BOM) and pass them with `-F "query=@$gqlPath"` (uppercase `-F`) and `--input <file>`.
+These are the PowerShell 5.1 forms of the GitHub pull request operations in [operations.md](operations.md). Write GraphQL queries and JSON request bodies to temp files with UTF-8 encoding (no BOM) and pass them with `-F "query=@$gqlPath"` (uppercase `-F`) and `--input <file>`. In the examples, `{marker}` stands for the hidden marker the calling command puts on its reviews or replies.
 
 ### Review threads (GraphQL)
 
@@ -50,7 +50,7 @@ $bodyPath = Join-Path $env:TEMP 'review.json'
 $body = @'
 {
   "commit_id": "HEAD_SHA",
-  "body": "<!-- workbench:pr-review -->",
+  "body": "<!-- workbench:{marker} -->",
   "event": "COMMENT",
   "comments": [
     { "path": "packages/foo/bar.ts", "line": 42, "side": "RIGHT", "body": "Finding text..." }
@@ -66,7 +66,7 @@ gh api -X POST "repos/$owner/$repo/pulls/$prNumber/reviews" --input $bodyPath
 ```powershell
 $replyPath = Join-Path $env:TEMP 'reply.json'
 $reply = @'
-{ "body": "Reply text...\n\n<!-- workbench:pr-fix -->" }
+{ "body": "Reply text...\n\n<!-- workbench:{marker} -->" }
 '@
 [System.IO.File]::WriteAllText($replyPath, $reply, [System.Text.UTF8Encoding]::new($false))
 gh api -X POST "repos/$owner/$repo/pulls/$prNumber/comments/$commentId/replies" --input $replyPath
@@ -79,7 +79,7 @@ Do not use quoted `--jq` on PowerShell 5.1. Parse with `ConvertFrom-Json` and wr
 ```powershell
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $reviews = @(gh api "repos/$owner/$repo/pulls/$prNumber/reviews" --paginate | ConvertFrom-Json)
-$marked = @($reviews | Where-Object { $_.body -and $_.body.Contains('<!-- workbench:pr-review -->') -and $_.submitted_at })
+$marked = @($reviews | Where-Object { $_.body -and $_.body.Contains('<!-- workbench:{marker} -->') -and $_.submitted_at })
 $latest = $marked | Sort-Object @{ Expression = { [datetime]$_.submitted_at }; Descending = $true }, @{ Expression = { [long]$_.id }; Descending = $true } | Select-Object -First 1
 ```
 

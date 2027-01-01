@@ -5,7 +5,7 @@ description: Every Workbench command in one place, with its arguments, what it p
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components"
 
-Slash commands are the entry points for the workflow. Each one runs a dedicated agent for one step or, in the case of `/implement`, drives the whole flow. The pull request commands, `/pr-review` and `/pr-fix`, run the shared `pr-review-fix` skill inline in your session instead of a dedicated agent. Run them from the workbench root, in either OpenCode or Claude Code: the commands, arguments and behaviour are the same.
+Slash commands are the entry points for the workflow. Each one runs a dedicated agent for one step or, in the case of `/implement`, drives the whole flow. The pull request commands, `/pr-review` and `/pr-fix`, run their own skill (`pr-review` or `pr-fix`) with the shared `github-pull-requests` skill inline in your session instead of a dedicated agent. Run them from the workbench root, in either OpenCode or Claude Code: the commands, arguments and behaviour are the same.
 
 ## Slash commands at a glance
 
@@ -392,7 +392,7 @@ Extra arguments or unknown flags fail with the usage message.
 
 ## Claude Code and OpenCode
 
-Workbench ships the same fourteen workflow slash commands in OpenCode (`.opencode/command/`) and Claude Code (`.claude/commands/`), with the same names, arguments and behaviour. Both load the shared agent bodies from `.workbench/workflow/agents/*.body.md` and the shared skills, which live in `.workbench/workflow/skills/`. The `issue-context` shared skill is used by both `/context` and `/implement` to gather issue context. The `pr-review-fix` shared skill is used by both `/pr-review` and `/pr-fix`. OpenCode finds the skills through the `skills` entry in `.opencode/opencode.json`, so start it from the workbench root.
+Workbench ships the same fourteen workflow slash commands in OpenCode (`.opencode/command/`) and Claude Code (`.claude/commands/`), with the same names, arguments and behaviour. Both load the shared agent bodies from `.workbench/workflow/agents/*.body.md` and the shared skills, which live in `.workbench/workflow/skills/`. The `issue-context` shared skill is used by both `/context` and `/implement` to gather issue context. The `pr-review` and `pr-fix` skills each power their matching command, and both use the shared `github-pull-requests` skill to find the target pull request and run the GitHub operations. OpenCode finds the skills through the `skills` entry in `.opencode/opencode.json`, so start it from the workbench root.
 
 Any differences between the harnesses are internal mechanics, such as agent dispatch, session resume and moving the session to a worktree (`EnterWorktree` in Claude Code, `session.move` in OpenCode), and do not change how you invoke the commands or what they produce. Slash-menu descriptions can differ slightly in wording for some commands, without changing invocation or behaviour.
 
