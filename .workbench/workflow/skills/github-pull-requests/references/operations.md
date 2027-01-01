@@ -75,9 +75,7 @@ Each review has `id`, `body`, `state`, `submitted_at`, `commit_id`, `user.login`
 - Ignore reviews whose `state` is `PENDING` or whose `submitted_at` is `null`.
 - A marked review is one whose `body` contains the calling command's review marker.
 - The latest marked review is the one with the newest `submitted_at`; break a tie on `submitted_at` by the highest numeric `id`.
-- Its `commit_id` is the recorded commit. `commit_id` is `null` when the commit was deleted or the force-push made it unreachable — treat `null` as "full review needed".
-
-No marked review means this is a first run.
+- Its `commit_id` is the recorded commit. `commit_id` is `null` when the commit was deleted or the force-push made it unreachable.
 
 ## Commit-range check
 
@@ -90,7 +88,7 @@ git -C <path> fetch origin {headRefName}
 git -C <path> merge-base --is-ancestor "{recorded_commit}" "{head_sha}"
 ```
 
-`git merge-base --is-ancestor` exits 0 when the commit is an ancestor of the head commit, and non-zero when it is not (force-pushed or rewritten history) or the commit is unknown. A non-zero exit means the recorded commit is gone — do a full review. `git rev-parse --verify "{recorded_commit}^{commit}"` alone only checks that the object exists locally; the ancestry check is what matters.
+`git merge-base --is-ancestor` exits 0 when the commit is an ancestor of the head commit, and non-zero when it is not (force-pushed or rewritten history) or the commit is unknown. `git rev-parse --verify "{recorded_commit}^{commit}"` alone only checks that the object exists locally; the ancestry check is what matters.
 
 Remote alternative when the object is not local:
 
@@ -98,7 +96,7 @@ Remote alternative when the object is not local:
 gh api "repos/{o}/{r}/compare/{recorded_commit}...{head_sha}" --jq '.status'
 ```
 
-A 404 or 422 response means the commit is not in the branch history — do a full review.
+A 404 or 422 response means the commit is not in the branch history.
 
 ## Create a review
 
@@ -127,13 +125,13 @@ gh api -X POST repos/{o}/{r}/pulls/{n}/reviews --input review.json
 Rules:
 
 - `event` must be set explicitly. Omitting it creates a `PENDING` review that is not visible until submitted. Use `"COMMENT"` — never `"APPROVE"` or `"REQUEST_CHANGES"`.
-- `commit_id` is the `headRefOid` saved before reviewing (the commit that was reviewed), not a newer head if someone pushed while findings were being approved.
-- `comments` is optional. A marker-only review (no `comments`) is used when there are no approved findings but new code was reviewed, so later runs know a review happened.
+- `commit_id` is the commit the review applies to.
+- `comments` is optional.
 - Inline comment anchors must be valid diff positions:
   - `line` is the line number in the side identified by `side`; `side` is `"RIGHT"` for the new file and `"LEFT"` for the old file.
   - `path` is the file path relative to the repository root, as shown in the diff.
   - For a multi-line range, add `start_line` and `start_side` (`start_line` < `line`; both sides must be consistent, usually both `"RIGHT"`).
-  - The anchored line must be part of the pull request's diff. If a finding cannot be anchored to a changed line, put it in the review `body` instead.
+  - The anchored line must be part of the pull request's diff.
 - The review `body` must contain the calling command's hidden marker on its own line, on every posted review including marker-only reviews. Additional text in the body is fine as long as the marker is present.
 
 ## Reply to a thread
