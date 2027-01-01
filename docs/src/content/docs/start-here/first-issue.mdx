@@ -17,7 +17,7 @@ Command output and the exact questions you are asked vary between issues and run
 Check that you have:
 
 - **A workbench** — installed, and created with `workbench init`. See [Installation](/start-here/installation/), or [What is Workbench](/start-here/what-is-workbench/) for the background.
-- **A project management tool** — connected and authenticated: [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) or [ClickUp](/configuring-it/clickup/).
+- **A project management tool** — connected and authenticated: [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), [ClickUp](/configuring-it/clickup/) or [Jira](/configuring-it/jira/).
 - **A harness** — OpenCode or Claude Code, to run the slash commands. See [Pick a harness](/start-here/installation/#pick-a-harness).
 - **The right folder** — run the commands from the workbench root.
 
@@ -53,6 +53,8 @@ With GitHub Issues, Workbench also needs to know which GitHub repository holds t
 With Linear, pass the issue identifier on its own, for example `/implement PAP-1234`.
 
 With ClickUp, pass the task ID on its own, for example `/implement WB-123`.
+
+With Jira, pass the issue key on its own, for example `/implement PROJ-123`, or a full ticket URL.
 :::
 
 ## What happens at each step
@@ -163,7 +165,7 @@ The `submitter` agent proposes a pull request title and body, following the repo
 
 **On the issue**
 
-- **Documents:** `Ticket:`, `Research:`, `Plan:`, `Execution Notes:`, `Review:`, and the `Implementation Report:` created on every `/implement` run (including partial runs). Documents are append-only; follow-ups add `(part N)`. On GitHub Issues they appear as issue comments; on ClickUp they are pages in the task's document.
+- **Documents:** `Ticket:`, `Research:`, `Plan:`, `Execution Notes:`, `Review:`, and the `Implementation Report:` created on every `/implement` run (including partial runs). Documents are append-only; follow-ups add `(part N)`. On GitHub Issues they appear as issue comments; on ClickUp they are pages in the task's document; on Jira they are Markdown attachments on the issue.
 - **Status labels:** `status:open`, `status:researched`, `status:planned`, `status:implemented` and `status:reviewed`, plus `status:needs-revision` when a review asks for changes. `prepare`, `commit` and `submit` change no status.
 
 **In your workbench**
@@ -171,7 +173,7 @@ The `submitter` agent proposes a pull request title and body, following the repo
 - **Local convenience copies:** under `thoughts/tickets/`, `thoughts/research/`, `thoughts/plans/`, `thoughts/executions/` and `thoughts/reviews/`. The project management tool remains the source of truth; agents read documents from the issue, not these files.
 - **A worktree and branch** under `.claude/worktrees/` created by `prepare` (local-only and gitignored).
 - **Code changes** in the worktree.
-- **Git commits** created by the commit step, with conventional commit messages and `Delivers #42` on the first commit.
+- **Git commits** created by the commit step, with conventional commit messages and `Delivers #42` on the first commit (`Delivers PROJ-123` on Jira).
 - **A pull request** opened by `submit` after your approval.
 
 ## Where you may be asked for input

@@ -296,6 +296,21 @@ describe("executeSync", () => {
     })
   })
 
+  test("re-applies the jira tracker server to opencode.json", async () => {
+    await withSyncWorld({ pm: "jira" }, async (world) => {
+      const outcome = await runSync(world)
+      expect(outcome.result.success).toBe(true)
+      const opencode = JSON.parse(
+        readFileSync(join(world.workbench, ".opencode/opencode.json"), "utf-8")
+      )
+      expect(opencode.mcp.servers.jira).toEqual({
+        type: "remote",
+        url: "https://mcp.atlassian.com/v2/mcp",
+        codemode: false,
+      })
+    })
+  })
+
   test("skips a locally changed file, keeps its hash, and reports the --force hint", async () => {
     await withSyncWorld(
       {

@@ -9,9 +9,9 @@ Thin wrapper that bootstraps context and spawns the committer agent.
 ## Instructions
 
 1. **Parse arguments**
-   Extract the optional issue ID from `$ARGUMENTS`. Normalize to uppercase if provided.
+   Extract the optional issue ID from `$ARGUMENTS`. Resolve the canonical issue ID through the PM skill and use it in the prompt.
 
-2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`.
+2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`. In committer-lite mode, skip PM context resolution.
 
 3. **Spawn the committer agent** via the Agent tool:
    - `subagent_type`: `"claude"`

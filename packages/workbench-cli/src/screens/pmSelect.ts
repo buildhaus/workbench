@@ -14,6 +14,7 @@ const DESCRIPTIONS: Record<ProjectManagement, string> = {
   "github-issues": "GitHub issues and pull requests",
   linear: "Linear issues",
   clickup: "ClickUp tasks",
+  jira: "Jira issues",
 }
 
 export function showPmSelect(
@@ -55,7 +56,7 @@ export function showPmSelect(
   const select = new SelectRenderable(renderer, {
     id: "pm-select-list",
     width: 40,
-    height: 6,
+    height: 8,
     options,
     selectedIndex: Math.max(0, PM_BACKENDS.indexOf(initialPm)),
   })

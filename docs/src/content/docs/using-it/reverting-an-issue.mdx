@@ -45,9 +45,9 @@ A few rules always apply:
 
 **Arguments**
 
-- `issue-id` (required) — the issue to revert. Claude Code normalises it to uppercase, for example `pap-123` → `PAP-123`.
+- `issue-id` (required) — the issue to revert. Workbench passes it to the PM skill, which resolves its canonical form, for example `pap-123` → `PAP-123`.
 - `state` (optional) — case-insensitive and normalised to lowercase, validated by the reverter against the issue's resolved flow. Omitted means revert to the original state.
-- `owner/repo` (optional, for GitHub Issues) — any argument containing `/` is treated as `owner/repo`.
+- `owner/repo` (optional, for GitHub Issues) — any argument containing `/` is treated as `owner/repo`, except an `http://` or `https://` URL, which is the issue ID.
 
 Extra or unrecognised arguments fail with `Usage: /revert <issue-id> [state] [owner/repo]` and do not spawn the agent. The wrapper does not validate `state`.
 
@@ -57,6 +57,7 @@ Extra or unrecognised arguments fail with `Usage: /revert <issue-id> [state] [ow
 /revert 54 reviewed buildhaus/workbench
 /revert PAP-1234 researched
 /revert WB-123 researched
+/revert PROJ-123 researched
 ```
 
 The three reverts below are illustrations for the default flow; the reverter derives the actual steps, statuses and artefacts from the resolved flow.
@@ -87,7 +88,7 @@ The three reverts below are illustrations for the default flow; the reverter der
 - Removes all status labels.
 - Leaves the original title/description, non-status labels, human comments and dependency markers.
 
-### GitHub Issues, Linear and ClickUp
+### GitHub Issues, Linear, ClickUp and Jira
 
 <Tabs syncKey="pm">
 <TabItem label="GitHub Issues">
@@ -117,13 +118,20 @@ Status is tracked with `status:` tags, and the commit trailer is `Delivers #{tas
 ClickUp has no page delete, so `/revert` archives workbench document pages (`page.archive` with `archived: true`). Archived pages leave the page list, can be restored in ClickUp, and can still be read by ID. See [ClickUp](/configuring-it/clickup/) for setup and status-tag detail.
 
 </TabItem>
+<TabItem label="Jira">
+
+Issue keys such as `PROJ-123` and full ticket URLs are accepted; a full URL supplies the Jira site. The key is the canonical issue ID and the commit trailer is `Delivers PROJ-123`.
+
+Status is tracked with `status:` labels, and editing labels replaces the whole list, so Workbench writes back every non-status label with the new status. `/revert` deletes workbench attachments only when the `delete_jira` permission group and the Jira project delete permission are enabled; otherwise it stops before changing anything and tells you what an organisation admin must enable. See [Jira](/configuring-it/jira/) for setup and status-label detail.
+
+</TabItem>
 </Tabs>
 
 ## What /revert deletes, resets and keeps
 
 | Artefact | On reverting | Notes |
 |---|---|---|
-| Project management documents | Deletes documents from reverted status points, statusless steps and orchestrator artefacts | Keep artefacts at or before the target and `Original PRD:` documents. On ClickUp, deleting means archiving the page |
+| Project management documents | Deletes documents from reverted status points, statusless steps and orchestrator artefacts | Keep artefacts at or before the target and `Original PRD:` documents. On ClickUp, deleting means archiving the page; on Jira, attachments are deleted when the permission allows it |
 | Local `thoughts/` files | Deletes files matching the reverted steps' patterns for the exact issue ID | Only existing files; other issues untouched |
 | Code and commits | Resets only when the target precedes code implementation | Kept at or after the code-producing step's status point |
 | Status label | Restores the target status label, or removes all status labels for original | Non-status labels always preserved |
@@ -159,6 +167,10 @@ On Linear, document deletion is not supported, so `/revert` stops before deletin
 On ClickUp, document deletion archives the page rather than permanently deleting it. Archived pages leave the page list, can be restored in ClickUp, and remain readable by ID.
 :::
 
+:::note[Jira attachment deletion needs permission]
+On Jira, document deletion permanently removes the attachment and needs the `delete_jira` permission group enabled by an organisation admin plus the Jira project permission "Delete own attachments" or "Delete all attachments". If the permission is missing, `/revert` stops before changing anything and explains what to ask for; if a later deletion fails, it stops, reports what was and wasn't deleted and leaves the status label unchanged. `/revert` never deletes `Original PRD` attachments or files Workbench did not create.
+:::
+
 ### Local files
 
 - It deletes files under `thoughts/` from the directories and naming patterns declared by the reverted steps' agent bodies, scoped to the exact `{issue_id}_` prefix (so `88` never matches `880`).
@@ -175,7 +187,7 @@ The reverter identifies the code-producing step(s) from the agent bodies. In the
 
 **When code is reverted.** Code is reverted when the target is original or strictly before that `status` point:
 
-1. **Find the issue's commits.** The reverter looks for commits reachable from `HEAD` on the current branch whose message contains an exact `Delivers {issue_id}` trailer line. For numeric GitHub IDs and ClickUp task IDs it accepts `Delivers #{issue_id}`, for example `Delivers #WB-123`. Matching is exact, so `88` never matches `880`, and `Relates to` or other reference styles are never treated as issue commits.
+1. **Find the issue's commits.** The reverter looks for commits reachable from `HEAD` on the current branch whose message contains an exact `Delivers {issue_id}` trailer line. For numeric GitHub IDs and ClickUp task IDs it accepts `Delivers #{issue_id}`, for example `Delivers #WB-123`. Jira keys use `Delivers PROJ-123`. Matching is exact, so `88` never matches `880`, and `Relates to` or other reference styles are never treated as issue commits.
 2. **Reset to the commit before them.** If at least one exists, the base commit is the first parent of the earliest such commit. `git reset --hard <base>` resets to that base and discards every commit after it, including interleaved non-issue commits. Every discarded commit is listed in the plan.
 3. **Or discard uncommitted changes.** If no issue-associated commit exists on the current branch, there is no base commit. If tracked working-tree changes exist, they are discarded with `git reset --hard HEAD`, only after confirmation.
 
@@ -189,7 +201,7 @@ The plan warns prominently, lists every discarded commit and requires explicit c
 
 ### Status label
 
-- **For a state target** — the label is ensured (created if absent), the current `status:` label(s) are removed and the target status label is added, preserving all non-status labels. On ClickUp, status is tracked with `status:` tags assigned before the old tag is removed, and a missing tag is created in the task's space.
+- **For a state target** — the label is ensured (created if absent), the current `status:` label(s) are removed and the target status label is added, preserving all non-status labels. On ClickUp, status is tracked with `status:` tags assigned before the old tag is removed, and a missing tag is created in the task's space. On Jira, status is tracked with `status:` labels written as a whole list that preserves every non-status label.
 - **For original (omitted state)** — all status labels are removed and none is added; all non-status labels are preserved. The ensure-label step is skipped since no label is applied.
 
 The status label is set last; if an earlier action fails, the target status is not set.

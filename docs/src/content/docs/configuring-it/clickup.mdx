@@ -9,7 +9,7 @@ ClickUp is one of the `project_management` backends. Workbench drives your tasks
 
 The ClickUp task is the source of truth: its description, comments, attached or linked documents and document pages hold the workflow artefacts, and status is tracked with `status:` tags. ClickUp task IDs — custom IDs such as `WB-123` or built-in IDs — are passed on their own; no repository is needed.
 
-Using another backend? See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), or [how the backends differ](#differences-from-github-issues-and-linear).
+Using another backend? See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), [Jira](/configuring-it/jira/), or [how the backends differ](#differences-from-github-issues-linear-and-jira).
 
 ## Setup and authentication
 
@@ -33,7 +33,7 @@ The sections below explain each part.
 
 ### Choosing the backend
 
-The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, one of `github-issues`, `linear` or `clickup`. `github-issues` is the default that `workbench init` writes, so `clickup` is an explicit choice.
+The `project_management` key in `.workbench/settings.yml` selects the backend: a required string, one of `github-issues`, `linear`, `clickup` or `jira`. `github-issues` is the default that `workbench init` writes, so `clickup` is an explicit choice.
 
 ```yaml
 project_management: clickup
@@ -41,15 +41,15 @@ project_management: clickup
 
 You can set it in any of these ways:
 
-- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen, where `clickup` is described as "ClickUp tasks". Non-interactively, pass `--pm <github-issues|linear|clickup>`, which defaults to `github-issues`.
-- **`workbench setup --pm <github-issues|linear|clickup>`** — sets the default choice in the setup menu.
+- **`workbench init`** — the interactive setup wizard includes a "Select project management backend" screen, where `clickup` is described as "ClickUp tasks". Non-interactively, pass `--pm <github-issues|linear|clickup|jira>`, which defaults to `github-issues`.
+- **`workbench setup --pm <github-issues|linear|clickup|jira>`** — sets the default choice in the setup menu.
 - **Hand editing** — editing `.workbench/settings.yml` directly remains valid.
 
 :::note
 `workbench init` writes `project_management` when it also sets up repositories. Without repositories it finishes initialisation and prints the command to run `workbench setup`.
 :::
 
-An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup` (exit code 2) and writes nothing.
+An invalid `--pm` value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup, jira` (exit code 2) and writes nothing.
 
 ### ClickUp MCP server and authentication
 
@@ -113,7 +113,7 @@ The ClickUp task is the sole source of truth for the workflow: its description, 
 
 - **Local files** under `thoughts/` are convenience copies only; agents do not read them as inputs.
 - **Documents** are append-only and never edited in place. Workbench uses the latest document of each type (or the latest part).
-- **Task IDs** — both custom IDs such as `WB-123` and built-in ClickUp IDs are supported. Custom IDs are uppercase-safe while built-in IDs are lowercase; Workbench retries a task lookup with the alternate casing before failing it as not found. Some harness command wrappers normalise issue IDs to uppercase, so the skill absorbs the casing difference; branch-name handling stays unchanged.
+- **Task IDs** — both custom IDs such as `WB-123` and built-in ClickUp IDs are supported. Custom IDs are uppercase-safe while built-in IDs are lowercase; Workbench retries a task lookup with the alternate casing before failing it as not found. The ClickUp skill resolves the task ID and retries the alternate casing, so built-in lowercase IDs still resolve.
 
 ### Documents on the task
 
@@ -221,22 +221,22 @@ Dependency and blocking relations are not supported for ClickUp in this version.
 
 ClickUp's GitHub integration links commits that mention the task ID in `Delivers #{task_id}` form once the space is connected to the repository. The trailer is included on the first commit only when an issue ID is associated with the changes. Workflow branches follow the Branch Naming rule in the implement skill with the canonical task ID (max three words from the issue title).
 
-## Differences from GitHub Issues and Linear
+## Differences from GitHub Issues, Linear and Jira
 
-| | GitHub Issues | Linear | ClickUp |
-|---|---|---|---|
-| **Default backend** | Yes | No | No |
-| **Authentication** | The `gh` CLI and `gh auth status`, including the skill's startup checks | The Linear MCP server added by setup when `project_management: linear`, with OAuth sign-in in your harness | The ClickUp MCP server added by setup when `project_management: clickup`, with OAuth sign-in in your harness; `workspace_id` when you belong to multiple workspaces |
-| **Issue IDs** | Numeric (`54`), unique within a repository, so `owner/repo` is needed | `{PREFIX}-{NUMBER}` (`PAP-1234`), unique across the workspace | Custom (`WB-123`, uppercase-safe) or built-in (lowercase), passed on their own, with a casing retry |
-| **Documents** | Append-only issue comments with `<!-- workbench:document:{Type} -->` markers and headings `### {Prefix}: {issue_id} - {topic}` | Native documents on the issue with the six prefixes and no markers | One document per task with one page per output, the six prefixes plus `Original PRD:`, and a visible `workbench:doc:{document_id}` marker comment |
-| **Long documents** | `part=N/M` splitting | No splitting | `(part N)` pages |
-| **`Original PRD:`** | Supported | Not used | Supported (page in the task document) |
-| **`/revert`** | Can delete documents | Stops before any change, because document deletion is not supported | Archives pages (`page.archive` with `archived: true`) |
-| **Status labels** | `status:`-prefixed labels with standard colours | The `status-ticket` label group with lowercase values | `status:` tags, stored lowercase, assigned before removal, created in the space on demand, with the native ClickUp status untouched |
-| **Dependencies** | Paired comment markers with cycle detection | Native `blockedBy` relations | Not supported |
-| **Sub-tasks** | The GitHub sub-issues API | `parentId`/children | `parent` task ID on `clickup_create_task` |
-| **Commit trailer** | `Delivers #54` | `Delivers PAP-1234` | `Delivers #WB-1` |
-| **Branch names** | `feature/{number}-{max-three-word-slug}` | `feature/{issue-id}-{max-three-word-slug}` with the canonical issue ID | `feature/{issue-id}-{max-three-word-slug}` based on the canonical task ID; the skill retries task ID casing |
+| | GitHub Issues | Linear | ClickUp | Jira |
+|---|---|---|---|---|
+| **Default backend** | Yes | No | No | No |
+| **Authentication** | The `gh` CLI and `gh auth status`, including the skill's startup checks | The Linear MCP server added by setup when `project_management: linear`, with OAuth sign-in in your harness | The ClickUp MCP server added by setup when `project_management: clickup`, with OAuth sign-in in your harness; `workspace_id` when you belong to multiple workspaces | The Atlassian MCP server added by setup when `project_management: jira`, with OAuth sign-in in your harness; site selection when you have several sites |
+| **Issue IDs** | Numeric (`54`), unique within a repository, so `owner/repo` is needed | `{PREFIX}-{NUMBER}` (`PAP-1234`), unique across the workspace | Custom (`WB-123`, uppercase-safe) or built-in (lowercase), passed on their own, with a casing retry | A key (`PROJ-123`) or a full ticket URL; the key is canonical |
+| **Documents** | Append-only issue comments with `<!-- workbench:document:{Type} -->` markers and headings `### {Prefix}: {issue_id} - {topic}` | Native documents on the issue with the six prefixes and no markers | One document per task with one page per output, the six prefixes plus `Original PRD:`, and a visible `workbench:doc:{document_id}` marker comment | One Markdown attachment per output named `Prefix - PROJ-123 - topic.md`; no markers or summary comments |
+| **Long documents** | `part=N/M` splitting | No splitting | `(part N)` pages | Never split; follow-ups are `(part N)` files |
+| **`Original PRD:`** | Supported | Not used | Supported (page in the task document) | Supported (`Original PRD - PROJ-123.md` attachment) |
+| **`/revert`** | Can delete documents | Stops before any change, because document deletion is not supported | Archives pages (`page.archive` with `archived: true`) | Deletes attachments when the `delete_jira` group and project delete permission are enabled; otherwise stops before changing anything |
+| **Status labels** | `status:`-prefixed labels with standard colours | The `status-ticket` label group with lowercase values | `status:` tags, stored lowercase, assigned before removal, created in the space on demand, with the native ClickUp status untouched | `status:` labels written as a whole list that preserves every non-status label, with Jira's native status untouched |
+| **Dependencies** | Paired comment markers with cycle detection | Native `blockedBy` relations | Not supported | Not supported |
+| **Sub-tasks** | The GitHub sub-issues API | `parentId`/children | `parent` task ID on `clickup_create_task` | The Jira Epic issue type with child types looked up from the project |
+| **Commit trailer** | `Delivers #54` | `Delivers PAP-1234` | `Delivers #WB-1` | `Delivers PROJ-123` |
+| **Branch names** | `feature/{number}-{max-three-word-slug}` | `feature/{issue-id}-{max-three-word-slug}` with the canonical issue ID | `feature/{issue-id}-{max-three-word-slug}` based on the canonical task ID; the skill retries task ID casing | `feature/{key}-{max-three-word-slug}` with the canonical key |
 
 ## Common problems
 
@@ -339,7 +339,7 @@ ClickUp's GitHub integration links commits that mention the task ID in `Delivers
 <details>
 <summary>Passing `owner/repo` with a ClickUp task, or a task not found error</summary>
 
-**Cause:** ClickUp task IDs take no repository. `/revert` treats any argument containing `/` as `owner/repo`. A custom ID must be uppercase and a built-in ID lowercase; the skill retries the alternate casing once.
+**Cause:** ClickUp task IDs take no repository. `/revert` treats any argument containing `/` as `owner/repo`, except an `http://` or `https://` URL, which is the issue ID. A custom ID must be uppercase and a built-in ID lowercase; the skill retries the alternate casing once.
 
 **What to do:** Pass the task ID on its own, for example `/revert WB-123`; check the task ID form if both casings fail. See [Slash commands](/using-it/slash-commands/).
 
@@ -355,4 +355,5 @@ For general problems see [Troubleshooting](/reference/troubleshooting/).
   <LinkCard title="Slash commands" description="Argument syntax and issue identifiers." href="/using-it/slash-commands/" />
   <LinkCard title="GitHub Issues" description="Set up the GitHub Issues backend." href="/configuring-it/github-issues/" />
   <LinkCard title="Linear" description="Set up the Linear backend and compare backends." href="/configuring-it/linear/" />
+  <LinkCard title="Jira" description="Set up the Jira backend." href="/configuring-it/jira/" />
 </CardGrid>

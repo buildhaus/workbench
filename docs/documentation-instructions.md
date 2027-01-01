@@ -12,7 +12,7 @@ Pages live in `docs/src/content/docs/`, grouped by sidebar section:
 
 - **Start here** — `docs/src/content/docs/start-here/`: What is Workbench, Installation, Your first issue.
 - **Using it** — `docs/src/content/docs/using-it/`: The workflow, Slash commands, Agents, Reverting an issue, Syncing updates.
-- **Configuring it** — `docs/src/content/docs/configuring-it/`: Workflow steps, Review gates and rubrics, Jev quality gate, GitHub Issues, Linear, ClickUp.
+- **Configuring it** — `docs/src/content/docs/configuring-it/`: Workflow steps, Review gates and rubrics, Jev quality gate, GitHub Issues, Linear, ClickUp, Jira.
 - **Reference** — `docs/src/content/docs/reference/`: CLI commands, `settings.yml`, Troubleshooting.
 
 Navigation and page titles are configured in `docs/astro.config.mjs`. When you add a page, add it to the matching sidebar group there as well.

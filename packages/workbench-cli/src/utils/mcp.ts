@@ -15,6 +15,7 @@ export const TRACKER_MCP_SERVERS: Record<ProjectManagement, TrackerServer | null
   "github-issues": null,
   linear: { name: "linear", url: "https://mcp.linear.app/mcp" },
   clickup: { name: "clickup", url: "https://mcp.clickup.com/mcp" },
+  jira: { name: "jira", url: "https://mcp.atlassian.com/v2/mcp" },
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

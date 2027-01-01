@@ -10,19 +10,20 @@ Thin wrapper that bootstraps context and spawns the reverter agent.
 
 1. **Parse arguments**
    Parse `$ARGUMENTS` into `issue_id`, optional `state`, and optional `owner/repo`:
-   - The first argument is `issue_id` (required). Normalize to uppercase (e.g., `pap-123` → `PAP-123`). If it is missing, fail with the usage message `Usage: /revert <issue-id> [state] [owner/repo]` and do not spawn the agent.
-   - An argument containing `/` is treated as `owner/repo` (optional, for GitHub Issues).
+   - The first argument is `issue_id` (required). Resolve the canonical issue ID through the PM skill and use it in the prompt. If it is missing, fail with the usage message `Usage: /revert <issue-id> [state] [owner/repo]` and do not spawn the agent.
+   - An argument containing `/` is treated as `owner/repo` (optional, for GitHub Issues), except an `http://` or `https://` URL, which is the issue ID.
    - The remaining positional argument, if any, is the optional `state`. Normalize it case-insensitively to lowercase.
    - Any extra or unrecognised arguments fail with `Usage: /revert <issue-id> [state] [owner/repo]` and no agent is spawned.
    - Do not validate `state` here: valid states depend on the issue's resolved flow and are validated by the reverter.
 
-2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`.
+2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`, including resolving any PM context values defined by the PM skill once.
 
 3. **Spawn the reverter agent** via the Agent tool:
    - `subagent_type`: `"claude"`
    - Include in the prompt:
      - The resolved pathway context block (see the Context Passing Format in AGENTS.md)
      - `PM tool: {pm_tool}`
+     - The resolved PM context values, when the PM skill defines any
      - `State: {state}` when a state was provided, otherwise `State: (omitted — revert to original)`
      - `Repository: {owner}/{repo}` when a repository was provided
      - `Read .workbench/workflow/agents/reverter.body.md and follow those instructions for issue {issue_id}.`

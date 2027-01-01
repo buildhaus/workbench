@@ -30,7 +30,7 @@ There is a [complete example](#complete-example) further down.
 `project_management` is a string (enum); the other four are objects. `additionalProperties: false` at the root means unknown top-level keys are not allowed by the schema.
 
 :::caution[No secrets here]
-There are no credentials, tokens or API keys in `settings.yml`. GitHub authentication stays with `gh`, Linear and ClickUp authentication is the harness MCP connection, and Jev's `TYPESAFE_API_KEY` is in the environment or stored credentials.
+There are no credentials, tokens or API keys in `settings.yml`. GitHub authentication stays with `gh`, Linear, ClickUp and Jira authentication is the harness MCP connection, and Jev's `TYPESAFE_API_KEY` is in the environment or stored credentials.
 :::
 
 ## project_management
@@ -39,7 +39,7 @@ The project management tool to use for issue tracking and workflow management.
 
 | Type | Required | Valid values | Default |
 |---|---|---|---|
-| string | Yes | `linear`, `github-issues`, `clickup` | No schema default. `workbench init` and `workbench setup` write `github-issues` unless `--pm linear` or `--pm clickup` is chosen |
+| string | Yes | `linear`, `github-issues`, `clickup`, `jira` | No schema default. `workbench init` and `workbench setup` write `github-issues` unless `--pm linear`, `--pm clickup` or `--pm jira` is chosen |
 
 Editing `.workbench/settings.yml` directly is valid. `workbench init` writes `project_management` only when setup also runs, and `workbench setup` always writes settings.
 
@@ -49,7 +49,7 @@ If it is missing, the workbench context and PM start-up check stops with:
 No project management tool configured. Add `project_management: <tool>` to `.workbench/settings.yml`
 ```
 
-See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/) for choosing the backend, authentication, status labels and documents.
+See [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), [ClickUp](/configuring-it/clickup/) and [Jira](/configuring-it/jira/) for choosing the backend, authentication, status labels and documents.
 
 ## workflow
 
@@ -360,7 +360,7 @@ The schema describes a valid file and is checked against the shipped settings an
 | `required` | `project_management` (root); `workflow.steps`; step `name` and `agent`; `review.rubric` |
 | `additionalProperties: false` | every object level: root, `workflow`, each step, `review`, `orchestrator`, `strategy`, `escalation`, `sync`, `ticketer` — unknown keys are not allowed |
 | `type` | every key |
-| `enum` | `project_management` (`linear`, `github-issues`, `clickup`); `workflow.judge` (`none`, `jev`) |
+| `enum` | `project_management` (`linear`, `github-issues`, `clickup`, `jira`); `workflow.judge` (`none`, `jev`) |
 | `type` union | step `status` accepts a string or `null` (statusless step); `review.status` is a string only |
 | `pattern: ^[a-z][a-z0-9-]*$` | step `name`, `agent`, string `status`, `review.agent`, `review.status`, `review.rubric` |
 | `minimum: 0` | `max_review_rounds`; `max_auto_answers_per_step` |
@@ -400,7 +400,7 @@ These are the verified runtime checks; schema validation is not among them.
 
 **Cause:** `project_management` is missing.
 
-**What to do:** Add the key with `github-issues`, `linear` or `clickup`; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
+**What to do:** Add the key with `github-issues`, `linear`, `clickup` or `jira`; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), [ClickUp](/configuring-it/clickup/) and [Jira](/configuring-it/jira/).
 
 </details>
 
@@ -423,11 +423,11 @@ These are the verified runtime checks; schema validation is not among them.
 </details>
 
 <details>
-<summary>`Invalid value for --pm. Expected one of: github-issues, linear, clickup`</summary>
+<summary>`Invalid value for --pm. Expected one of: github-issues, linear, clickup, jira`</summary>
 
 **Cause:** An invalid `--pm` value (exit `2`, nothing written).
 
-**What to do:** Pass `github-issues`, `linear` or `clickup`; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
+**What to do:** Pass `github-issues`, `linear`, `clickup` or `jira`; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), [ClickUp](/configuring-it/clickup/) and [Jira](/configuring-it/jira/).
 
 </details>
 
@@ -472,7 +472,7 @@ For anything else, see [Troubleshooting](/reference/troubleshooting/).
 ## What is not in settings.yml
 
 - **Source and repositories** — the source repository and branch, GitHub organisation, and code and resource repositories are in `.workbench/config.yaml`. See [Installation](/start-here/installation/).
-- **Credentials and secrets** — `TYPESAFE_API_KEY` (environment or stored credentials) and the stored `typesafe` credential; GitHub authentication via `gh`; Linear and ClickUp authentication via the harness MCP connection. No tokens or keys belong in `settings.yml`.
+- **Credentials and secrets** — `TYPESAFE_API_KEY` (environment or stored credentials) and the stored `typesafe` credential; GitHub authentication via `gh`; Linear, ClickUp and Jira authentication via the harness MCP connection. No tokens or keys belong in `settings.yml`.
 - **Referenced files** — agent bodies (`.workbench/workflow/agents/{agent}.body.md`), rubrics (`.workbench/workflow/rubrics/{rubric}.yml`) and repository-specific instructions files (the path given by `instructions`).
 - **The schema file** — `.workbench/schemas/settings.json` is the separate JSON Schema contract and is a managed sync path.
 - **Control over sync** — local `sync.paths` does not control what `workbench sync` pulls; the official Workbench release's file does.

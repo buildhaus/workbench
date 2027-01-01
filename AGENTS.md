@@ -54,7 +54,9 @@ When the command involves PM operations (retrieving issues, updating statuses, c
 
 Store as `pm_tool` (e.g., `"github-issues"`, `"linear"`).
 
-**Committer-lite mode**: When only the commit trailer format is needed, load the PM skill to resolve the trailer format only — do not perform status transitions or label preservation.
+**PM context**: Some PM skills define optional PM context values. After loading the PM skill, resolve its PM context values once per command or `/implement` run, and pass them in every spawned agent prompt alongside the canonical issue ID. An explicit value supplied by the user or a prompt takes priority over any cache.
+
+**Committer-lite mode**: When only the commit trailer format is needed, load the PM skill to resolve the trailer format only — do not perform status transitions, label preservation or PM context resolution.
 
 ### Context Passing Format
 
@@ -80,6 +82,8 @@ Also include in every spawned agent's prompt:
 ```
 PM tool: {pm_tool}
 ```
+
+When the PM skill defines PM context values, also include each resolved PM context value in the prompt alongside the canonical issue ID, in the form the PM skill specifies. Skip PM context in committer-lite mode.
 
 And name the body file the agent must follow: `.workbench/workflow/agents/{name}.body.md`.
 

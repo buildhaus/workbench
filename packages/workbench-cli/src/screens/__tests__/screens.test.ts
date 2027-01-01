@@ -69,6 +69,27 @@ describe("screen transitions", () => {
     }
   })
 
+  test("showPmSelect renders Jira initially and selects it as the fourth option", async () => {
+    const test = await createTestRenderer({ width: 80, height: 24 })
+    try {
+      let selected = ""
+      showPmSelect(test.renderer, "github-issues", (pm) => {
+        selected = pm
+      })
+      await test.renderOnce()
+      expect(test.captureCharFrame()).toContain("Jira issues")
+
+      test.mockInput.pressArrow("down")
+      test.mockInput.pressArrow("down")
+      test.mockInput.pressArrow("down")
+      test.mockInput.pressEnter()
+      await test.renderOnce()
+      expect(selected).toBe("jira")
+    } finally {
+      await test.dispose()
+    }
+  })
+
   test("completing a screen transitions to the next screen", async () => {
     const test = await createTestRenderer({ width: 80, height: 24 })
     try {

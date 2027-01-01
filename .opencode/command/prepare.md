@@ -8,11 +8,11 @@ Thin wrapper that spawns the preparer agent and moves the session to the returne
 
 ## Instructions
 
-1. Parse the issue ID from `$ARGUMENTS`.
+1. Parse the issue ID from `$ARGUMENTS`, load the `workbench-context` skill and resolve the configured PM tool and PM skill. Resolve the canonical issue ID through the PM skill. If the PM skill defines optional PM context values, resolve them once following the PM skill (explicit values take priority over any cache).
 2. Spawn the preparer agent via the `subagent` tool:
    - `agent`: `"preparer"`
    - `description`: `"Run the prepare workflow for issue {issue_id}."`
-   - `prompt`: `"Execute the prepare workflow for issue {issue_id}."`
+   - `prompt`: `"Execute the prepare workflow for issue {issue_id}."` plus `PM tool: {pm_tool}` and any resolved PM context values defined by the PM skill
 3. When the agent returns:
    - If the output contains questions for the user, relay them exactly as presented.
    - Collect the user's response and resume the agent via the `subagent` tool with `sessionID` and the user's response.

@@ -32,10 +32,12 @@ workbench init
 workbench init --no-tui --name my-project
 workbench init --no-tui --name my-project --pm linear
 workbench init --no-tui --name my-project --pm clickup
+workbench init --no-tui --name my-project --pm jira
 workbench init --no-tui --name my-project --remote --org myorg --code-repository https://github.com/myorg/api
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm linear
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm clickup
+workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm jira
 workbench sync
 workbench sync --force
 workbench auth login typesafe
@@ -105,6 +107,7 @@ workbench init --no-tui --name my-project
 workbench init --no-tui --name my-project --source myorg/custom-wb
 workbench init --no-tui --name my-project --pm linear
 workbench init --no-tui --name my-project --pm clickup
+workbench init --no-tui --name my-project --pm jira
 workbench init --no-tui --name my-project --remote --org myorg
 workbench init --no-tui --name my-project --remote --org myorg --code-repository https://github.com/myorg/api
 ```
@@ -121,11 +124,11 @@ workbench init --no-tui --name my-project --remote --org myorg --code-repository
 | `--resource-repository <string>...` | string, repeatable | `[]` | Resource repository URL (can be repeated) |
 | `--code-branch <string>` | string | `"main"` | Branch for all code repositories |
 | `--resource-branch <string>` | string | `"main"` | Branch for all resource repositories |
-| `--pm <string>` | string, choices `github-issues`, `linear`, `clickup` | `"github-issues"` | Project management backend |
+| `--pm <string>` | string, choices `github-issues`, `linear`, `clickup`, `jira` | `"github-issues"` | Project management backend |
 | `--tui`, `--no-tui` | boolean | `true` | Run interactively (use `--no-tui` for non-interactive mode) |
 
 - **`--org`** has no default. When it is omitted, the CLI falls back to the authenticated `gh` user where an organisation is needed (creating an interactive remote in `init`, and repository setup).
-- **`--pm`** given an invalid value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup` (exit `2`) and writes nothing. `init` records `project_management` only when setup also runs, so `workbench init --no-tui --name my-project --pm clickup` on its own does not write settings.
+- **`--pm`** given an invalid value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup, jira` (exit `2`) and writes nothing. `init` records `project_management` only when setup also runs, so `workbench init --no-tui --name my-project --pm clickup` on its own does not write settings.
 
 ### How it runs
 
@@ -181,7 +184,7 @@ With `--remote`, `init` creates a private GitHub repository `<org>/<name>` with 
 **With one or more repository flags**, setup runs in the same command. It:
 
 - writes `.workbench/config.yaml` (organisation, code and resource repositories and branches) and `.workbench/settings.yml` (records `project_management`)
-- adds the chosen tracker's MCP server to `.opencode/opencode.json` and `.mcp.json` for `linear` or `clickup`, and leaves both server maps empty for `github-issues`
+- adds the chosen tracker's MCP server to `.opencode/opencode.json` and `.mcp.json` for `linear`, `clickup` or `jira`, and leaves both server maps empty for `github-issues`
 - adds the repositories as git submodules under `projects/` and `resources/`, and checks out the branches
 - commits the configuration, including the MCP files, with `(chore) configure workbench`
 
@@ -202,6 +205,7 @@ workbench setup
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm linear
 workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm clickup
+workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/backend --pm jira
 ```
 
 ### Flags
@@ -213,15 +217,15 @@ workbench setup --no-tui --org myorg --code-repository https://github.com/myorg/
 | `--resource-repository <string>...` | string, repeatable | `[]` | Resource repository URL (can be repeated) |
 | `--code-branch <string>` | string | `"main"` | Branch for all code repositories |
 | `--resource-branch <string>` | string | `"main"` | Branch for all resource repositories |
-| `--pm <string>` | string, choices `github-issues`, `linear`, `clickup` | `"github-issues"` | Project management backend |
+| `--pm <string>` | string, choices `github-issues`, `linear`, `clickup`, `jira` | `"github-issues"` | Project management backend |
 | `--tui`, `--no-tui` | boolean | `true` | Run interactively (use `--no-tui` for non-interactive mode) |
 
 - **`--org`** has no default, and `setup --no-tui` requires it.
-- **`--pm`** sets the default choice in the interactive wizard. An invalid value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup` (exit `2`) and writes nothing.
+- **`--pm`** sets the default choice in the interactive wizard. An invalid value fails with `Invalid value for --pm. Expected one of: github-issues, linear, clickup, jira` (exit `2`) and writes nothing.
 
 ### How it runs
 
-`setup` always runs the `gh auth status` check, even when `--pm linear` or `--pm clickup` is selected.
+`setup` always runs the `gh auth status` check, even when `--pm linear`, `--pm clickup` or `--pm jira` is selected.
 
 <Tabs syncKey="cli-mode">
 <TabItem label="Interactive (default)">
@@ -245,7 +249,7 @@ It then opens a main menu with `init` and `exit`. If `.workbench/config.yaml` is
 - at least one repository, or it fails with `at least one repository required (--code-repository or --resource-repository)`, exit `2`
 - no existing configured workbench, or it fails with `.workbench/ already exists`, exit `1`. A source-only `.workbench/config.yaml` written by `init` without repositories can be completed; a config that records `github`, `codes` or `resources` is refused.
 
-It runs `gh auth status`, then applies the same setup as `init`: it writes `.workbench/config.yaml` (preserving any existing `source`) and `.workbench/settings.yml` (records `project_management`), adds the chosen tracker's MCP server to `.opencode/opencode.json` and `.mcp.json` for `linear` or `clickup`, adds submodules under `projects/` and `resources/`, checks out the branches, and commits `(chore) configure workbench`.
+It runs `gh auth status`, then applies the same setup as `init`: it writes `.workbench/config.yaml` (preserving any existing `source`) and `.workbench/settings.yml` (records `project_management`), adds the chosen tracker's MCP server to `.opencode/opencode.json` and `.mcp.json` for `linear`, `clickup` or `jira`, adds submodules under `projects/` and `resources/`, checks out the branches, and commits `(chore) configure workbench`.
 
 </TabItem>
 </Tabs>
@@ -303,7 +307,7 @@ It currently supports one service, TypeSafe for Jev:
 |---|---|---|---|
 | `typesafe` | `TypeSafe` | `api-key` | `TYPESAFE_API_KEY` |
 
-There is no GitHub Issues, Linear or ClickUp credential in this store. Those backends authenticate through `gh` and the harness MCP connection (see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/)).
+There is no GitHub Issues, Linear, ClickUp or Jira credential in this store. Those backends authenticate through `gh` and the harness MCP connection (see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), [ClickUp](/configuring-it/clickup/) and [Jira](/configuring-it/jira/)).
 
 - `service` is optional and case-insensitive on `login` and `logout`. When you omit it, the command shows a numbered list to pick from, which requires an interactive terminal.
 - The environment variable overrides the stored credential; see [Environment variables](#environment-variables).
@@ -477,7 +481,7 @@ Store keys through `workbench auth login typesafe` rather than editing the file 
 }
 ```
 
-`typesafe` is the only service. The store holds no GitHub, Linear or ClickUp credentials.
+`typesafe` is the only service. The store holds no GitHub, Linear, ClickUp or Jira credentials.
 
 ### Credentials file errors
 
@@ -586,13 +590,13 @@ Find the message you saw and open it for the meaning and the fix. For sync messa
 </details>
 
 <details>
-<summary>`Invalid value for --pm. Expected one of: github-issues, linear, clickup`</summary>
+<summary>`Invalid value for --pm. Expected one of: github-issues, linear, clickup, jira`</summary>
 
 **Shown as:** `Error:` prefixed, exit `2`, writes nothing
 
 **Cause:** `--pm` given an unsupported backend.
 
-**What to do:** Pass `github-issues`, `linear` or `clickup`; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
+**What to do:** Pass `github-issues`, `linear`, `clickup` or `jira`; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), [ClickUp](/configuring-it/clickup/) and [Jira](/configuring-it/jira/).
 
 </details>
 
@@ -704,7 +708,7 @@ Find the message you saw and open it for the meaning and the fix. For sync messa
 
 **Cause:** `setup` needs an authenticated GitHub CLI (`init` calls `gh` only for organisation and remote operations).
 
-**What to do:** Run `gh auth login`; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/) and [ClickUp](/configuring-it/clickup/).
+**What to do:** Run `gh auth login`; see [GitHub Issues](/configuring-it/github-issues/), [Linear](/configuring-it/linear/), [ClickUp](/configuring-it/clickup/) and [Jira](/configuring-it/jira/).
 
 </details>
 

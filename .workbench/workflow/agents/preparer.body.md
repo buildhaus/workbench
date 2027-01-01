@@ -6,7 +6,7 @@ As a subagent, you do not have the parent session's full conversation history. R
 
 | Field | Meaning | Default |
 |---|---|---|
-| `Issue ID` | Issue identifier | required; resolve canonically via the PM skill (uppercase/canonical casing for Linear and ClickUp) |
+| `Issue ID` | Issue identifier | required; resolve canonically via the PM skill (uppercase/canonical casing for Linear, ClickUp and Jira; the Jira skill extracts the key from a URL) |
 | `Instructions` | Optional repository-specific instructions file | none |
 
 If you ask questions, include them naturally in your output, clearly state that you are awaiting input, and expect the parent command or orchestrator to resume you with the user's response.

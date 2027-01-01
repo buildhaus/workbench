@@ -9,15 +9,16 @@ Thin wrapper that bootstraps context, spawns the submitter agent in propose mode
 ## Instructions
 
 1. **Parse arguments**
-   Extract the issue ID from `$ARGUMENTS`. Normalize to uppercase if provided.
+   Extract the issue ID from `$ARGUMENTS`. Resolve the canonical issue ID through the PM skill and use it in the prompt.
 
-2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`.
+2. **Bootstrap context** following the Workbench Context section in `AGENTS.md`, including resolving any PM context values defined by the PM skill once.
 
 3. **Spawn the submitter agent in propose mode** via the Agent tool:
    - `subagent_type`: `"claude"`
    - Include in the prompt:
      - The resolved pathway context block (see the Context Passing Format in AGENTS.md)
      - `PM tool: {pm_tool}`
+     - The resolved PM context values, when the PM skill defines any
      - `Issue ID: {issue_id}`
      - `Mode: propose`
      - `Read .workbench/workflow/agents/submitter.body.md and follow those instructions for issue {issue_id}.`

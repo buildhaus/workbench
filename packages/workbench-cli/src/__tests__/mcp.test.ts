@@ -48,6 +48,7 @@ describe("tracker server mapping", () => {
       "github-issues": null,
       linear: { name: "linear", url: "https://mcp.linear.app/mcp" },
       clickup: { name: "clickup", url: "https://mcp.clickup.com/mcp" },
+      jira: { name: "jira", url: "https://mcp.atlassian.com/v2/mcp" },
     })
   })
 })
@@ -78,6 +79,19 @@ describe("buildOpencodeConfig", () => {
     })
     expect(result?.endsWith("\n")).toBe(true)
     expect(result).toContain('\n    "mcp"')
+  })
+
+  test("adds the jira server as a remote server with codemode disabled", () => {
+    const result = buildOpencodeConfig(OPENCODE_WITH_SERVERS, "jira", {
+      createMissingStructure: true,
+    })
+    const parsed = JSON.parse(result as string)
+    expect(parsed.mcp.servers.jira).toEqual({
+      type: "remote",
+      url: "https://mcp.atlassian.com/v2/mcp",
+      codemode: false,
+    })
+    expect(parsed.mcp.servers.myserver).toBeDefined()
   })
 
   test("never creates opencode.json or adds servers for github-issues", () => {
@@ -116,6 +130,12 @@ describe("buildClaudeConfig", () => {
   test("creates .mcp.json content when missing", () => {
     expect(buildClaudeConfig(null, "clickup")).toBe(
       '{\n  "mcpServers": {\n    "clickup": {\n      "type": "http",\n      "url": "https://mcp.clickup.com/mcp"\n    }\n  }\n}\n'
+    )
+  })
+
+  test("creates .mcp.json content for jira when missing", () => {
+    expect(buildClaudeConfig(null, "jira")).toBe(
+      '{\n  "mcpServers": {\n    "jira": {\n      "type": "http",\n      "url": "https://mcp.atlassian.com/v2/mcp"\n    }\n  }\n}\n'
     )
   })
 
@@ -166,6 +186,27 @@ describe("provisionTrackerMcpServers", () => {
         url: "https://mcp.linear.app/mcp",
       })
       expect(claude.mcpServers.myserver).toEqual({})
+    })
+  })
+
+  test("provisions jira into both opencode and claude configs", () => {
+    withTempDir((dir) => {
+      writeFile(dir, OPENCODE_CONFIG_PATH, OPENCODE_WITH_SERVERS)
+      writeFile(dir, CLAUDE_MCP_CONFIG_PATH, '{\n  "mcpServers": {}\n}\n')
+
+      provisionTrackerMcpServers("jira", dir)
+
+      const opencode = JSON.parse(readFileSync(join(dir, OPENCODE_CONFIG_PATH), "utf-8"))
+      expect(opencode.mcp.servers.jira).toEqual({
+        type: "remote",
+        url: "https://mcp.atlassian.com/v2/mcp",
+        codemode: false,
+      })
+      const claude = JSON.parse(readFileSync(join(dir, CLAUDE_MCP_CONFIG_PATH), "utf-8"))
+      expect(claude.mcpServers.jira).toEqual({
+        type: "http",
+        url: "https://mcp.atlassian.com/v2/mcp",
+      })
     })
   })
 
@@ -252,6 +293,20 @@ describe("reapplyTrackerServerToOpencode", () => {
       reapplyTrackerServerToOpencode("clickup", dir)
       const parsed = JSON.parse(readFileSync(join(dir, OPENCODE_CONFIG_PATH), "utf-8"))
       expect(parsed.mcp.servers.clickup.url).toBe("https://mcp.clickup.com/mcp")
+      expect(parsed.mcp.servers.myserver).toBeDefined()
+    })
+  })
+
+  test("re-adds the jira tracker server", () => {
+    withTempDir((dir) => {
+      writeFile(dir, OPENCODE_CONFIG_PATH, OPENCODE_WITH_SERVERS)
+      reapplyTrackerServerToOpencode("jira", dir)
+      const parsed = JSON.parse(readFileSync(join(dir, OPENCODE_CONFIG_PATH), "utf-8"))
+      expect(parsed.mcp.servers.jira).toEqual({
+        type: "remote",
+        url: "https://mcp.atlassian.com/v2/mcp",
+        codemode: false,
+      })
       expect(parsed.mcp.servers.myserver).toBeDefined()
     })
   })

@@ -36,8 +36,13 @@ After completing pathway detection, store the following named variables for down
 
 When the command involves project management operations, store these additional variables after PM configuration:
 
-- `pm_tool` — the resolved project management tool name (e.g., `"github-issues"`, `"linear"`)
-- `repo_owner_repo` — the resolved repository in `owner/repo` format for PM tool operations
+- `pm_tool` — the resolved project management tool name (e.g., `"github-issues"`, `"linear"`, `"clickup"`, `"jira"`)
+- `repo_owner_repo` — the resolved repository in `owner/repo` format for repository-based PM tool operations (Jira uses the PM skill's site and project resolution instead)
+- `pm_context` — the optional PM context values defined by the loaded PM skill, resolved once per command or `/implement` run and included in every spawned agent prompt alongside the canonical issue ID; skipped in committer-lite mode
+
+### Canonical Issue ID
+
+Resolve the issue ID through the loaded PM skill and use its canonical form (the key for Jira) wherever an issue ID appears in prompts, document titles, local paths, branch names and commit trailers. Never use a full URL in those places. When the PM skill defines PM context values, resolve them once per command or `/implement` run and pass them in every spawned agent prompt alongside the canonical issue ID.
 
 ## Project Management Configuration
 
@@ -52,6 +57,7 @@ When the command involves project management operations (retrieving issues, upda
    - Follow the status guard protocol from the loaded PM skill.
    - Follow the label preservation protocol from the loaded PM skill.
    - Use the PM skill's tool mapping table for all issue and document operations.
+   - Resolve any PM context values defined by the PM skill once per command or `/implement` run (skip in committer-lite mode).
 
 #### PM Loading Variants
 
@@ -66,6 +72,7 @@ Two modes are available after loading the PM skill:
 **Committer-lite**:
 - Use only the PM skill's commit trailer format
 - Do not perform status transitions, status guard checks, or label preservation
+- Skip PM context resolution and do not include PM context values in the prompt
 - The PM skill is loaded to resolve the trailer format only
 
 If the command does not involve project management operations, skip this step.
@@ -90,3 +97,11 @@ Pathway context: The workbench is in development mode (Pathway 1).
 - Primary code scope: packages/ (workbench source code)
 - Documentation scope: thoughts/ (research, plans, architecture docs)
 ```
+
+Also include the PM tool in every spawned agent's prompt:
+
+```
+PM tool: {pm_tool}
+```
+
+When the PM skill defines PM context values, also include each resolved PM context value in the prompt alongside the canonical issue ID, in the form the PM skill specifies. Skip PM context in committer-lite mode.

@@ -174,7 +174,7 @@ describe("serializeSettings", () => {
   })
 
   test("overwrites a stale hand-edited backend value", () => {
-    const stale = EXISTING_SETTINGS.replace("project_management: linear", "project_management: jira")
+    const stale = EXISTING_SETTINGS.replace("project_management: linear", "project_management: asana")
 
     expect(toDocument(serializeSettings(stale, "linear")).project_management).toBe("linear")
   })
